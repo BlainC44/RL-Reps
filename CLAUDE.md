@@ -77,14 +77,13 @@ AWS Elastic Beanstalk (Node, Amazon Linux 2023, one t3.micro, us-east-2) behind 
 - Deploy = zip `HEAD` (`git archive`) and upload via EB "Upload and deploy". The user picks the file themselves in the browser dialog.
 - IDs and the step-by-step flow are in `CLAUDE.local.md`.
 
-## Status (2026-11-19)
+## Status (2026-11-23)
 
-- Live version: **v0.7** (Intermediate section). Health Green.
-- On GitHub/laptop but **not yet deployed**: commit `89e4e55`.
-  - Adds the database build.
-  - Fixes the Powershots pack in Aerial Foundations → First touches (now Yeeza, Diamond, featured, per Psyonix). The live page still says Silver.
-  - Removes unsourced difficulty labels.
-  - Next deploy should be v0.8.
+- Live version: **v0.8**, deployed 2026-11-23 from commit `56de022`. Health OK.
+  - Adds Directional Air Roll, Small Pad Pathing and Air Dribbling (new Advanced section).
+  - Also ships the database build, the Powershots pack fix and the removed difficulty labels.
+- **Not yet on GitHub:** `56de022` (and the notes commit after it). The push failed: the laptop has no saved GitHub token. Blain needs to run `git push origin main` and paste a personal access token at the password prompt.
+- Next deploy should be v0.9.
 
 ## Open questions for the user
 
