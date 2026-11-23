@@ -1,0 +1,42 @@
+{
+  "title": "Small Pad Pathing",
+  "game": "Rocket League",
+  "level": "Beginner–Intermediate",
+  "order": 8,
+  "section": "For beginners",
+  "estimatedMinutes": 35,
+  "summary": "Stop running dry. Learn where the small boost pads are, drive through them on purpose, and stay in the play instead of chasing corner boost.",
+  "description": "Big pads are far from the action. Small pads are already on your way. These drills turn picking them up into a habit.",
+  "units": [
+    {
+      "id": "why-small-pads",
+      "title": "Why small pads matter",
+      "type": "text",
+      "file": "01-why-small-pads.md"
+    },
+    {
+      "id": "pad-lanes",
+      "title": "Learn the pad lanes",
+      "type": "drill",
+      "reps": 15,
+      "minutes": 10,
+      "file": "02-pad-lanes.md"
+    },
+    {
+      "id": "rotate-back",
+      "title": "Rotate back through pads",
+      "type": "drill",
+      "reps": 15,
+      "minutes": 10,
+      "file": "03-rotate-back.md"
+    },
+    {
+      "id": "stay-stocked",
+      "title": "Stay stocked without big pads",
+      "type": "drill",
+      "reps": 10,
+      "minutes": 15,
+      "file": "04-stay-stocked.md"
+    }
+  ]
+}

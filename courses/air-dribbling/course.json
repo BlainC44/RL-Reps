@@ -1,0 +1,50 @@
+{
+  "title": "Air Dribbling",
+  "game": "Rocket League",
+  "level": "Advanced",
+  "order": 9,
+  "section": "Advanced",
+  "estimatedMinutes": 60,
+  "summary": "Carry the ball through the air on the nose of your car: soft boost taps, wall to air, ground to air, and finishing past a defender.",
+  "description": "Do Aerial Foundations first; Directional Air Roll helps too. Air dribbles take many sessions. Short, regular practice beats one long grind.",
+  "units": [
+    {
+      "id": "what-is-an-air-dribble",
+      "title": "What an air dribble is",
+      "type": "text",
+      "file": "01-what-is-an-air-dribble.md"
+    },
+    {
+      "id": "carry-the-ball",
+      "title": "Carry the ball in the air",
+      "type": "drill",
+      "reps": 20,
+      "minutes": 12,
+      "file": "02-carry-the-ball.md"
+    },
+    {
+      "id": "wall-to-air",
+      "title": "Wall to air dribble",
+      "type": "drill",
+      "reps": 20,
+      "minutes": 15,
+      "file": "03-wall-to-air.md"
+    },
+    {
+      "id": "ground-to-air",
+      "title": "Ground to air dribble",
+      "type": "drill",
+      "reps": 20,
+      "minutes": 15,
+      "file": "04-ground-to-air.md"
+    },
+    {
+      "id": "finish-the-dribble",
+      "title": "Finish the dribble",
+      "type": "drill",
+      "reps": 15,
+      "minutes": 12,
+      "file": "05-finish-the-dribble.md"
+    }
+  ]
+}

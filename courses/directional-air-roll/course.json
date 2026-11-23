@@ -1,0 +1,42 @@
+{
+  "title": "Directional Air Roll",
+  "game": "Rocket League",
+  "level": "Intermediate",
+  "order": 7,
+  "section": "Intermediate",
+  "estimatedMinutes": 40,
+  "summary": "Bind Air Roll Left (or Right) to its own button. Learn a steady roll, steer while you roll, and the tornado spin.",
+  "description": "Do Free Air Roll first. Directional air roll is one button that always rolls the same way, so your stick is free to aim at the same time. Pick one direction and stick with it.",
+  "units": [
+    {
+      "id": "what-is-directional-air-roll",
+      "title": "What directional air roll does",
+      "type": "text",
+      "file": "01-what-is-directional-air-roll.md"
+    },
+    {
+      "id": "steady-roll",
+      "title": "A steady roll",
+      "type": "drill",
+      "reps": 20,
+      "minutes": 10,
+      "file": "02-steady-roll.md"
+    },
+    {
+      "id": "steer-while-rolling",
+      "title": "Steer while rolling",
+      "type": "drill",
+      "reps": 25,
+      "minutes": 12,
+      "file": "03-steer-while-rolling.md"
+    },
+    {
+      "id": "tornado-spin",
+      "title": "The tornado spin",
+      "type": "drill",
+      "reps": 20,
+      "minutes": 10,
+      "file": "04-tornado-spin.md"
+    }
+  ]
+}

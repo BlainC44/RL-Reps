@@ -236,7 +236,7 @@ function sideSteps(m) {
     const px = i * pw;
     const cx = px + pw / 2;
     let cy = pg + (s.y - GROUND) * k;
-    const cam = Math.max(0, 48 - cy);
+    const cam = Math.max(0, (m.camTop || 48) - cy); // keep the car this far below the panel top
     cy += cam;
     const groundY = pg + cam;
     const boosting = m.boost && during(m.boost)(f.t);
@@ -683,6 +683,7 @@ const INPUT_BUTTONS = {
   Jump: '#38bdf8',
   Boost: C.accent,
   'Air roll': '#f472b6',
+  'Roll left': '#c084fc', // directional "Air Roll Left" button
   Powerslide: '#facc15',
 };
 
@@ -898,7 +899,7 @@ function backboardDecor() {
 function sceneSteps(m) {
   const sceneH = 300;
   const H = sceneH + 16 + m.frames.length * 22;
-  const parts = [ground(sceneH), backboardDecor()];
+  const parts = [ground(sceneH), m.decor === undefined ? backboardDecor() : m.decor];
   if (m.extras) parts.push(m.extras);
   if (m.ball) {
     const [a, b] = m.ballPath || [0, m.D];
@@ -1202,8 +1203,8 @@ function miniStick(x, y, st = {}) {
   return `<g transform="translate(${x} ${y})">
     <circle r="15" fill="#1b1f29" stroke="#2f3646"/>
     <circle cx="${r2(sx * 8)}" cy="${r2(sy * 8)}" r="6" fill="${C.accent}"/>
-    ${st.ar ? `<rect x="-26" y="19" width="52" height="15" rx="7.5" fill="#f472b6"/><text y="30" font-size="9" font-weight="800" text-anchor="middle" fill="#14161c">AIR ROLL</text>` : ''}
-    ${st.jump ? `<rect x="-26" y="${st.ar ? 37 : 19}" width="52" height="15" rx="7.5" fill="#38bdf8"/><text y="${st.ar ? 48 : 30}" font-size="9" font-weight="800" text-anchor="middle" fill="#14161c">JUMP</text>` : ''}
+    ${st.ar ? `<rect x="-26" y="19" width="52" height="15" rx="7.5" fill="#f472b6"/><text y="30" font-size="9" font-weight="800" text-anchor="middle" fill="#14161c">AIR ROLL</text>` : ''}${st.arl ? `<rect x="-28" y="19" width="56" height="15" rx="7.5" fill="${INPUT_BUTTONS['Roll left']}"/><text y="30" font-size="9" font-weight="800" text-anchor="middle" fill="#14161c">ROLL LEFT</text>` : ''}
+    ${st.jump ? `<rect x="-26" y="${st.ar || st.arl ? 37 : 19}" width="52" height="15" rx="7.5" fill="#38bdf8"/><text y="${st.ar || st.arl ? 48 : 30}" font-size="9" font-weight="800" text-anchor="middle" fill="#14161c">JUMP</text>` : ''}
   </g>`;
 }
 
@@ -1583,6 +1584,463 @@ const INTERMEDIATE_INPUTS = {
     ] },
 };
 
+// ---------- directional air roll ----------
+// Three panels: free air roll vs the Air Roll Left button vs roll + stick.
+function directionalAirRollExplained() {
+  const H = 280;
+  const pw = W / 3;
+  const panel = (i, title, sub, inner, st) => {
+    const px = i * pw;
+    return `<rect x="${px + 6}" y="6" width="${pw - 12}" height="${H - 12}" rx="12" fill="#151923" stroke="#2a2f3b"/>
+      <text x="${px + pw / 2}" y="32" font-size="14" font-weight="700" text-anchor="middle" fill="${C.text}">${esc(title)}</text>
+      <g transform="translate(${px + pw / 2} 120)">${inner}</g>
+      ${miniStick(px + pw / 2, 192, st)}
+      <text x="${px + pw / 2}" y="${H - 18}" font-size="13" font-weight="700" text-anchor="middle" fill="${C.accent}">${esc(sub)}</text>`;
+  };
+  const free = `<g opacity=".3"><use href="#rcar"/></g><g transform="rotate(35)"><use href="#rcar"/></g>${rollArrow('right', 48)}<text y="-62" font-size="11" text-anchor="middle" fill="${C.muted}">stick picks the way</text>`;
+  const left = `<g opacity=".3"><use href="#rcar"/></g><g transform="rotate(-35)"><use href="#rcar"/></g>${rollArrow('left', 48)}<text y="-62" font-size="11" text-anchor="middle" fill="${C.muted}">always the same way</text>`;
+  const both = `<g opacity=".3"><use href="#rcar"/></g><g transform="rotate(-35)"><use href="#rcar"/></g>${rollArrow('left', 48)}<path d="M0,-6 L0,-40" stroke="${C.good}" stroke-width="3" marker-end="url(#ahg)" transform="rotate(-35)"/><text y="-62" font-size="11" text-anchor="middle" fill="${C.muted}">roll + steer together</text>`;
+  const body = [
+    panel(0, 'Free air roll', 'button + stick left/right', free, { x: 1, ar: true }),
+    panel(1, 'Air Roll Left button', 'stick stays free', left, { arl: true }),
+    panel(2, 'Roll Left + stick', 'roll and aim at once', both, { y: 1, arl: true }),
+  ].join('\n');
+  return svgDoc(W, H, ALL_DEFS, body, 'Free air roll compared with the directional Air Roll Left button');
+}
+
+const DAR_STRIPS = {
+  'directional-air-roll/steady-roll': { title: 'A steady roll', frames: [
+    { roll: 0, ground: true, st: { jump: true }, label: 'Jump, then hold Roll Left' },
+    { roll: -90, arrow: 'left', st: { arl: true }, label: 'It rolls left by itself' },
+    { roll: -200, arrow: 'left', st: { arl: true }, label: 'Same speed all the way round' },
+    { roll: -360, ground: true, st: {}, label: 'Let go as the wheels come down' },
+  ] },
+  'directional-air-roll/steer-while-rolling': { title: 'Steer while rolling', frames: [
+    { roll: 0, arrow: 'left', ball: [-64, 14], st: { arl: true }, label: 'Ball to your left: keep rolling' },
+    { roll: -90, roofArrow: true, ball: [-64, 14], st: { y: 1, arl: true }, label: 'Roof faces the ball: pull back' },
+    { roll: -150, ball: [-66, 34], st: { arl: true }, label: 'Ease off and boost into it' },
+  ] },
+  'directional-air-roll/tornado-spin': { title: 'The tornado spin', frames: [
+    { roll: 0, st: { arl: true }, label: 'In the air, hold Roll Left' },
+    { roll: -60, arrow: 'left', st: { x: 1, arl: true }, label: 'Add stick right: the opposite way' },
+    { roll: -200, arrow: 'left', st: { x: 1, arl: true }, label: 'It spins in place, like a drill' },
+    { roll: -360, st: {}, label: 'Let go of both to stop' },
+  ] },
+};
+
+const DAR_INPUTS = {
+  'directional-air-roll/steady-roll': { title: 'A steady roll', D: 5, slow: 1.5,
+    steps: [
+      { label: 'Jump', from: 0.3, to: 0.6 },
+      { label: 'Hold Roll Left, stick centered', from: 0.6, to: 3.0 },
+      { label: 'Let go when wheels face down', from: 3.0, to: 3.6 },
+      { label: 'Land and drive away', from: 3.6, to: 5 },
+    ],
+    stick: [[0, { x: 0, y: 0 }], [5, {}]],
+    buttons: [{ label: 'Jump', on: [[0.3, 0.55], [0.65, 0.75]] }, { label: 'Roll left', on: [[0.6, 3.0]] }, { label: 'Throttle', on: [[3.6, 5]] }],
+    notes: [
+      { from: 0.3, to: 0.6, text: 'Double jump for extra air time' },
+      { from: 0.6, to: 3.0, text: 'One button: no stick needed to roll' },
+      { from: 3.0, to: 3.6, text: 'Release Roll Left to stop the roll' },
+      { from: 3.6, to: 5, text: 'Wheels down, drive away' },
+    ] },
+  'directional-air-roll/steer-while-rolling': { title: 'Steer while rolling', D: 5, slow: 1.5,
+    steps: [
+      { label: 'Take off, start rolling', from: 0.3, to: 1.4 },
+      { label: 'Roof faces target: pull back', from: 1.4, to: 1.9 },
+      { label: 'Keep rolling, pull back again', from: 2.5, to: 3.0 },
+      { label: 'Boost into the ball', from: 3.0, to: 5 },
+    ],
+    stick: [[0, { x: 0, y: 0 }], [0.35, { y: 1 }], [0.9, {}], [1.0, { y: 0 }], [1.4, {}], [1.45, { y: 1 }], [1.85, {}], [1.9, { y: 0 }], [2.5, {}], [2.55, { y: 1 }], [2.95, {}], [3.0, { y: 0 }]],
+    buttons: [{ label: 'Jump', on: [[0.3, 0.55], [0.65, 0.75]] }, { label: 'Boost', on: [[0.3, 1.0], [3.0, 3.8]] }, { label: 'Roll left', on: [[1.0, 3.8]] }],
+    notes: [
+      { from: 0.3, to: 1.4, text: 'Aerial up, then hold Roll Left' },
+      { from: 1.4, to: 1.9, text: 'Pull back while your roof faces the ball' },
+      { from: 1.9, to: 2.5, text: 'Stick centered while you roll round' },
+      { from: 2.5, to: 3.0, text: 'Roof faces it again: pull back again' },
+      { from: 3.0, to: 5, text: 'Nose on target: boost' },
+    ] },
+  'directional-air-roll/tornado-spin': { title: 'The tornado spin', D: 5, slow: 1.5,
+    steps: [
+      { label: 'Jump and boost up', from: 0.3, to: 1.0 },
+      { label: 'Hold Roll Left', from: 1.0, to: 1.3 },
+      { label: 'Add stick right and hold both', from: 1.3, to: 3.6 },
+      { label: 'Let go of both together', from: 3.6, to: 5 },
+    ],
+    stick: [[0, { x: 0, y: 0 }], [0.35, { y: 1 }], [0.9, {}], [1.0, { y: 0 }], [1.3, {}], [1.4, { x: 1 }], [3.55, {}], [3.65, { x: 0 }]],
+    buttons: [{ label: 'Jump', on: [[0.3, 0.55], [0.65, 0.75]] }, { label: 'Boost', on: [[0.3, 1.0]] }, { label: 'Roll left', on: [[1.0, 3.6]] }],
+    notes: [
+      { from: 0.3, to: 1.0, text: 'Get some height first' },
+      { from: 1.0, to: 1.3, text: 'Start the roll' },
+      { from: 1.3, to: 3.6, text: 'Stick right against a left roll = spin' },
+      { from: 3.6, to: 5, text: 'Release together, then recover' },
+    ] },
+};
+
+// ---------- small pad pathing (top-down pitch, real pad layout) ----------
+// Field coordinates in Unreal units: X across (±4096), Y along (±5120).
+// Drawn sideways: your goal on the left, theirs on the right.
+const FS = 0.0527;
+const FX0 = 50;
+const FY0 = 24;
+const px = (X, Y) => [r2(FX0 + (Y + 5120) * FS), r2(FY0 + (X + 4096) * FS)];
+const PITCH_BOTTOM = FY0 + 8192 * FS;
+const SMALL_PADS = [
+  [0, -4240], [-1792, -4184], [1792, -4184], [-940, -3308], [940, -3308], [0, -2816], [-3584, -2484], [3584, -2484],
+  [-1788, -2300], [1788, -2300], [-2048, -1036], [0, -1024], [2048, -1036], [-1024, 0], [1024, 0], [-2048, 1036],
+  [0, 1024], [2048, 1036], [-1788, 2300], [1788, 2300], [-3584, 2484], [3584, 2484], [0, 2816], [-940, 3310],
+  [940, 3308], [-1792, 4184], [1792, 4184], [0, 4240],
+];
+const BIG_PADS = [[-3072, -4096], [3072, -4096], [-3584, 0], [3584, 0], [-3072, 4096], [3072, 4096]];
+
+function pitch(hot = []) {
+  const isHot = (p) => hot.some((q) => q[0] === p[0] && q[1] === p[1]);
+  const outline = [[-2944, -5120], [-4096, -3968], [-4096, 3968], [-2944, 5120], [2944, 5120], [4096, 3968], [4096, -3968], [2944, -5120]]
+    .map(([X, Y]) => px(X, Y).join(',')).join(' ');
+  const [mx] = px(0, 0);
+  const [cx, cy] = px(0, 0);
+  const goal = (Y, label, color) => {
+    const [gx0, gy0] = px(-893, Y);
+    const [, gy1] = px(893, Y);
+    const depth = 880 * FS;
+    const x = Y < 0 ? gx0 - depth : gx0;
+    return `<rect x="${r2(x)}" y="${gy0}" width="${r2(depth)}" height="${r2(gy1 - gy0)}" fill="${color}" opacity=".35" stroke="${C.text}" stroke-width="1.5"/>
+      <text transform="translate(${r2(x + depth / 2 + 4)} ${r2((gy0 + gy1) / 2)}) rotate(-90)" font-size="10" font-weight="700" text-anchor="middle" fill="${C.text}">${esc(label)}</text>`;
+  };
+  const pads = [
+    ...SMALL_PADS.map((p) => { const [x, y] = px(...p); return isHot(p) ? `<circle cx="${x}" cy="${y}" r="6" fill="#ffd166" stroke="#14161c" stroke-width="1.5"/>` : `<circle cx="${x}" cy="${y}" r="4" fill="#ffd166" opacity=".55"/>`; }),
+    ...BIG_PADS.map((p) => { const [x, y] = px(...p); return `<circle cx="${x}" cy="${y}" r="10" fill="${C.accent}" opacity="${isHot(p) ? 1 : 0.7}"/><circle cx="${x}" cy="${y}" r="4" fill="#ffd166"/>`; }),
+  ];
+  return `<polygon points="${outline}" fill="${C.turf}" stroke="${C.turfLine}" stroke-width="2"/>
+    <line x1="${mx}" x2="${mx}" y1="${FY0}" y2="${r2(PITCH_BOTTOM)}" stroke="${C.turfLine}" stroke-width="1.5"/>
+    <circle cx="${cx}" cy="${cy}" r="${r2(1000 * FS)}" fill="none" stroke="${C.turfLine}" stroke-width="1.5"/>
+    ${goal(-5120, 'YOUR GOAL', C.car)}${goal(5120, 'THEIR GOAL', C.accent)}
+    ${pads.join('')}`;
+}
+
+const pathLine = (pts, color = C.good, dash = '') => {
+  const d = pts.map((p, i) => `${i ? 'L' : 'M'}${px(...p).join(',')}`).join(' ');
+  return `<path d="${d}" fill="none" stroke="${color}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" ${dash ? `stroke-dasharray="${dash}"` : ''} marker-end="url(#${color === C.good ? 'ahg' : 'ah2'})"/>`;
+};
+const topCar = (X, Y, dirDeg, op = 1) => { const [x, y] = px(X, Y); return `<g opacity="${op}" transform="translate(${x} ${y}) rotate(${dirDeg}) scale(.8)"><use href="#tcar"/></g>`; };
+const topBall = (X, Y) => { const [x, y] = px(X, Y); return `<g transform="translate(${x} ${y}) scale(.8)"><use href="#tball"/></g>`; };
+const fieldBadge = (X, Y, n, dx = 0, dy = 0) => { const [x, y] = px(X, Y); return badge(r2(x + dx), r2(y + dy), n); };
+
+// Numbered notes under the pitch.
+function pitchNotes(lines, y0 = PITCH_BOTTOM + 30) {
+  return lines.map((t, i) => `${badge(28, r2(y0 + i * 24 - 4), i + 1)}${note(46, r2(y0 + i * 24), t, 'start', C.text, 13, 500)}`).join('');
+}
+
+function smallPadsMap() {
+  const H = Math.ceil(PITCH_BOTTOM + 70);
+  const y = PITCH_BOTTOM + 30;
+  const parts = [pitch(),
+    `<circle cx="30" cy="${r2(y - 4)}" r="5" fill="#ffd166"/>`, note(44, r2(y), 'Small pad: +12 boost (28 on the field)', 'start', C.text, 13, 500),
+    `<circle cx="340" cy="${r2(y - 4)}" r="9" fill="${C.accent}"/><circle cx="340" cy="${r2(y - 4)}" r="3.5" fill="#ffd166"/>`, note(356, r2(y), 'Big pad: fills you to 100 (6)', 'start', C.text, 13, 500),
+    note(W - 12, H - 8, 'View from above · real pad layout, simplified', 'end', C.muted, 11, 400),
+  ];
+  return svgDoc(W, H, ALL_DEFS, parts.join('\n'), 'Where the boost pads are on a standard field');
+}
+
+const CENTER_LANE = [[0, -4240], [0, -2816], [0, -1024], [0, 1024], [0, 2816], [0, 4240]];
+const SIDE_LANE = [[-1792, -4184], [-1788, -2300], [-2048, -1036], [-2048, 1036], [-1788, 2300], [-1792, 4184]];
+const mirror = (lane) => lane.map(([X, Y]) => [-X, Y]);
+
+function padLanesDiagram() {
+  const lanes = [CENTER_LANE, SIDE_LANE, mirror(SIDE_LANE)];
+  const H = Math.ceil(PITCH_BOTTOM + 96);
+  const parts = [pitch(lanes.flat()),
+    ...lanes.map((l) => pathLine([[l[0][0], l[0][1] - 300], ...l.slice(1, -1), [l[5][0], l[5][1] + 200]])),
+    fieldBadge(0, -4240, 1, -16, -16), fieldBadge(-1792, -4184, 2, -16, -16), fieldBadge(1792, -4184, 3, -16, 16),
+    pitchNotes(['Center lane: 6 small pads in a straight line = 72 boost', 'Left lane: 6 pads, goal to goal', 'Right lane: the same on the other side']),
+    note(W - 12, H - 8, 'View from above · simplified', 'end', C.muted, 11, 400),
+  ];
+  return svgDoc(W, H, ALL_DEFS, parts.join('\n'), 'The three pad lanes: step by step');
+}
+
+function rotateBackDiagram() {
+  const route = [[1600, 3400], [1788, 2300], [1024, 0], [0, -1024], [-940, -3308], [-760, -4600]];
+  const hot = [[1788, 2300], [1024, 0], [0, -1024], [-940, -3308]];
+  const H = Math.ceil(PITCH_BOTTOM + 96);
+  const parts = [pitch(hot),
+    pathLine([[1600, 3400], [2600, 1200], [3200, -2400], [3072, -3900]], C.accent, '6 8'),
+    pathLine(route),
+    topBall(3000, 4400),
+    topCar(1600, 3400, -90, 0.5), topCar(-760, -4600, -90),
+    fieldBadge(1600, 3400, 1, 0, -22), fieldBadge(0, -1024, 2, 0, -18), fieldBadge(-760, -4600, 3, 0, -24),
+    note(...px(2500, -1500), 'swinging wide for the corner', 'middle', C.accent, 11, 600),
+    pitchNotes(['Your touch is done: turn back toward your own goal', 'Drive through the small pads on the way (4 pads = 48 boost)', 'Arrive at the back post, the post farther from the ball']),
+    note(W - 12, H - 8, 'View from above · simplified', 'end', C.muted, 11, 400),
+  ];
+  return svgDoc(W, H, ALL_DEFS, parts.join('\n'), 'Rotating back through small pads: step by step');
+}
+
+function stayStockedDiagram() {
+  const hot = [[-2048, 1036], [-2048, -1036], [-1788, -2300]];
+  const H = Math.ceil(PITCH_BOTTOM + 120);
+  const parts = [pitch(hot),
+    pathLine([[-1500, 1500], [-2900, -3900]], C.accent, '6 8'),
+    pathLine([[-1500, 1500], ...hot, [-1100, -3300]]),
+    topBall(900, 2000),
+    topCar(-1500, 1500, -90),
+    fieldBadge(-1500, 1500, 1, 0, 26), fieldBadge(-2048, -1036, 2, 0, 20), fieldBadge(-1100, -3300, 3, 0, 22),
+    pitchNotes(['Low on boost after a challenge: head back', 'Drive through the 3 small pads already on your way (+36)', 'Back in position with enough boost to make a play']),
+    `<path d="M30,${r2(PITCH_BOTTOM + 98)} h22" stroke="${C.accent}" stroke-width="3" stroke-dasharray="6 8"/>`,
+    note(60, r2(PITCH_BOTTOM + 102), 'The corner big pad: more boost, but you arrive late', 'start', C.muted, 12, 500),
+    note(W - 12, H - 8, 'View from above · simplified', 'end', C.muted, 11, 400),
+  ];
+  return svgDoc(W, H, ALL_DEFS, parts.join('\n'), 'Staying stocked with small pads: step by step');
+}
+
+const PATHING_INPUTS = {
+  'small-pad-pathing/pad-lanes': { title: 'Driving a pad lane', D: 5, slow: 1,
+    steps: [
+      { label: 'Line up with the first pad', from: 0, to: 1.0 },
+      { label: 'Small steers: pad to pad', from: 1.0, to: 3.0 },
+      { label: 'Flip forward for speed, no boost', from: 3.0, to: 3.8 },
+      { label: 'Next pad, keep the line', from: 3.8, to: 5 },
+    ],
+    stick: [[0, { x: 0, y: 0 }], [0.2, { x: 0.5 }], [0.8, {}], [1.0, { x: 0 }], [1.6, { x: -0.25 }], [2.0, { x: 0 }], [2.5, { x: 0.25 }], [2.9, { x: 0 }], [3.05, { y: -1 }], [3.4, {}], [3.5, { y: 0 }]],
+    buttons: [{ label: 'Throttle', on: [[0, 5]] }, { label: 'Jump', on: [[3.0, 3.1], [3.2, 3.28]] }],
+    notes: [
+      { from: 0, to: 1.0, text: 'Point the car down the lane' },
+      { from: 1.0, to: 3.0, text: 'Tiny corrections only' },
+      { from: 3.0, to: 3.8, text: 'Jump, then stick forward + jump' },
+      { from: 3.8, to: 5, text: 'Boost button untouched the whole way' },
+    ] },
+  'small-pad-pathing/rotate-back': { title: 'Rotating back through pads', D: 5, slow: 1,
+    steps: [
+      { label: 'Turn back after your touch', from: 0, to: 1.2 },
+      { label: 'Steer onto the pad line', from: 1.2, to: 2.4 },
+      { label: 'Drive through the pads', from: 2.4, to: 4.0 },
+      { label: 'Stop at the back post', from: 4.0, to: 5 },
+    ],
+    stick: [[0, { x: 0, y: 0 }], [0.2, { x: 1 }], [1.0, {}], [1.2, { x: 0 }], [1.6, { x: -0.4 }], [2.2, {}], [2.4, { x: 0 }], [3.0, { x: 0.2 }], [3.4, { x: 0 }]],
+    buttons: [{ label: 'Throttle', on: [[0, 4.2]] }, { label: 'Powerslide', on: [[0.3, 0.6]] }, { label: 'Boost', on: [[1.2, 1.8]] }],
+    notes: [
+      { from: 0, to: 1.2, text: 'Full steer + short powerslide to turn' },
+      { from: 1.2, to: 2.4, text: 'A short boost to get up to speed' },
+      { from: 2.4, to: 4.0, text: 'Steer through the pads, not around' },
+      { from: 4.0, to: 5, text: 'Ease off at the back post' },
+    ] },
+  'small-pad-pathing/stay-stocked': { title: 'Staying stocked', D: 5, slow: 1,
+    steps: [
+      { label: 'Check your boost number', from: 0, to: 1.0 },
+      { label: 'Steer through the nearest small pads', from: 1.0, to: 3.2 },
+      { label: 'Back in position, boost saved', from: 3.2, to: 5 },
+    ],
+    stick: [[0, { x: 0, y: 0 }], [1.0, {}], [1.2, { x: 0.35 }], [1.8, {}], [2.0, { x: -0.3 }], [2.6, {}], [2.8, { x: 0 }]],
+    buttons: [{ label: 'Throttle', on: [[0, 4.0]] }],
+    notes: [
+      { from: 0, to: 1.0, text: 'Under 30? Plan your next 2 pads' },
+      { from: 1.0, to: 3.2, text: 'Small steers to clip each pad' },
+      { from: 3.2, to: 5, text: 'No boost held when you can’t reach the ball' },
+    ] },
+};
+
+// ---------- air dribbling ----------
+function wallDecor() {
+  return `<rect x="${WALL_X}" y="0" width="${W - WALL_X}" height="${GROUND}" fill="#1c2a22"/>
+    <line x1="${WALL_X}" x2="${WALL_X}" y1="0" y2="${GROUND}" stroke="${C.turfLine}" stroke-width="3"/>
+    <text transform="translate(${WALL_X + 22} ${GROUND / 2}) rotate(-90)" font-size="12" font-weight="700" text-anchor="middle" fill="${C.muted}" letter-spacing="2">WALL</text>`;
+}
+
+function airDribbleExplained() {
+  const H = 300;
+  const carX = 250;
+  const carY = 175;
+  const parts = [ground(H),
+    `<path d="M120,${CAR_Y} C170,240 210,210 ${carX},${carY}" fill="none" stroke="${C.muted}" stroke-width="2" stroke-dasharray="3 7"/>`,
+    `<g transform="translate(${carX} ${carY}) rotate(-50)"><use href="#flame"/><use href="#car"/></g>`,
+    `<g transform="translate(${carX + 36} ${carY - 52})"><use href="#ball"/></g>`,
+    `<path d="M${carX + 64},${carY - 92} C${carX + 110},${carY - 150} ${carX + 170},${carY - 160} ${carX + 230},${carY - 140}" fill="none" stroke="${C.ball}" stroke-width="2" stroke-dasharray="3 7" opacity=".6"/>`,
+    badge(carX + 80, carY - 40, 1), note(carX + 96, carY - 36, 'The ball sits on your nose', 'start', C.text, 13),
+    badge(60, 150, 2), note(76, 154, 'Short boost taps', 'start', C.text, 13), note(76, 172, 'keep you under it', 'start', C.text, 13),
+    badge(410, 70, 3), note(426, 74, 'Small stick moves steer it', 'start', C.text, 13),
+    note(426, 92, 'toward the goal', 'start', C.good, 13, 700),
+    note(W - 12, H - 10, 'Side view · simplified illustration', 'end', C.muted, 11, 400),
+  ];
+  return svgDoc(W, H, DEFS_SIDE + DEFS_REAR, parts.join('\n'), 'What an air dribble is');
+}
+
+// Side-view strips (sideSteps): ball rides just ahead of the car's nose.
+const AIR_MOVES = {
+  'air-dribbling/carry-the-ball': {
+    title: 'Carrying the ball in the air',
+    D: 4,
+    camTop: 112,
+    car: track([
+      [0, { x: 80, y: CAR_Y, a: 0 }],
+      [0.6, { x: 160 }],
+      [1.0, { x: 200, y: 214, a: -40 }, 'out'],
+      [2.0, { x: 270, y: 150, a: -50 }],
+      [3.0, { x: 340, y: 92, a: -52 }],
+      [4.0, { x: 410, y: 40, a: -50 }],
+    ]),
+    ball: track([
+      [0, { x: 190, y: 90 }],
+      [1.0, { x: 232, y: 162 }, 'in'],
+      [2.0, { x: 302, y: 98 }],
+      [3.0, { x: 372, y: 40 }],
+      [4.0, { x: 442, y: -12 }],
+    ]),
+    boost: [[1.0, 1.25], [1.6, 1.85], [2.2, 2.45], [2.8, 3.05]],
+    frames: [
+      { t: 0.95, label: 'Jump to meet it, nose up' },
+      { t: 1.7, label: 'Tap boost: a soft touch' },
+      { t: 2.9, label: 'Stay under it, tap again' },
+    ],
+  },
+  'air-dribbling/ground-to-air': {
+    title: 'Ground to air dribble',
+    D: 4,
+    camTop: 112,
+    car: track([
+      [0, { x: 120, y: CAR_Y, a: 0 }],
+      [1.0, { x: 240 }],
+      [1.3, { x: 262, y: 228, a: -20 }, 'out'],
+      [1.6, { x: 280, y: 200, a: -45 }, 'out'],
+      [2.6, { x: 330, y: 130, a: -55 }],
+      [3.6, { x: 380, y: 70, a: -55 }],
+    ]),
+    ball: track([
+      [0, { x: 124, y: CAR_Y - 40 }],
+      [1.0, { x: 244 }],
+      [1.3, { x: 280, y: 160 }, 'out'],
+      [1.6, { x: 300, y: 130 }, 'out'],
+      [2.6, { x: 352, y: 82 }],
+      [3.6, { x: 402, y: 22 }],
+    ]),
+    boost: [[1.5, 1.8], [2.3, 2.55], [3.2, 3.45]],
+    frames: [
+      { t: 0.6, label: 'Ball on your roof, slow' },
+      { t: 1.3, label: 'Jump: it pops off' },
+      { t: 1.6, label: 'Jump again, nose up' },
+      { t: 2.5, label: 'Boost taps: touch it softly' },
+    ],
+  },
+};
+
+const AIR_SCENES = {
+  'air-dribbling/wall-to-air': {
+    title: 'Wall to air dribble',
+    D: 4,
+    decor: wallDecor(),
+    car: track([
+      [0, { x: 220, y: CAR_Y, a: 0 }],
+      [1.2, { x: 540 }],
+      [1.5, { x: ON_WALL_X, y: 226, a: -90 }],
+      [2.2, { y: 150 }],
+      [2.6, { x: 548, y: 130, a: -100 }, 'out'],
+      [3.2, { x: 505, y: 95, a: -80 }],
+    ]),
+    ball: track([
+      [0, { x: 330, y: BALL_Y }],
+      [1.2, { x: 570, y: BALL_Y }],
+      [1.4, { x: 582, y: 210 }],
+      [2.2, { x: 582, y: 104 }, 'out'],
+      [2.6, { x: 556, y: 72 }],
+      [3.2, { x: 522, y: 40 }],
+    ]),
+    ballPath: [0, 3.2],
+    boost: [[0.4, 1.2], [2.5, 2.7], [3.0, 3.2]],
+    frames: [
+      { t: 0.8, label: 'Roll the ball toward the wall, softly', badge: [0, -46] },
+      { t: 1.9, label: 'Follow it up the wall, just under it', badge: [-46, 0] },
+      { t: 2.6, label: 'Jump off the wall as it starts to fall away', badge: [-58, 30] },
+      { t: 3.2, label: 'First touch with your nose, then boost taps', badge: [-50, 10] },
+    ],
+    steps: [
+      { label: 'Roll the ball to the wall', from: 0, to: 1.4 },
+      { label: 'Follow it up the wall', from: 1.4, to: 2.5 },
+      { label: 'Jump off the wall', from: 2.5, to: 2.7 },
+      { label: 'Nose touch, boost taps', from: 2.7, to: 4 },
+    ],
+    inputs: {
+      stick: [[0, { x: 0, y: 0 }], [1.4, {}], [1.5, { y: 0.3 }], [2.1, {}], [2.2, { y: 0 }], [2.5, {}], [2.6, { y: 0.5 }], [3.0, {}], [3.1, { y: 0.2 }]],
+      buttons: [{ label: 'Throttle', on: [[0, 2.5]] }, { label: 'Boost', on: [[0.4, 1.2], [2.5, 2.7], [3.0, 3.2]] }, { label: 'Jump', on: [[2.5, 2.65]] }],
+      notes: [
+        { from: 0, to: 1.4, text: 'Push the ball to the wall: not too hard' },
+        { from: 1.4, to: 2.5, text: 'Drive up the wall under it' },
+        { from: 2.5, to: 2.7, text: 'Jump off + a tap of boost' },
+        { from: 2.7, to: 4, text: 'Nose to the ball, small boost taps' },
+      ],
+    },
+  },
+  'air-dribbling/finish-the-dribble': {
+    title: 'Finishing the air dribble',
+    D: 4,
+    car: track([
+      [0, { x: 230, y: 170, a: -50 }],
+      [1.4, { x: 340, y: 120, a: -40 }],
+      [2.4, { x: 450, y: 100, a: -25 }],
+      [2.8, { x: 500, y: 100, a: -15 }],
+    ]),
+    ball: track([
+      [0, { x: 264, y: 122 }],
+      [1.4, { x: 380, y: 80 }],
+      [2.4, { x: 494, y: 72 }],
+      [2.8, { x: 540, y: 78 }],
+      [3.4, { x: 626, y: 222 }, 'in'],
+    ]),
+    ballPath: [0, 3.4],
+    extras: `<g opacity=".4" transform="translate(560 ${CAR_Y}) scale(-1 1)"><use href="#car"/></g><text x="560" y="${CAR_Y - 34}" font-size="11" text-anchor="middle" fill="${C.ghost}">defender</text>`,
+    boost: [[0.3, 0.5], [0.9, 1.1], [2.2, 2.8]],
+    frames: [
+      { t: 0, label: 'Carry it toward the goal with soft touches', badge: [-40, 0] },
+      { t: 1.4, label: 'Look at the defender: are they jumping?', badge: [-40, 10] },
+      { t: 2.8, label: 'Last touch: hold boost through the ball', badge: [-10, 44] },
+    ],
+    steps: [
+      { label: 'Carry it with soft touches', from: 0, to: 1.4 },
+      { label: 'Aim the nose at the net', from: 1.4, to: 2.2 },
+      { label: 'Hold boost through the ball', from: 2.2, to: 2.8 },
+      { label: 'Land and follow up', from: 2.8, to: 4 },
+    ],
+    inputs: {
+      stick: [[0, { x: 0, y: 0 }], [0.2, { y: 0.3 }], [1.2, {}], [1.4, { y: -0.2 }], [2.2, {}], [2.3, { y: -0.4 }], [2.8, {}], [3.0, { y: 0 }]],
+      buttons: [{ label: 'Boost', on: [[0.3, 0.5], [0.9, 1.1], [2.2, 2.8]] }],
+      notes: [
+        { from: 0, to: 1.4, text: 'Taps of boost, nose under the ball' },
+        { from: 1.4, to: 2.2, text: 'Ease the nose forward: aim at the net' },
+        { from: 2.2, to: 2.8, text: 'Hold boost: push it past the defender' },
+        { from: 2.8, to: 4, text: 'Let go and land' },
+      ],
+    },
+  },
+};
+
+const AIR_INPUTS = {
+  'air-dribbling/carry-the-ball': { title: 'Carrying the ball in the air', D: 4, slow: 1.5,
+    steps: [
+      { label: 'Jump, nose up', from: 0.6, to: 1.0 },
+      { label: 'Tap boost: soft touch', from: 1.0, to: 1.85 },
+      { label: 'Stay under it, tap again', from: 1.85, to: 4 },
+    ],
+    stick: [[0, { x: 0, y: 0 }], [0.6, {}], [0.7, { y: 1 }], [1.0, {}], [1.1, { y: 0.25 }], [2.0, { x: 0.15, y: 0.3 }], [3.0, { x: -0.1, y: 0.2 }], [4, { x: 0, y: 0.25 }]],
+    buttons: [{ label: 'Throttle', on: [[0, 0.6]] }, { label: 'Jump', on: [[0.6, 0.85], [0.92, 1.0]] }, { label: 'Boost', on: [[1.0, 1.25], [1.6, 1.85], [2.2, 2.45], [2.8, 3.05]] }],
+    notes: [
+      { from: 0.6, to: 1.0, text: 'Double jump, pull back' },
+      { from: 1.0, to: 1.85, text: 'Boost in short taps, not held' },
+      { from: 1.85, to: 4, text: 'Tiny stick moves keep the ball centered' },
+    ] },
+  'air-dribbling/ground-to-air': { title: 'Ground to air dribble', D: 4, slow: 1.5,
+    steps: [
+      { label: 'Ball on your roof, slow', from: 0, to: 1.2 },
+      { label: 'Jump: it pops up', from: 1.2, to: 1.5 },
+      { label: 'Jump again, nose up', from: 1.5, to: 1.8 },
+      { label: 'Boost taps: touch softly', from: 1.8, to: 4 },
+    ],
+    stick: [[0, { x: 0, y: 0 }], [1.5, {}], [1.55, { y: 1 }], [1.9, {}], [2.0, { y: 0.3 }]],
+    buttons: [{ label: 'Throttle', on: [[0, 1.2]] }, { label: 'Jump', on: [[1.2, 1.4], [1.55, 1.63]] }, { label: 'Boost', on: [[1.5, 1.8], [2.3, 2.55], [3.2, 3.45]] }],
+    notes: [
+      { from: 0, to: 1.2, text: 'Slow, steady speed, ball on top' },
+      { from: 1.2, to: 1.5, text: 'Jump: the ball pops off your roof' },
+      { from: 1.5, to: 1.8, text: 'Second jump with stick back' },
+      { from: 1.8, to: 4, text: 'Taps of boost to meet it gently' },
+    ] },
+};
+
 // ---------- write files ----------
 function write(rel, svg) {
   const file = path.join(ROOT, rel);
@@ -1627,6 +2085,31 @@ for (const [key, spec] of Object.entries(INTERMEDIATE_INPUTS)) {
   write(`${course}/media/${name}-inputs-clip.svg`, inputsClip(key, spec));
 }
 write('free-air-roll/media/free-air-roll-explained.svg', freeAirRollExplained());
+
+// New courses: directional air roll, small pad pathing, air dribbling.
+write('directional-air-roll/media/directional-air-roll-explained.svg', directionalAirRollExplained());
+for (const [key, m] of Object.entries(DAR_STRIPS)) {
+  const [course, name] = key.split('/');
+  write(`${course}/media/${name}-steps.svg`, rollStrip(m));
+}
+write('small-pad-pathing/media/small-pads-map.svg', smallPadsMap());
+write('small-pad-pathing/media/pad-lanes-steps.svg', padLanesDiagram());
+write('small-pad-pathing/media/rotate-back-steps.svg', rotateBackDiagram());
+write('small-pad-pathing/media/stay-stocked-steps.svg', stayStockedDiagram());
+write('air-dribbling/media/air-dribble-explained.svg', airDribbleExplained());
+for (const [key, m] of Object.entries(AIR_MOVES)) {
+  const [course, name] = key.split('/');
+  write(`${course}/media/${name}-steps.svg`, sideSteps(m));
+}
+for (const [key, m] of Object.entries(AIR_SCENES)) {
+  const [course, name] = key.split('/');
+  write(`${course}/media/${name}-steps.svg`, sceneSteps(m));
+  write(`${course}/media/${name}-inputs-clip.svg`, inputsClip(key, { ...m, ...m.inputs }));
+}
+for (const [key, spec] of Object.entries({ ...DAR_INPUTS, ...PATHING_INPUTS, ...AIR_INPUTS })) {
+  const [course, name] = key.split('/');
+  write(`${course}/media/${name}-inputs-clip.svg`, inputsClip(key, spec));
+}
 write('shooting-and-power-shooting/media/power-basics.svg', powerBasics());
 write('shooting-and-power-shooting/media/ground-shots-steps.svg', contactPoints());
 write('shooting-and-power-shooting/media/turn-powershot-steps.svg', turnShot());

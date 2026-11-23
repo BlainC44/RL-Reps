@@ -28,6 +28,9 @@ If `CLAUDE.local.md` exists next to this file, read it too: it holds the AWS dep
 | 4 | Free Air Roll | Intermediate | 4 |
 | 5 | Shooting & Power Shooting | Intermediate | 5 |
 | 6 | Shooting with Free Air Roll | Intermediate | 4 |
+| 7 | Directional Air Roll | Intermediate | 4 |
+| 8 | Small Pad Pathing | For beginners | 4 |
+| 9 | Air Dribbling | Advanced (new section) | 5 |
 
 The house outline. Follow it for every new course:
 
