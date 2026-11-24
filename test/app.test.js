@@ -417,3 +417,46 @@ test('search finds courses, lessons and packs, and forgives typos', async () => 
     server.close();
   }
 });
+
+test('lists and search results are paged', async () => {
+  const { server, base } = await startServer();
+  const get = async (p) => {
+    const res = await fetch(`${base}/api/v1${p}`);
+    return { status: res.status, link: res.headers.get('link'), body: await res.json() };
+  };
+  try {
+    const all = (await get('/courses?perPage=100')).body;
+    const n = all.courses.length;
+    assert.equal(all.pagination.total, n);
+
+    let r = await get('/courses?perPage=2&page=2');
+    assert.deepEqual(r.body.courses.map((c) => c.id), all.courses.slice(2, 4).map((c) => c.id));
+    assert.equal(r.body.pagination.totalPages, Math.ceil(n / 2));
+    assert.equal(r.body.pagination.links.prev, '/api/v1/courses?perPage=2&page=1');
+    assert.equal(r.body.pagination.links.next, '/api/v1/courses?perPage=2&page=3');
+    assert.match(r.link, /rel="next"/);
+
+    r = await get(`/courses?perPage=2&page=${Math.ceil(n / 2)}`);
+    assert.equal(r.body.pagination.links.next, null, 'last page has no next');
+
+    r = await get('/courses?page=999');
+    assert.equal(r.body.courses.length, 0, 'past the end is empty, not an error');
+
+    for (const bad of ['/courses?page=0', '/courses?perPage=101', '/packs?page=abc', '/search?q=air&page=2', '/search?q=air&type=nope']) {
+      assert.equal((await get(bad)).status, 422, bad);
+    }
+
+    r = await get('/packs?perPage=5');
+    assert.equal(r.body.packs.length, 5);
+
+    r = await get('/search?q=air&perPage=3');
+    assert.ok(r.body.lessons.total > 3);
+    assert.equal(r.body.lessons.items.length, 3);
+    const page2 = await get('/search?q=air&type=lessons&page=2&perPage=3');
+    assert.equal(page2.body.courses, undefined, 'type= returns only that group');
+    assert.notDeepEqual(page2.body.lessons.items, r.body.lessons.items);
+    assert.equal(page2.body.lessons.pagination.links.prev, '/api/v1/search?q=air&type=lessons&page=1&perPage=3');
+  } finally {
+    server.close();
+  }
+});

@@ -87,7 +87,8 @@ async function logout() {
 
 // ---------- views ----------
 async function catalogView() {
-  const { courses } = await api('/courses');
+  const page = Math.max(1, Number.parseInt(hashParams().get('page'), 10) || 1);
+  const { courses, pagination } = await api(`/courses?page=${page}&perPage=${COURSES_PER_PAGE}`);
   const nodes = [];
 
   if (me.user && me.resume && !me.resume.finished) {
@@ -119,11 +120,11 @@ async function catalogView() {
   let seq = 0;
   async function update() {
     const q = input.value.trim();
-    history.replaceState(null, '', q ? `#/?q=${encodeURIComponent(q)}` : '#/');
+    history.replaceState(null, '', q ? `#/?q=${encodeURIComponent(q)}` : page > 1 ? `#/?page=${page}` : '#/');
     const mine = ++seq;
-    if (!q) return body.replaceChildren(...catalogGroups(courses));
+    if (!q) return body.replaceChildren(...catalogGroups(courses, pagination));
     try {
-      const r = await api(`/search?q=${encodeURIComponent(q)}`);
+      const r = await api(`/search?q=${encodeURIComponent(q)}&perPage=${RESULTS_PER_PAGE}`);
       if (mine === seq) body.replaceChildren(...searchResults(r, clear));
     } catch (err) {
       if (mine === seq) body.replaceChildren(h('p', { class: 'error' }, err.message));
@@ -155,11 +156,14 @@ async function catalogView() {
   );
   render(...nodes);
   await update();
+  // Arriving on a later page: start at the course list, not the top of the site.
+  if (page > 1 && !input.value) document.querySelector('.section-title')?.scrollIntoView();
 }
 
 // Every course, grouped under its "section" label (e.g. "For beginners"), keeping course order.
-function catalogGroups(courses) {
-  const nodes = [h('h2', { class: 'section-title' }, 'Courses')];
+function catalogGroups(courses, pagination) {
+  const nodes = [h('h2', { class: 'section-title' }, 'Courses',
+    pagination && pagination.totalPages > 1 ? h('span', { class: 'section-page muted' }, `Page ${pagination.page} of ${pagination.totalPages}`) : null)];
   if (!courses.length) {
     nodes.push(h('p', { class: 'muted' }, 'No courses yet. Add one under courses/ — see the README.'));
   }
@@ -174,13 +178,58 @@ function catalogGroups(courses) {
     if (g.label) nodes.push(h('h3', { class: 'group-title' }, g.label));
     nodes.push(courseGrid(g.courses));
   }
+  if (pagination && pagination.page > pagination.totalPages) {
+    nodes.push(h('p', { class: 'muted' }, 'That page is past the end. ', h('a', { href: '#/' }, 'Back to page 1')));
+  }
+  // Page changes go through the URL, so Back returns to the previous page.
+  nodes.push(pager(pagination, (n) => { location.hash = n > 1 ? `#/?page=${n}` : '#/'; }, 'Course pages'));
   return nodes;
 }
 
 // ---------- search ----------
-function searchQueryFromHash() {
+function hashParams() {
   const i = location.hash.indexOf('?');
-  return i === -1 ? '' : new URLSearchParams(location.hash.slice(i + 1)).get('q') || '';
+  return new URLSearchParams(i === -1 ? '' : location.hash.slice(i + 1));
+}
+
+function searchQueryFromHash() {
+  return hashParams().get('q') || '';
+}
+
+// ---------- paging ----------
+const COURSES_PER_PAGE = 12;
+const RESULTS_PER_PAGE = 8;
+
+// Page numbers to show: always the first and last, the current one and its neighbours,
+// with gaps ("…") in between. 1 … 4 5 6 … 12
+function pageList(page, total) {
+  const keep = new Set([1, total, page - 1, page, page + 1].filter((n) => n >= 1 && n <= total));
+  const out = [];
+  let prev = 0;
+  for (const n of [...keep].sort((a, b) => a - b)) {
+    if (n - prev === 2) out.push(prev + 1); // a gap of one page: show it instead of "…"
+    else if (n - prev > 2) out.push('…');
+    out.push(n);
+    prev = n;
+  }
+  return out;
+}
+
+// A pager for an API "pagination" object. go(n) shows page n. Nothing when it all fits on one page.
+function pager(p, go, label) {
+  if (!p || p.totalPages <= 1) return null;
+  const from = (p.page - 1) * p.perPage + 1;
+  const to = Math.min(p.page * p.perPage, p.total);
+  const btn = (text, n, attrs = {}) =>
+    h('button', { type: 'button', class: 'page-btn', onclick: () => go(n), ...attrs }, text);
+  return h('nav', { class: 'pager', 'aria-label': label },
+    h('span', { class: 'pager-count muted' }, `${from}–${to} of ${p.total}`),
+    h('div', { class: 'pager-pages' },
+      btn('‹ Prev', p.page - 1, { disabled: p.page <= 1, 'aria-label': 'Previous page' }),
+      pageList(p.page, p.totalPages).map((n) => (n === '…'
+        ? h('span', { class: 'page-gap', 'aria-hidden': 'true' }, '…')
+        : btn(String(n), n, n === p.page ? { 'aria-current': 'page', class: 'page-btn current' } : { 'aria-label': `Page ${n}` }))),
+      btn('Next ›', p.page + 1, { disabled: p.page >= p.totalPages, 'aria-label': 'Next page' })));
 }
 
 // Wraps the words that match the search in <mark>. Returns text and elements, never HTML.
@@ -200,11 +249,11 @@ function hl(text, terms) {
 
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
-function moreNote(group, noun) {
-  return group.total > group.items.length
-    ? h('p', { class: 'results-more muted' }, `Showing the top ${group.items.length} of ${plural(group.total, noun)}. Add another word to narrow it down.`)
-    : null;
-}
+const GROUPS = {
+  courses: { title: 'Courses', noun: 'course' },
+  lessons: { title: 'Lessons', noun: 'lesson' },
+  packs: { title: 'Training packs', noun: 'training pack' },
+};
 
 function searchResults(r, clear) {
   const terms = r.terms;
@@ -214,45 +263,62 @@ function searchResults(r, clear) {
       h('p', { class: 'muted' }, 'Try fewer or shorter words, like “aerial”, “boost” or “half flip”.'),
       h('button', { type: 'button', class: 'btn ghost small', onclick: clear }, 'Show all courses'))];
   }
-  const counts = [
-    r.courses.total && plural(r.courses.total, 'course'),
-    r.lessons.total && plural(r.lessons.total, 'lesson'),
-    r.packs.total && plural(r.packs.total, 'training pack'),
-  ].filter(Boolean).join(' · ');
+  const counts = Object.keys(GROUPS)
+    .filter((t) => r[t].total)
+    .map((t) => plural(r[t].total, GROUPS[t].noun))
+    .join(' · ');
   const nodes = [h('p', { class: 'search-summary muted' }, `${counts} for “${r.query}”`)];
-
-  if (r.courses.items.length) {
-    nodes.push(h('h3', { class: 'group-title' }, 'Courses'), courseGrid(r.courses.items, terms));
-  }
-  if (r.lessons.items.length) {
-    nodes.push(
-      h('h3', { class: 'group-title' }, 'Lessons'),
-      h('div', { class: 'results' }, r.lessons.items.map((l) =>
-        h('a', { class: 'result', href: `#/course/${encodeURIComponent(l.courseId)}/${encodeURIComponent(l.unitId)}` },
-          h('div', { class: 'result-meta' }, h('span', { class: 'tag subtle' }, TYPE_LABEL[l.type] || 'Lesson'), h('span', {}, l.courseTitle)),
-          h('strong', { class: 'result-title' }, hl(l.title, terms)),
-          l.snippet ? h('p', { class: 'muted' }, hl(l.snippet, terms)) : null))),
-      moreNote(r.lessons, 'lesson'),
-    );
-  }
-  if (r.packs.items.length) {
-    nodes.push(
-      h('h3', { class: 'group-title' }, 'Training packs'),
-      h('div', { class: 'results' }, r.packs.items.map((p) =>
-        h('div', { class: 'result' },
-          h('div', { class: 'result-meta' },
-            p.difficulty ? h('span', { class: 'tag subtle' }, p.difficulty) : null,
-            p.featured ? h('span', { class: 'tag featured' }, 'Featured by Psyonix') : null),
-          h('strong', { class: 'result-title' }, hl(p.name, terms), p.creator ? h('span', { class: 'pack-by' }, ' by ', hl(p.creator, terms)) : null),
-          h('div', { class: 'pack-code' }, h('code', {}, p.code), h('button', { type: 'button', class: 'btn small copy-code', 'data-code': p.code, 'aria-label': `Copy code ${p.code}` }, 'Copy')),
-          h('p', { class: 'result-used muted' }, 'Used in ', p.usedIn.flatMap((u, i) => [
-            i ? ', ' : null,
-            h('a', { href: `#/course/${encodeURIComponent(u.courseId)}/${encodeURIComponent(u.unitId)}` }, `${u.courseTitle}: ${u.unitTitle}`),
-          ]))))),
-      moreNote(r.packs, 'training pack'),
-    );
+  for (const type of Object.keys(GROUPS)) {
+    if (r[type].total) nodes.push(resultGroup(type, r[type], r.query, terms));
   }
   return nodes;
+}
+
+// One group of results (courses, lessons or packs) with its own pager. Changing page
+// swaps only this group and keeps its heading in view.
+function resultGroup(type, group, query, terms) {
+  const section = h('section', { class: 'result-group' });
+  function show(g) {
+    const list = type === 'courses' ? courseGrid(g.items, terms)
+      : type === 'lessons' ? h('div', { class: 'results' }, g.items.map((l) => lessonResult(l, terms)))
+        : h('div', { class: 'results' }, g.items.map((p) => packResult(p, terms)));
+    section.replaceChildren(
+      h('h3', { class: 'group-title' }, GROUPS[type].title),
+      list,
+      pager(g.pagination, go, `${GROUPS[type].title} pages`));
+  }
+  async function go(n) {
+    section.classList.add('loading');
+    try {
+      const r = await api(`/search?q=${encodeURIComponent(query)}&type=${type}&page=${n}&perPage=${RESULTS_PER_PAGE}`);
+      show(r[type]);
+      if (section.getBoundingClientRect().top < 0) section.scrollIntoView();
+    } finally {
+      section.classList.remove('loading');
+    }
+  }
+  show(group);
+  return section;
+}
+
+function lessonResult(l, terms) {
+  return h('a', { class: 'result', href: `#/course/${encodeURIComponent(l.courseId)}/${encodeURIComponent(l.unitId)}` },
+    h('div', { class: 'result-meta' }, h('span', { class: 'tag subtle' }, TYPE_LABEL[l.type] || 'Lesson'), h('span', {}, l.courseTitle)),
+    h('strong', { class: 'result-title' }, hl(l.title, terms)),
+    l.snippet ? h('p', { class: 'muted' }, hl(l.snippet, terms)) : null);
+}
+
+function packResult(p, terms) {
+  return h('div', { class: 'result' },
+    h('div', { class: 'result-meta' },
+      p.difficulty ? h('span', { class: 'tag subtle' }, p.difficulty) : null,
+      p.featured ? h('span', { class: 'tag featured' }, 'Featured by Psyonix') : null),
+    h('strong', { class: 'result-title' }, hl(p.name, terms), p.creator ? h('span', { class: 'pack-by' }, ' by ', hl(p.creator, terms)) : null),
+    h('div', { class: 'pack-code' }, h('code', {}, p.code), h('button', { type: 'button', class: 'btn small copy-code', 'data-code': p.code, 'aria-label': `Copy code ${p.code}` }, 'Copy')),
+    h('p', { class: 'result-used muted' }, 'Used in ', p.usedIn.flatMap((u, i) => [
+      i ? ', ' : null,
+      h('a', { href: `#/course/${encodeURIComponent(u.courseId)}/${encodeURIComponent(u.unitId)}` }, `${u.courseTitle}: ${u.unitTitle}`),
+    ])));
 }
 
 // Press "/" anywhere on the course list to jump to the search box.

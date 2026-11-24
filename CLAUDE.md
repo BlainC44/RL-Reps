@@ -9,9 +9,10 @@ If `CLAUDE.local.md` exists next to this file, read it too: it holds the AWS dep
 ## How it's built
 
 - Zero-dependency Node.js (>= 22). `node:http`, `node:crypto` (scrypt passwords, HttpOnly session cookie), JSON file store.
-- `server.js`: wires up the API, `/media/<course>/<path>` and the static SPA.
+- `server.js`: wires up the API, `/media/<course>/<path>` and the static SPA. Static files are sent with `Cache-Control: no-cache`, so visitors get new JS/CSS after a deploy without a hard reload.
 - `lib/api-v1.js`: the REST API at `/api/v1` (route list at the top of the file). The SPA uses only this.
   - Resources: `users` (`POST` = sign up, `/users/me`, `/users/me/streak`), `users/me/progress/:courseId/:unitId` (`PUT` = done, `DELETE` = undo), `sessions` (`POST` = log in, `DELETE /sessions/current` = log out), `courses[/:id[/units[/:unitId]]]`, `packs[/:code]`.
+  - Lists are paged with `?page=&perPage=` (default 20, max 100; search defaults to 10): a `pagination` object plus a `Link` header. Search pages one group at a time with `type=courses|lessons|packs`.
   - Errors are `{ error: { code, message } }`. Uses 201 + `Location`, 204, 401, 404, 405 + `Allow`, 409, 415, 422. GETs send an `ETag` and answer `If-None-Match` with 304.
   - The old unversioned `/api/register|login|logout|me|courses|progress` routes in `server.js` still work, with a `Deprecation` header, for tabs open on the old front end. Remove them in a later release.
   - Docs: `lib/openapi.js` is the OpenAPI 3 spec, served at `/api/v1/openapi.json`. Swagger UI is at `/api/docs` (`public/api-docs.html`, loads swagger-ui-dist 5.17.14 from jsDelivr with integrity hashes). A test fails if the spec and the routes in `api-v1.js` drift apart, so update both together.
@@ -24,6 +25,7 @@ If `CLAUDE.local.md` exists next to this file, read it too: it holds the AWS dep
   - `![caption](https://www.youtube.com/watch?v=ID&t=56)` → youtube-nocookie embed.
   - `:::packs` … `:::` block, one line per pack: `CODE | Name | Creator | Difficulty | Why | featured`. Creator/difficulty may be blank; `featured` = featured by Psyonix. Code must match `XXXX-XXXX-XXXX-XXXX` (hex).
 - `public/`: vanilla JS SPA, hash routes `#/`, `#/login`, `#/register`, `#/course/:id/:unit`. Homepage groups courses by `section`.
+  - Homepage course list is paged, 12 per page (`#/?page=2`, numbered pager, Back works). Search results page each group (courses, lessons, packs) separately, 8 at a time.
   - Homepage search box (`/` focuses it, Esc clears, Enter opens the top result, `#/?q=…` links to a search). It calls `GET /api/v1/search`.
 - `lib/search.js`: search index built at startup from every course, lesson and training pack, so new courses are searchable with no extra work.
   - Every word must match; word starts, one-letter typos, words typed together (`powershot`) and course initials (`far`, `dar`) all work.
@@ -73,7 +75,7 @@ Every label must go through `esc()`, since a raw `&` breaks the SVG. After chang
 
 - `npm start`: dev server on :3000 with auto-restart (`--watch-path`).
 - `npm run serve`: production (what the Procfile runs).
-- `npm test`: 14 tests. Covers rendering, that every drill has video + inputs clip + packs, pack-code validation, media/static traversal, the full rep loop, the v1 REST API, that the OpenAPI spec matches it, and search.
+- `npm test`: 15 tests. Covers rendering, that every drill has video + inputs clip + packs, pack-code validation, media/static traversal, the full rep loop, the v1 REST API, that the OpenAPI spec matches it, search, and paging.
 - `npm run media`: rebuild SVGs.
 - `npm run db`: build `data/rl-reps.db`, a SQLite copy of all content, using `node:sqlite`. Add `-- --users data/db.json` to import accounts/progress.
   - Tables: sections, courses, units, videos, media, unit_media, training_packs, unit_packs, users, sessions, progress, practice_days.

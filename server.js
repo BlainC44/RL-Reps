@@ -271,7 +271,8 @@ function createApp({ coursesDir = COURSES_DIR, dataFile = DATA_FILE } = {}) {
           e2 ? send(res, 404, 'Not found') : send(res, 200, html, { 'Content-Type': MIME['.html'] }),
         );
       }
-      send(res, 200, data, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream' });
+      // no-cache: browsers check back each time, so a deploy's new JS/CSS is picked up without a hard reload.
+      send(res, 200, data, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
     });
   }
 
