@@ -108,12 +108,61 @@ async function catalogView() {
     );
   }
 
-  nodes.push(h('h2', { class: 'section-title' }, 'Courses'));
+  // Search: results replace the course list as you type; an empty box shows every course.
+  const input = h('input', {
+    type: 'search', class: 'search-input', name: 'q', autocomplete: 'off', spellcheck: 'false',
+    placeholder: 'Search courses, lessons and training packs', 'aria-label': 'Search courses, lessons and training packs',
+    value: searchQueryFromHash() || null,
+  });
+  const body = h('div', { class: 'catalog-body' });
+  let timer;
+  let seq = 0;
+  async function update() {
+    const q = input.value.trim();
+    history.replaceState(null, '', q ? `#/?q=${encodeURIComponent(q)}` : '#/');
+    const mine = ++seq;
+    if (!q) return body.replaceChildren(...catalogGroups(courses));
+    try {
+      const r = await api(`/search?q=${encodeURIComponent(q)}`);
+      if (mine === seq) body.replaceChildren(...searchResults(r, clear));
+    } catch (err) {
+      if (mine === seq) body.replaceChildren(h('p', { class: 'error' }, err.message));
+    }
+  }
+  function clear() {
+    input.value = '';
+    update();
+    input.focus();
+  }
+  input.addEventListener('input', () => {
+    clearTimeout(timer);
+    timer = setTimeout(update, 120);
+  });
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && input.value) {
+      e.preventDefault();
+      clear();
+    }
+  });
+  nodes.push(
+    h('form', { class: 'search', role: 'search', onsubmit: (e) => {
+      // Enter opens the top result.
+      e.preventDefault();
+      const first = body.querySelector('a.card, a.result');
+      if (first) location.hash = first.getAttribute('href');
+    } }, input, h('kbd', { class: 'search-kbd', 'aria-hidden': 'true', title: 'Press / to search' }, '/')),
+    body,
+  );
+  render(...nodes);
+  await update();
+}
+
+// Every course, grouped under its "section" label (e.g. "For beginners"), keeping course order.
+function catalogGroups(courses) {
+  const nodes = [h('h2', { class: 'section-title' }, 'Courses')];
   if (!courses.length) {
     nodes.push(h('p', { class: 'muted' }, 'No courses yet. Add one under courses/ — see the README.'));
   }
-
-  // Group courses under their "section" label (e.g. "For beginners"), keeping course order.
   const groups = [];
   for (const c of courses) {
     const label = c.section || '';
@@ -125,10 +174,100 @@ async function catalogView() {
     if (g.label) nodes.push(h('h3', { class: 'group-title' }, g.label));
     nodes.push(courseGrid(g.courses));
   }
-  render(...nodes);
+  return nodes;
 }
 
-function courseGrid(courses) {
+// ---------- search ----------
+function searchQueryFromHash() {
+  const i = location.hash.indexOf('?');
+  return i === -1 ? '' : new URLSearchParams(location.hash.slice(i + 1)).get('q') || '';
+}
+
+// Wraps the words that match the search in <mark>. Returns text and elements, never HTML.
+function hl(text, terms) {
+  text = String(text ?? '');
+  const words = (terms || []).filter((t) => /^[a-z0-9]+$/i.test(t)).sort((a, b) => b.length - a.length);
+  if (!words.length) return text;
+  const out = [];
+  let last = 0;
+  for (const m of text.matchAll(new RegExp(`\\b(?:${words.join('|')})[a-z0-9]*`, 'gi'))) {
+    out.push(text.slice(last, m.index), h('mark', {}, m[0]));
+    last = m.index + m[0].length;
+  }
+  out.push(text.slice(last));
+  return out;
+}
+
+const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+function moreNote(group, noun) {
+  return group.total > group.items.length
+    ? h('p', { class: 'results-more muted' }, `Showing the top ${group.items.length} of ${plural(group.total, noun)}. Add another word to narrow it down.`)
+    : null;
+}
+
+function searchResults(r, clear) {
+  const terms = r.terms;
+  if (!r.total) {
+    return [h('div', { class: 'search-empty' },
+      h('p', {}, `No matches for “${r.query}”.`),
+      h('p', { class: 'muted' }, 'Try fewer or shorter words, like “aerial”, “boost” or “half flip”.'),
+      h('button', { type: 'button', class: 'btn ghost small', onclick: clear }, 'Show all courses'))];
+  }
+  const counts = [
+    r.courses.total && plural(r.courses.total, 'course'),
+    r.lessons.total && plural(r.lessons.total, 'lesson'),
+    r.packs.total && plural(r.packs.total, 'training pack'),
+  ].filter(Boolean).join(' · ');
+  const nodes = [h('p', { class: 'search-summary muted' }, `${counts} for “${r.query}”`)];
+
+  if (r.courses.items.length) {
+    nodes.push(h('h3', { class: 'group-title' }, 'Courses'), courseGrid(r.courses.items, terms));
+  }
+  if (r.lessons.items.length) {
+    nodes.push(
+      h('h3', { class: 'group-title' }, 'Lessons'),
+      h('div', { class: 'results' }, r.lessons.items.map((l) =>
+        h('a', { class: 'result', href: `#/course/${encodeURIComponent(l.courseId)}/${encodeURIComponent(l.unitId)}` },
+          h('div', { class: 'result-meta' }, h('span', { class: 'tag subtle' }, TYPE_LABEL[l.type] || 'Lesson'), h('span', {}, l.courseTitle)),
+          h('strong', { class: 'result-title' }, hl(l.title, terms)),
+          l.snippet ? h('p', { class: 'muted' }, hl(l.snippet, terms)) : null))),
+      moreNote(r.lessons, 'lesson'),
+    );
+  }
+  if (r.packs.items.length) {
+    nodes.push(
+      h('h3', { class: 'group-title' }, 'Training packs'),
+      h('div', { class: 'results' }, r.packs.items.map((p) =>
+        h('div', { class: 'result' },
+          h('div', { class: 'result-meta' },
+            p.difficulty ? h('span', { class: 'tag subtle' }, p.difficulty) : null,
+            p.featured ? h('span', { class: 'tag featured' }, 'Featured by Psyonix') : null),
+          h('strong', { class: 'result-title' }, hl(p.name, terms), p.creator ? h('span', { class: 'pack-by' }, ' by ', hl(p.creator, terms)) : null),
+          h('div', { class: 'pack-code' }, h('code', {}, p.code), h('button', { type: 'button', class: 'btn small copy-code', 'data-code': p.code, 'aria-label': `Copy code ${p.code}` }, 'Copy')),
+          h('p', { class: 'result-used muted' }, 'Used in ', p.usedIn.flatMap((u, i) => [
+            i ? ', ' : null,
+            h('a', { href: `#/course/${encodeURIComponent(u.courseId)}/${encodeURIComponent(u.unitId)}` }, `${u.courseTitle}: ${u.unitTitle}`),
+          ]))))),
+      moreNote(r.packs, 'training pack'),
+    );
+  }
+  return nodes;
+}
+
+// Press "/" anywhere on the course list to jump to the search box.
+document.addEventListener('keydown', (e) => {
+  if (e.key !== '/' || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.target.closest('input, textarea, select, [contenteditable]')) return;
+  const box = document.querySelector('.search-input');
+  if (box) {
+    e.preventDefault();
+    box.focus();
+    box.select();
+  }
+});
+
+function courseGrid(courses, terms = []) {
   return (
     h('div', { class: 'grid' },
       courses.map((c) =>
@@ -136,8 +275,8 @@ function courseGrid(courses) {
           h('div', { class: 'card-meta' },
             c.game ? h('span', { class: 'tag' }, c.game) : null,
             c.level ? h('span', { class: 'tag subtle' }, c.level) : null),
-          h('h3', {}, c.title),
-          h('p', { class: 'muted' }, c.summary),
+          h('h3', {}, hl(c.title, terms)),
+          h('p', { class: 'muted' }, hl(c.summary, terms)),
           h('div', { class: 'card-foot' },
             h('span', {}, `${c.unitCount} units${c.estimatedMinutes ? ` · ~${c.estimatedMinutes} min` : ''}`),
             me.user ? h('span', {}, c.completedCount === c.unitCount ? '✓ Done' : `${c.completedCount}/${c.unitCount}`) : null),

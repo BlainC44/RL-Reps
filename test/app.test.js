@@ -380,3 +380,40 @@ test('REST v1: browsers get a styled page, apps get JSON', async () => {
     server.close();
   }
 });
+
+test('search finds courses, lessons and packs, and forgives typos', async () => {
+  const { server, base } = await startServer();
+  const find = async (q) => (await fetch(`${base}/api/v1/search?q=${encodeURIComponent(q)}`)).json();
+  try {
+    const top = async (q) => (await find(q)).courses.items[0]?.id;
+    assert.equal(await top('air dribbling'), 'air-dribbling');
+    assert.equal(await top('air dribbel'), 'air-dribbling', 'small typo');
+    assert.equal(await top('backbord'), 'backboard-defense', 'small typo');
+    assert.equal(await top('far'), 'free-air-roll', 'course initials');
+    assert.equal(await top('dar'), 'directional-air-roll', 'course initials');
+    assert.equal(await top('powershot'), 'shooting-and-power-shooting', 'words typed together');
+    assert.equal(await top('small pads'), 'small-pad-pathing');
+
+    let r = await find('tornado');
+    assert.ok(r.lessons.items.some((l) => l.unitId === 'tornado-spin'), 'finds lessons by their text');
+    assert.ok(r.lessons.items[0].snippet.toLowerCase().includes('tornado'), 'snippet shows the match');
+
+    r = await find('D74D-FB19');
+    assert.equal(r.packs.items[0].code, 'D74D-FB19-06F3-CC67', 'finds packs by code');
+    assert.ok(r.packs.items[0].usedIn[0].unitTitle);
+
+    r = await find('wayprotein');
+    assert.ok(r.packs.items.length > 0, 'finds packs by creator');
+
+    r = await find('xyzzy plugh');
+    assert.equal(r.total, 0);
+
+    r = await find('');
+    assert.equal(r.total, 0);
+
+    const long = await fetch(`${base}/api/v1/search?q=${'a'.repeat(101)}`);
+    assert.equal(long.status, 422);
+  } finally {
+    server.close();
+  }
+});

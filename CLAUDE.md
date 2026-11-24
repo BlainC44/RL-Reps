@@ -24,6 +24,10 @@ If `CLAUDE.local.md` exists next to this file, read it too: it holds the AWS dep
   - `![caption](https://www.youtube.com/watch?v=ID&t=56)` → youtube-nocookie embed.
   - `:::packs` … `:::` block, one line per pack: `CODE | Name | Creator | Difficulty | Why | featured`. Creator/difficulty may be blank; `featured` = featured by Psyonix. Code must match `XXXX-XXXX-XXXX-XXXX` (hex).
 - `public/`: vanilla JS SPA, hash routes `#/`, `#/login`, `#/register`, `#/course/:id/:unit`. Homepage groups courses by `section`.
+  - Homepage search box (`/` focuses it, Esc clears, Enter opens the top result, `#/?q=…` links to a search). It calls `GET /api/v1/search`.
+- `lib/search.js`: search index built at startup from every course, lesson and training pack, so new courses are searchable with no extra work.
+  - Every word must match; word starts, one-letter typos, words typed together (`powershot`) and course initials (`far`, `dar`) all work.
+  - Lesson text is searched without headings and pack cards (packs are their own result group).
 
 ## Courses (`courses/<id>/course.json` + Markdown units + `media/`)
 
@@ -69,7 +73,7 @@ Every label must go through `esc()`, since a raw `&` breaks the SVG. After chang
 
 - `npm start`: dev server on :3000 with auto-restart (`--watch-path`).
 - `npm run serve`: production (what the Procfile runs).
-- `npm test`: 13 tests. Covers rendering, that every drill has video + inputs clip + packs, pack-code validation, media/static traversal, the full rep loop, the v1 REST API, and that the OpenAPI spec matches it.
+- `npm test`: 14 tests. Covers rendering, that every drill has video + inputs clip + packs, pack-code validation, media/static traversal, the full rep loop, the v1 REST API, that the OpenAPI spec matches it, and search.
 - `npm run media`: rebuild SVGs.
 - `npm run db`: build `data/rl-reps.db`, a SQLite copy of all content, using `node:sqlite`. Add `-- --users data/db.json` to import accounts/progress.
   - Tables: sections, courses, units, videos, media, unit_media, training_packs, unit_packs, users, sessions, progress, practice_days.
@@ -86,12 +90,14 @@ AWS Elastic Beanstalk (Node, Amazon Linux 2023, one t3.micro, us-east-2) behind 
 
 ## Status (2026-11-24)
 
-- Live version: **v0.9**, deployed 2026-11-24 from commit `adfd1d1`. Health OK.
-  - Adds the REST API at `/api/v1` (the site now uses it) and Swagger docs at https://theblaincollege.com/api/docs.
+- Live version: **v0.10**, deployed 2026-11-24 from commit `3f6364b`. Health OK.
+  - Adds the browsable API (styled pages for `/api/v1` URLs in a browser), the `/api/v1` start page, and the docs-page width fix.
+  - v0.9 (same day, `adfd1d1`) added the REST API at `/api/v1` and Swagger docs at https://theblaincollege.com/api/docs.
   - The old unversioned `/api/*` routes still answer, marked deprecated.
-- **Not yet on GitHub:** everything after `84da8ab` (4+ commits). The laptop has no saved GitHub token. Blain needs to run `git push origin main` and paste a personal access token at the password prompt.
+- **Not yet on GitHub:** everything after `84da8ab` (6+ commits). The laptop has no saved GitHub token. Blain needs to run `git push origin main` and paste a personal access token at the password prompt.
 - Known: signed-out visitors get a 401 from `GET /api/v1/users/me`. EB health counts these as 4xx errors; fine at current traffic, but watch health once traffic grows.
-- Next deploy should be v0.10. It will carry a small fix for the docs page scrolling sideways by ~25px on desktop.
+- Expect a brief CloudFront 504 for ~10s while EB restarts the app during a deploy.
+- Next deploy should be v0.11. It will carry the fix that makes the browsable API's curl line show https on the live site.
 
 ## Open questions for the user
 
