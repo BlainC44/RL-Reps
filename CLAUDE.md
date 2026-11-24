@@ -83,13 +83,14 @@ AWS Elastic Beanstalk (Node, Amazon Linux 2023, one t3.micro, us-east-2) behind 
 - Deploy = zip `HEAD` (`git archive`) and upload via EB "Upload and deploy". The user picks the file themselves in the browser dialog.
 - IDs and the step-by-step flow are in `CLAUDE.local.md`.
 
-## Status (2026-11-23)
+## Status (2026-11-24)
 
-- Live version: **v0.8**, deployed 2026-11-23 from commit `56de022`. Health OK.
-  - Adds Directional Air Roll, Small Pad Pathing and Air Dribbling (new Advanced section).
-  - Also ships the database build, the Powershots pack fix and the removed difficulty labels.
-- **Not yet on GitHub:** `56de022` (and the notes commit after it). The push failed: the laptop has no saved GitHub token. Blain needs to run `git push origin main` and paste a personal access token at the password prompt.
-- Next deploy should be v0.9.
+- Live version: **v0.9**, deployed 2026-11-24 from commit `adfd1d1`. Health OK.
+  - Adds the REST API at `/api/v1` (the site now uses it) and Swagger docs at https://theblaincollege.com/api/docs.
+  - The old unversioned `/api/*` routes still answer, marked deprecated.
+- **Not yet on GitHub:** everything after `84da8ab` (4+ commits). The laptop has no saved GitHub token. Blain needs to run `git push origin main` and paste a personal access token at the password prompt.
+- Known: signed-out visitors get a 401 from `GET /api/v1/users/me`. EB health counts these as 4xx errors; fine at current traffic, but watch health once traffic grows.
+- Next deploy should be v0.10. It will carry a small fix for the docs page scrolling sideways by ~25px on desktop.
 
 ## Open questions for the user
 

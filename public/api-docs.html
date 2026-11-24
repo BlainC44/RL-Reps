@@ -11,7 +11,7 @@
     integrity="sha384-wxLW6kwyHktdDGr6Pv1zgm/VGJh99lfUbzSn6HNHBENZlCN7W602k9VkGdxuFvPn" crossorigin="anonymous">
   <style>
     /* Swagger UI is built for a light page, so it sits on a light panel under the site's dark header. */
-    .api-docs { background: #fff; color: #3b4151; border-radius: var(--radius); margin: 1.5rem clamp(.5rem, 3vw, 2.5rem); padding: .5rem 0 1.5rem; }
+    .api-docs { background: #fff; color: #3b4151; border-radius: var(--radius); box-sizing: border-box; width: min(1460px, calc(100% - 2 * clamp(.5rem, 3vw, 2.5rem))); max-width: none; margin: 1.5rem auto; padding: .5rem 0 1.5rem; }
     .api-docs .swagger-ui .topbar { display: none; }
     .api-docs .swagger-ui .info { margin: 1.5rem 0; }
     .api-docs .swagger-ui .info a { color: #c25400; }
