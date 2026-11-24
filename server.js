@@ -8,6 +8,7 @@ const crypto = require('node:crypto');
 
 const { loadCourses } = require('./lib/courses');
 const { Store } = require('./lib/store');
+const { createApiV1 } = require('./lib/api-v1');
 
 const PORT = Number(process.env.PORT) || 3000;
 const ROOT = __dirname;
@@ -89,8 +90,12 @@ function createApp({ coursesDir = COURSES_DIR, dataFile = DATA_FILE } = {}) {
     return `rlreps_session=${token}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${maxAgeSeconds}${secureCookie ? '; Secure' : ''}`;
   }
 
+  function sessionToken(req) {
+    return parseCookies(req).rlreps_session || null;
+  }
+
   function currentUser(req) {
-    const token = parseCookies(req).rlreps_session;
+    const token = sessionToken(req);
     return token ? store.userForSession(token) : null;
   }
 
@@ -105,11 +110,26 @@ function createApp({ coursesDir = COURSES_DIR, dataFile = DATA_FILE } = {}) {
     return stored.length === candidate.length && crypto.timingSafeEqual(stored, candidate);
   }
 
-  function startSession(res, username, status, body) {
+  // Creates a session and returns the Set-Cookie value for it.
+  function newSession(username) {
     const token = crypto.randomBytes(32).toString('hex');
     store.createSession(token, username, SESSION_DAYS);
-    send(res, status, body, { 'Set-Cookie': sessionCookie(token, SESSION_DAYS * 86400) });
+    return sessionCookie(token, SESSION_DAYS * 86400);
   }
+
+  // Ends a session and returns the Set-Cookie value that clears it.
+  function endSession(token) {
+    if (token) store.deleteSession(token);
+    return sessionCookie('', 0);
+  }
+
+  function startSession(res, username, status, body) {
+    send(res, status, body, { 'Set-Cookie': newSession(username) });
+  }
+
+  const handleApiV1 = createApiV1({
+    courses, store, readJson, currentUser, sessionToken, hashPassword, verifyPassword, newSession, endSession,
+  });
 
   function courseSummary(course, username) {
     const done = username ? store.completedUnits(username, course.id) : {};
@@ -127,8 +147,12 @@ function createApp({ coursesDir = COURSES_DIR, dataFile = DATA_FILE } = {}) {
     };
   }
 
-  // ---------- API ----------
+  // ---------- API (old, unversioned) ----------
+  // Kept so open browser tabs on the previous front end keep working.
+  // Replaced by /api/v1 (lib/api-v1.js); remove in a later release.
   async function handleApi(req, res, url) {
+    res.setHeader('Deprecation', 'true');
+    res.setHeader('Link', '</api/v1>; rel="successor-version"');
     const user = currentUser(req);
     const parts = url.pathname.split('/').filter(Boolean); // ['api', ...]
     const route = `${req.method} /${parts.slice(1).join('/')}`;
@@ -158,9 +182,7 @@ function createApp({ coursesDir = COURSES_DIR, dataFile = DATA_FILE } = {}) {
     }
 
     if (route === 'POST /logout') {
-      const token = parseCookies(req).rlreps_session;
-      if (token) store.deleteSession(token);
-      return send(res, 200, { ok: true }, { 'Set-Cookie': sessionCookie('', 0) });
+      return send(res, 200, { ok: true }, { 'Set-Cookie': endSession(sessionToken(req)) });
     }
 
     if (route === 'GET /me') {
@@ -246,6 +268,7 @@ function createApp({ coursesDir = COURSES_DIR, dataFile = DATA_FILE } = {}) {
   const server = http.createServer(async (req, res) => {
     const url = new URL(req.url, 'http://localhost');
     try {
+      if (url.pathname === '/api/v1' || url.pathname.startsWith('/api/v1/')) return await handleApiV1(req, res, url);
       if (url.pathname.startsWith('/api/')) return await handleApi(req, res, url);
       if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, 'Method not allowed');
       if (url.pathname.startsWith('/media/')) return serveMedia(req, res, url);

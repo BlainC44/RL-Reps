@@ -185,3 +185,134 @@ test('static files are served and path traversal is blocked', async () => {
     server.close();
   }
 });
+
+// ---------- REST API v1 ----------
+function restClient(base) {
+  let cookie = '';
+  return async (method, p, body, headers = {}) => {
+    const res = await fetch(`${base}/api/v1${p}`, {
+      method,
+      headers: { ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}), ...(cookie ? { Cookie: cookie } : {}), ...headers },
+      body: body !== undefined ? (typeof body === 'string' ? body : JSON.stringify(body)) : undefined,
+    });
+    const set = res.headers.get('set-cookie');
+    if (set) cookie = set.split(';')[0];
+    const text = await res.text();
+    return { status: res.status, headers: res.headers, body: text ? JSON.parse(text) : null };
+  };
+}
+
+test('REST v1: sign up → progress → sign out, with proper status codes', async () => {
+  const { server, base } = await startServer();
+  const api = restClient(base);
+  try {
+    let r = await api('GET', '/users/me');
+    assert.equal(r.status, 401);
+    assert.equal(r.body.error.code, 'unauthorized');
+
+    r = await api('POST', '/users', { username: 'x', password: 'password123' });
+    assert.equal(r.status, 422);
+    assert.equal(r.body.error.code, 'invalid_input');
+
+    r = await api('POST', '/users', { username: 'blain', password: 'password123' });
+    assert.equal(r.status, 201);
+    assert.equal(r.headers.get('location'), '/api/v1/users/me');
+
+    r = await api('POST', '/users', { username: 'Blain', password: 'password123' });
+    assert.equal(r.status, 409);
+
+    const { body: course } = await api('GET', '/courses/aerial-foundations');
+    const [u1, u2] = course.units;
+    const path = `/users/me/progress/${course.id}/${u1.id}`;
+
+    r = await api('PUT', path);
+    assert.equal(r.status, 201, 'first PUT creates the progress record');
+    assert.equal(r.headers.get('location'), `/api/v1${path}`);
+    const firstTime = r.body.completedAt;
+    assert.equal(r.body.streak.days, 1);
+
+    r = await api('PUT', path);
+    assert.equal(r.status, 200, 'PUT again is idempotent');
+    assert.equal(r.body.completedAt, firstTime, 'and keeps the first completion time');
+
+    r = await api('GET', '/users/me');
+    assert.equal(r.body.resume.nextUnitId, u2.id);
+
+    r = await api('GET', '/users/me/progress');
+    assert.deepEqual(r.body.courses.find((c) => c.courseId === course.id).completedUnits.map((u) => u.unitId), [u1.id]);
+
+    r = await api('PUT', `/users/me/progress/${course.id}/nope`);
+    assert.equal(r.status, 404);
+
+    r = await api('DELETE', path);
+    assert.equal(r.status, 204);
+    assert.equal(r.body, null);
+    r = await api('GET', path);
+    assert.equal(r.status, 404);
+
+    r = await api('DELETE', '/sessions/current');
+    assert.equal(r.status, 204);
+    r = await api('PUT', path);
+    assert.equal(r.status, 401);
+
+    r = await api('POST', '/sessions', { username: 'blain', password: 'wrong-password' });
+    assert.equal(r.status, 401);
+    r = await api('POST', '/sessions', { username: 'BLAIN', password: 'password123' });
+    assert.equal(r.status, 201);
+    assert.equal(r.body.username, 'blain');
+  } finally {
+    server.close();
+  }
+});
+
+test('REST v1: courses, lessons, packs, caching and errors', async () => {
+  const { server, base } = await startServer();
+  const api = restClient(base);
+  try {
+    let r = await api('GET', '/courses');
+    assert.equal(r.status, 200);
+    const etag = r.headers.get('etag');
+    assert.ok(etag);
+    assert.equal(r.headers.get('cache-control'), 'private, no-cache');
+    r = await api('GET', '/courses', undefined, { 'If-None-Match': etag });
+    assert.equal(r.status, 304);
+
+    r = await api('GET', '/courses/air-dribbling/units/carry-the-ball');
+    assert.equal(r.status, 200);
+    assert.equal(r.body.links.next, '/api/v1/courses/air-dribbling/units/wall-to-air');
+    assert.ok(r.body.packs.length > 0);
+
+    r = await api('GET', '/courses/nope');
+    assert.equal(r.status, 404);
+    assert.equal(r.body.error.code, 'not_found');
+
+    r = await api('GET', '/packs');
+    assert.ok(r.body.packs.length > 0);
+    const codes = r.body.packs.map((p) => p.code);
+    assert.equal(new Set(codes).size, codes.length, 'each pack listed once');
+    r = await api('GET', `/packs/${codes[0].toLowerCase()}`);
+    assert.equal(r.status, 200);
+    assert.ok(r.body.usedIn.length > 0);
+
+    r = await api('PATCH', '/courses');
+    assert.equal(r.status, 405);
+    assert.equal(r.headers.get('allow'), 'GET, HEAD');
+
+    r = await api('POST', '/sessions', 'username=x', { 'Content-Type': 'application/x-www-form-urlencoded' });
+    assert.equal(r.status, 415);
+
+    r = await api('POST', '/sessions', '{oops');
+    assert.equal(r.status, 400);
+    assert.equal(r.body.error.code, 'bad_request');
+
+    r = await api('GET', '/nope');
+    assert.equal(r.status, 404);
+
+    // The old unversioned API still answers, marked deprecated.
+    const old = await fetch(`${base}/api/courses`);
+    assert.equal(old.status, 200);
+    assert.equal(old.headers.get('deprecation'), 'true');
+  } finally {
+    server.close();
+  }
+});

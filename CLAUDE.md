@@ -9,7 +9,12 @@ If `CLAUDE.local.md` exists next to this file, read it too: it holds the AWS dep
 ## How it's built
 
 - Zero-dependency Node.js (>= 22). `node:http`, `node:crypto` (scrypt passwords, HttpOnly session cookie), JSON file store.
-- `server.js`: API (`/api/register|login|logout|me|courses|courses/:id|progress`), `/media/<course>/<path>`, static SPA.
+- `server.js`: wires up the API, `/media/<course>/<path>` and the static SPA.
+- `lib/api-v1.js`: the REST API at `/api/v1` (route list at the top of the file). The SPA uses only this.
+  - Resources: `users` (`POST` = sign up, `/users/me`, `/users/me/streak`), `users/me/progress/:courseId/:unitId` (`PUT` = done, `DELETE` = undo), `sessions` (`POST` = log in, `DELETE /sessions/current` = log out), `courses[/:id[/units[/:unitId]]]`, `packs[/:code]`.
+  - Errors are `{ error: { code, message } }`. Uses 201 + `Location`, 204, 401, 404, 405 + `Allow`, 409, 415, 422. GETs send an `ETag` and answer `If-None-Match` with 304.
+  - The old unversioned `/api/register|login|logout|me|courses|progress` routes in `server.js` still work, with a `Deprecation` header, for tabs open on the old front end. Remove them in a later release.
+  - Not done yet: bearer tokens for non-browser apps, OpenAPI docs, CORS, login rate limiting.
 - `lib/store.js`: users, sessions (30 days), progress, practice days → streak. Data file: `data/db.json` (`DATA_FILE` env).
 - `lib/courses.js`: loads and validates every course at startup. A missing media file or bad pack code throws.
 - `lib/markdown.js`: small HTML-safe Markdown renderer with three extras:
@@ -62,7 +67,7 @@ Every label must go through `esc()`, since a raw `&` breaks the SVG. After chang
 
 - `npm start`: dev server on :3000 with auto-restart (`--watch-path`).
 - `npm run serve`: production (what the Procfile runs).
-- `npm test`: 9 tests. Covers rendering, that every drill has video + inputs clip + packs, pack-code validation, media/static traversal, and the full rep loop.
+- `npm test`: 11 tests. Covers rendering, that every drill has video + inputs clip + packs, pack-code validation, media/static traversal, the full rep loop, and the v1 REST API.
 - `npm run media`: rebuild SVGs.
 - `npm run db`: build `data/rl-reps.db`, a SQLite copy of all content, using `node:sqlite`. Add `-- --users data/db.json` to import accounts/progress.
   - Tables: sections, courses, units, videos, media, unit_media, training_packs, unit_packs, users, sessions, progress, practice_days.

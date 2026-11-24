@@ -3,20 +3,27 @@
 
 const app = document.getElementById('app');
 const nav = document.getElementById('nav');
-let me = { user: null }; // from GET /api/me
+let me = { user: null }; // from GET /api/v1/users/me
 
 // ---------- utilities ----------
+// Calls the REST API (/api/v1). Errors come back as { error: { code, message } }.
 async function api(path, options = {}) {
-  const res = await fetch(`/api${path}`, {
-    headers: { 'Content-Type': 'application/json' },
+  const res = await fetch(`/api/v1${path}`, {
+    headers: options.body ? { 'Content-Type': 'application/json' } : {},
     credentials: 'same-origin',
     ...options,
     body: options.body ? JSON.stringify(options.body) : undefined,
   });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
+  const data = res.status === 204 ? {} : await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const err = new Error(data.error?.message || `Request failed (${res.status})`);
+    err.status = res.status;
+    throw err;
+  }
   return data;
 }
+
+const progressPath = (courseId, unitId) => `/users/me/progress/${encodeURIComponent(courseId)}/${encodeURIComponent(unitId)}`;
 
 // h('div', {class: 'x', onclick: fn}, child, 'text', ...) — builds DOM safely.
 function h(tag, attrs = {}, ...children) {
@@ -50,7 +57,13 @@ function errorView(err) {
 
 // ---------- nav ----------
 async function refreshMe() {
-  me = await api('/me');
+  try {
+    const { username, streak, resume } = await api('/users/me');
+    me = { user: { username }, streak, resume };
+  } catch (err) {
+    if (err.status !== 401) throw err;
+    me = { user: null }; // signed out
+  }
   nav.replaceChildren(
     // filter(Boolean): replaceChildren() would render a null entry as the text "null"
     ...(me.user
@@ -67,7 +80,7 @@ async function refreshMe() {
 }
 
 async function logout() {
-  await api('/logout', { method: 'POST' });
+  await api('/sessions/current', { method: 'DELETE' });
   await refreshMe();
   location.hash = '#/';
 }
@@ -141,7 +154,7 @@ function authView(mode) {
     const fd = new FormData(form);
     error.textContent = '';
     try {
-      await api(isLogin ? '/login' : '/register', { method: 'POST', body: { username: fd.get('username'), password: fd.get('password') } });
+      await api(isLogin ? '/sessions' : '/users', { method: 'POST', body: { username: fd.get('username'), password: fd.get('password') } });
       await refreshMe();
       const back = sessionStorage.getItem('rlreps_after_login');
       sessionStorage.removeItem('rlreps_after_login');
@@ -226,7 +239,7 @@ async function unitView(courseId, unitId) {
       return;
     }
     try {
-      await api('/progress', { method: 'POST', body: { courseId, unitId, completed: true } });
+      await api(progressPath(courseId, unitId), { method: 'PUT' });
       await refreshMe();
       location.hash = goNext && next ? `#/course/${courseId}/${next.id}` : `#/course/${courseId}`;
     } catch (err) {
@@ -235,7 +248,7 @@ async function unitView(courseId, unitId) {
   }
 
   async function undo() {
-    await api('/progress', { method: 'POST', body: { courseId, unitId, completed: false } });
+    await api(progressPath(courseId, unitId), { method: 'DELETE' });
     await refreshMe();
     route();
   }
