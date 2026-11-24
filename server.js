@@ -9,6 +9,7 @@ const crypto = require('node:crypto');
 const { loadCourses } = require('./lib/courses');
 const { Store } = require('./lib/store');
 const { createApiV1 } = require('./lib/api-v1');
+const { createMailer } = require('./lib/mailer');
 
 const PORT = Number(process.env.PORT) || 3000;
 const ROOT = __dirname;
@@ -34,7 +35,7 @@ const MIME = {
   '.ico': 'image/x-icon',
 };
 
-function createApp({ coursesDir = COURSES_DIR, dataFile = DATA_FILE } = {}) {
+function createApp({ coursesDir = COURSES_DIR, dataFile = DATA_FILE, mailer = createMailer() } = {}) {
   const courses = loadCourses(coursesDir);
   const store = new Store(dataFile);
 
@@ -127,8 +128,15 @@ function createApp({ coursesDir = COURSES_DIR, dataFile = DATA_FILE } = {}) {
     send(res, status, body, { 'Set-Cookie': newSession(username) });
   }
 
+  // The site's own address, used in emailed links. Set PUBLIC_URL in production so a
+  // forged Host header can't make reset emails point somewhere else.
+  function publicUrl(req) {
+    if (process.env.PUBLIC_URL) return process.env.PUBLIC_URL.replace(/\/$/, '');
+    return `http://${req.headers.host || `localhost:${PORT}`}`;
+  }
+
   const handleApiV1 = createApiV1({
-    courses, store, readJson, currentUser, sessionToken, hashPassword, verifyPassword, newSession, endSession,
+    courses, store, readJson, currentUser, sessionToken, hashPassword, verifyPassword, newSession, endSession, mailer, publicUrl,
   });
 
   function courseSummary(course, username) {

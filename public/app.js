@@ -1,5 +1,6 @@
 // RL Reps front end — a tiny hash-routed single-page app, no framework.
 // Routes:  #/  ·  #/login  ·  #/register  ·  #/course/:id  ·  #/course/:id/:unitId
+//          #/account  ·  #/forgot-password  ·  #/reset-password?token=…
 
 const app = document.getElementById('app');
 const nav = document.getElementById('nav');
@@ -64,8 +65,8 @@ function errorView(err) {
 // ---------- nav ----------
 async function refreshMe() {
   try {
-    const { username, streak, resume } = await api('/users/me');
-    me = { user: { username }, streak, resume };
+    const { username, email, streak, resume } = await api('/users/me');
+    me = { user: { username, email }, streak, resume };
   } catch (err) {
     if (err.status !== 401) throw err;
     me = { user: null }; // signed out
@@ -77,7 +78,7 @@ async function refreshMe() {
           me.streak && me.streak.days > 0
             ? h('span', { class: 'streak', title: 'Days in a row with at least one completed unit' }, `🔥 ${me.streak.days}-day streak`)
             : null,
-          h('span', { class: 'who' }, me.user.username),
+          h('a', { class: 'who', href: '#/account', title: 'Account settings' }, me.user.username),
           h('button', { class: 'btn ghost small', onclick: logout }, 'Log out'),
         ]
       : [h('a', { href: '#/login', class: 'btn ghost small' }, 'Log in'), h('a', { href: '#/register', class: 'btn small' }, 'Sign up')]
@@ -96,6 +97,11 @@ async function catalogView() {
   const page = Math.max(1, Number.parseInt(hashParams().get('page'), 10) || 1);
   const { courses, pagination } = await api(`/courses?page=${page}&perPage=${COURSES_PER_PAGE}`);
   const nodes = [];
+
+  if (me.user && !me.user.email) {
+    nodes.push(h('p', { class: 'notice' }, 'Add an email to your account so you can reset your password if you forget it. ',
+      h('a', { href: '#/account' }, 'Add email')));
+  }
 
   if (me.user && me.resume && !me.resume.finished) {
     nodes.push(
@@ -365,7 +371,9 @@ function authView(mode) {
     const fd = new FormData(form);
     error.textContent = '';
     try {
-      await api(isLogin ? '/sessions' : '/users', { method: 'POST', body: { username: fd.get('username'), password: fd.get('password') } });
+      const body = { username: fd.get('username'), password: fd.get('password') };
+      if (!isLogin) body.email = fd.get('email');
+      await api(isLogin ? '/sessions' : '/users', { method: 'POST', body });
       await refreshMe();
       const back = sessionStorage.getItem('rlreps_after_login');
       sessionStorage.removeItem('rlreps_after_login');
@@ -376,7 +384,11 @@ function authView(mode) {
   } },
     h('h1', {}, isLogin ? 'Log in' : 'Create your account'),
     h('label', {}, 'Username', h('input', { name: 'username', autocomplete: 'username', required: true, minlength: 3, maxlength: 24, pattern: '[A-Za-z0-9_\\-]+' })),
+    isLogin ? null : h('label', {}, 'Email',
+      h('input', { name: 'email', type: 'email', autocomplete: 'email', required: true, maxlength: 254 }),
+      h('span', { class: 'hint' }, 'Only used to reset your password if you forget it.')),
     h('label', {}, 'Password', h('input', { name: 'password', type: 'password', autocomplete: isLogin ? 'current-password' : 'new-password', required: true, minlength: isLogin ? null : 8 })),
+    isLogin ? h('a', { class: 'forgot-link', href: '#/forgot-password' }, 'Forgot password?') : null,
     error,
     h('button', { class: 'btn big', type: 'submit' }, isLogin ? 'Log in' : 'Sign up'),
     h('p', { class: 'muted' }, isLogin ? 'New here? ' : 'Already have an account? ',
@@ -384,6 +396,140 @@ function authView(mode) {
   );
   render(form);
   form.querySelector('input').focus();
+}
+
+// ---------- account ----------
+
+// A form that shows a message under its fields and disables its button while saving.
+// onSubmit(formData) returns a success message (or nothing).
+function accountForm(attrs, onSubmit, ...fields) {
+  const status = h('p', { class: 'form-status', role: 'status' });
+  const form = h('form', { ...attrs, onsubmit: async (e) => {
+    e.preventDefault();
+    const button = form.querySelector('button[type=submit]');
+    status.textContent = '';
+    status.className = 'form-status';
+    button.disabled = true;
+    try {
+      const ok = await onSubmit(new FormData(form), form);
+      if (ok) {
+        status.textContent = ok;
+        status.classList.add('ok');
+      }
+    } catch (err) {
+      status.textContent = err.message;
+      status.classList.add('error');
+    } finally {
+      button.disabled = false;
+    }
+  } }, ...fields, status);
+  return form;
+}
+
+const passwordInput = (name, autocomplete, extra = {}) =>
+  h('input', { name, type: 'password', autocomplete, required: true, ...extra });
+
+function sameNewPasswords(fd) {
+  if (fd.get('newPassword') !== fd.get('confirmPassword')) throw new Error('The two new passwords don’t match.');
+}
+
+function forgotView() {
+  const prefill = me.user ? me.user.email || me.user.username : '';
+  const done = h('div', { class: 'form-done', hidden: true });
+  const form = accountForm({ class: 'auth' }, async (fd, f) => {
+    const r = await api('/password-resets', { method: 'POST', body: { account: fd.get('account') } });
+    f.hidden = true;
+    done.hidden = false;
+    fill(done,
+      h('h1', {}, 'Check your email'),
+      h('p', {}, r.message),
+      h('p', { class: 'muted' }, 'Nothing there? Check your spam folder, or make sure you used the email on your account.'),
+      h('a', { class: 'btn ghost', href: '#/login' }, 'Back to log in'));
+  },
+  h('h1', {}, 'Forgot your password?'),
+  h('p', { class: 'muted' }, 'Enter your email or username and we’ll email you a link to choose a new password.'),
+  h('label', {}, 'Email or username', h('input', { name: 'account', required: true, autocomplete: 'username', value: prefill || null })),
+  h('button', { class: 'btn big', type: 'submit' }, 'Email me a reset link'),
+  h('p', { class: 'muted' }, 'Remembered it? ', h('a', { href: '#/login' }, 'Log in')));
+  done.classList.add('auth');
+  render(form, done);
+  form.querySelector('input').focus();
+}
+
+function resetView() {
+  const token = hashParams().get('token');
+  // Keep the one-time token out of the address bar and browser history.
+  history.replaceState(null, '', '#/reset-password');
+  if (!token) {
+    return render(h('div', { class: 'auth' },
+      h('h1', {}, 'This link is incomplete'),
+      h('p', { class: 'muted' }, 'Open the link from your email again, or ask for a new one.'),
+      h('a', { class: 'btn', href: '#/forgot-password' }, 'Get a new link')));
+  }
+  const form = accountForm({ class: 'auth' }, async (fd) => {
+    sameNewPasswords(fd);
+    await api('/password-resets/confirm', { method: 'POST', body: { token, password: fd.get('newPassword') } });
+    await refreshMe();
+    sessionStorage.setItem('rlreps_flash', 'Password changed. You’re logged in, and logged out everywhere else.');
+    location.hash = '#/account';
+  },
+  h('h1', {}, 'Choose a new password'),
+  h('label', {}, 'New password', passwordInput('newPassword', 'new-password', { minlength: 8 })),
+  h('label', {}, 'New password again', passwordInput('confirmPassword', 'new-password', { minlength: 8 })),
+  h('button', { class: 'btn big', type: 'submit' }, 'Save new password'));
+  render(form);
+  form.querySelector('input').focus();
+}
+
+async function accountView() {
+  if (!me.user) {
+    sessionStorage.setItem('rlreps_after_login', '#/account');
+    location.hash = '#/login';
+    return;
+  }
+  const flash = sessionStorage.getItem('rlreps_flash');
+  sessionStorage.removeItem('rlreps_flash');
+  const emailNow = h('strong', {}, me.user.email || 'none yet');
+
+  const emailForm = accountForm({ class: 'settings-card' }, async (fd, f) => {
+    const r = await api('/users/me', { method: 'PATCH', body: { email: fd.get('email'), currentPassword: fd.get('currentPassword') } });
+    me.user.email = r.email;
+    emailNow.textContent = r.email;
+    f.querySelector('[name=currentPassword]').value = '';
+    return 'Email saved.';
+  },
+  h('h2', {}, 'Email'),
+  h('p', { class: 'muted' }, 'Used only to send you a password reset link. Right now: ', emailNow),
+  h('label', {}, me.user.email ? 'New email' : 'Email', h('input', { name: 'email', type: 'email', autocomplete: 'email', required: true, maxlength: 254, value: me.user.email || null })),
+  h('label', {}, 'Current password', passwordInput('currentPassword', 'current-password')),
+  h('button', { class: 'btn', type: 'submit' }, 'Save email'));
+
+  const passwordForm = accountForm({ class: 'settings-card' }, async (fd, f) => {
+    sameNewPasswords(fd);
+    await api('/users/me/password', { method: 'PUT', body: { currentPassword: fd.get('currentPassword'), newPassword: fd.get('newPassword') } });
+    f.reset();
+    return 'Password changed. You’ve been logged out on your other devices.';
+  },
+  h('h2', {}, 'Change password'),
+  h('label', {}, 'Current password', passwordInput('currentPassword', 'current-password')),
+  h('label', {}, 'New password', passwordInput('newPassword', 'new-password', { minlength: 8 })),
+  h('label', {}, 'New password again', passwordInput('confirmPassword', 'new-password', { minlength: 8 })),
+  h('button', { class: 'btn', type: 'submit' }, 'Change password'));
+
+  const forgotCard = h('section', { class: 'settings-card' },
+    h('h2', {}, 'Forgot your password?'),
+    h('p', { class: 'muted' }, me.user.email
+      ? 'We can email a reset link to your account email.'
+      : 'Add an email above first, so we have somewhere to send the reset link.'),
+    h('a', { class: 'btn ghost', href: '#/forgot-password' }, 'Email me a reset link'));
+
+  render(
+    h('div', { class: 'settings' },
+      h('h1', {}, 'Account settings'),
+      h('p', { class: 'muted' }, 'Logged in as ', h('strong', {}, me.user.username)),
+      flash ? h('p', { class: 'form-status ok' }, flash) : null,
+      !me.user.email ? h('p', { class: 'notice' }, 'Add an email so you can reset your password if you ever get locked out.') : null,
+      emailForm, passwordForm, forgotCard));
 }
 
 async function courseView(id) {
@@ -500,10 +646,13 @@ async function unitView(courseId, unitId) {
 
 // ---------- router ----------
 async function route() {
-  const parts = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean).map(decodeURIComponent);
+  const parts = location.hash.replace(/^#\/?/, '').split('?')[0].split('/').filter(Boolean).map(decodeURIComponent);
   try {
     if (parts[0] === 'login') return authView('login');
     if (parts[0] === 'register') return authView('register');
+    if (parts[0] === 'account') return await accountView();
+    if (parts[0] === 'forgot-password') return forgotView();
+    if (parts[0] === 'reset-password') return resetView();
     if (parts[0] === 'course' && parts[2]) return await unitView(parts[1], parts[2]);
     if (parts[0] === 'course' && parts[1]) return await courseView(parts[1]);
     return await catalogView();

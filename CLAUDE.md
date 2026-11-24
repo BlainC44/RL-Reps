@@ -18,7 +18,10 @@ If `CLAUDE.local.md` exists next to this file, read it too: it holds the AWS dep
   - Docs: `lib/openapi.js` is the OpenAPI 3 spec, served at `/api/v1/openapi.json`. Swagger UI is at `/api/docs` (`public/api-docs.html`, loads swagger-ui-dist 5.17.14 from jsDelivr with integrity hashes). A test fails if the spec and the routes in `api-v1.js` drift apart, so update both together.
   - Browsable API: a browser opening any `/api/v1` GET URL (Accept: text/html) gets a styled, clickable page (`lib/api-browser.js`). Apps get JSON; `?format=json` forces JSON. `GET /api/v1` is a start page of links.
   - Not done yet: bearer tokens for non-browser apps, CORS, login rate limiting.
-- `lib/store.js`: users, sessions (30 days), progress, practice days → streak. Data file: `data/db.json` (`DATA_FILE` env).
+- `lib/store.js`: users (with email), sessions (30 days), progress, practice days → streak, password resets (only a SHA-256 of each token is stored). Data file: `data/db.json` (`DATA_FILE` env).
+- Accounts: sign-up needs an email (unique, case-insensitive). `#/account` changes email or password (both need the current password; a password change signs out other devices). `#/forgot-password` emails a one-time link to `#/reset-password?token=…` (60 minutes, single use; signs out everywhere, signs in here). Older accounts without email see a reminder.
+- `lib/mailer.js`: `MAIL_MODE=log` (default locally) prints emails to the server log; `off` (default in production) makes "forgot password" answer 503 "not switched on yet". `ses` sends through Amazon SES (`lib/aws.js`: SigV4 signing + instance-role credentials, no SDK). `PUBLIC_URL` (set in `.ebextensions`) is the base for emailed links.
+  - SES status: domain theblaincollege.com verified (Easy DKIM, us-east-2). Production access approved 2026-11-24 (out of the sandbox). `.ebextensions` sets `MAIL_MODE: ses`; set it to `"off"` to switch email off. Sender: `RL Reps <no-reply@theblaincollege.com>`.
 - `lib/courses.js`: loads and validates every course at startup. A missing media file or bad pack code throws.
 - `lib/markdown.js`: small HTML-safe Markdown renderer with three extras:
   - `![caption](media/x.svg)` on its own line → figure. Files named `*-clip.*` get a "looping clip" chip.
@@ -75,7 +78,7 @@ Every label must go through `esc()`, since a raw `&` breaks the SVG. After chang
 
 - `npm start`: dev server on :3000 with auto-restart (`--watch-path`).
 - `npm run serve`: production (what the Procfile runs).
-- `npm test`: 15 tests. Covers rendering, that every drill has video + inputs clip + packs, pack-code validation, media/static traversal, the full rep loop, the v1 REST API, that the OpenAPI spec matches it, search, and paging.
+- `npm test`: 17 tests. Covers rendering, that every drill has video + inputs clip + packs, pack-code validation, media/static traversal, the full rep loop, the v1 REST API, that the OpenAPI spec matches it, search, paging, and accounts/password resets.
 - `npm run media`: rebuild SVGs.
 - `npm run db`: build `data/rl-reps.db`, a SQLite copy of all content, using `node:sqlite`. Add `-- --users data/db.json` to import accounts/progress.
   - Tables: sections, courses, units, videos, media, unit_media, training_packs, unit_packs, users, sessions, progress, practice_days.
@@ -92,14 +95,15 @@ AWS Elastic Beanstalk (Node, Amazon Linux 2023, one t3.micro, us-east-2) behind 
 
 ## Status (2026-11-24)
 
-- Live version: **v0.11**, deployed 2026-11-24 from commit `44711b8`. Health OK.
-  - Adds search (homepage box + `GET /api/v1/search`), pagination (homepage, search groups, API lists), `Cache-Control: no-cache` on static files, and https in the browsable API's curl line.
+- Live version: **v0.12**, deployed 2026-11-24 from commit `0bca8a1`. Health OK.
+  - Fixes a stray "null" under one-page course lists and search groups (page content now goes through `fill()` in `public/app.js`, which skips empty pieces).
+  - v0.11 (`44711b8`) added search (homepage box + `GET /api/v1/search`), pagination (homepage, search groups, API lists), `Cache-Control: no-cache` on static files, and https in the browsable API's curl line.
   - Earlier the same day: v0.10 (browsable API, `/api/v1` start page) and v0.9 (REST API at `/api/v1`, Swagger docs at https://theblaincollege.com/api/docs).
   - The old unversioned `/api/*` routes still answer, marked deprecated.
-- **Not yet on GitHub:** everything after `84da8ab` (8 commits). The laptop has no saved GitHub token. Blain needs to run `git push origin main` and paste a personal access token at the password prompt.
+- **Not yet on GitHub:** everything after `84da8ab` (9 commits). The laptop has no saved GitHub token. Blain needs to run `git push origin main` and paste a personal access token at the password prompt.
 - Known: signed-out visitors get a 401 from `GET /api/v1/users/me`. EB health counts these as 4xx errors; fine at current traffic, but watch health once traffic grows.
 - Expect a brief CloudFront 504 for ~10s, and EB health "Info", while EB restarts the app during a deploy.
-- Next deploy should be v0.12.
+- Next deploy should be v0.13.
 
 ## Open questions for the user
 

@@ -106,6 +106,7 @@ CREATE TABLE unit_packs (                 -- one pack can be used in several uni
 -- Learner data (filled by --users; otherwise empty)
 CREATE TABLE users (
   username    TEXT PRIMARY KEY COLLATE NOCASE,
+  email       TEXT COLLATE NOCASE,        -- for password resets; null on older accounts
   salt        TEXT NOT NULL,
   hash        TEXT NOT NULL,              -- scrypt hash, never the password
   created_at  TEXT NOT NULL
@@ -222,11 +223,11 @@ function build() {
 
   if (USERS) {
     const data = JSON.parse(fs.readFileSync(USERS, 'utf8'));
-    const qUser = ins('INSERT INTO users VALUES (?,?,?,?)');
+    const qUser = ins('INSERT INTO users VALUES (?,?,?,?,?)');
     const qSess = ins('INSERT INTO sessions VALUES (?,?,?)');
     const qProg = ins('INSERT INTO progress VALUES (?,?,?,?)');
     const qDay = ins('INSERT INTO practice_days VALUES (?,?)');
-    for (const u of Object.values(data.users || {})) qUser.run(u.username, u.salt, u.hash, u.createdAt);
+    for (const u of Object.values(data.users || {})) qUser.run(u.username, u.email || null, u.salt, u.hash, u.createdAt);
     for (const [t, s] of Object.entries(data.sessions || {})) {
       if (s.expires > Date.now()) qSess.run(t, s.username, new Date(s.expires).toISOString());
     }

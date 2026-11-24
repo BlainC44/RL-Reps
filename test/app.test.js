@@ -9,9 +9,9 @@ const { createApp } = require('../server');
 const { renderMarkdown } = require('../lib/markdown');
 const { toEmbed } = require('../lib/markdown');
 
-function startServer() {
+function startServer(opts = {}) {
   const dataFile = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'rlreps-')), 'db.json');
-  const { server } = createApp({ dataFile });
+  const { server } = createApp({ dataFile, mailer: { configured: false, async send() {} }, ...opts });
   return new Promise((resolve) => server.listen(0, () => resolve({ server, base: `http://127.0.0.1:${server.address().port}` })));
 }
 
@@ -214,7 +214,7 @@ test('REST v1: sign up → progress → sign out, with proper status codes', asy
     assert.equal(r.status, 422);
     assert.equal(r.body.error.code, 'invalid_input');
 
-    r = await api('POST', '/users', { username: 'blain', password: 'password123' });
+    r = await api('POST', '/users', { username: 'blain', password: 'password123', email: 'blain@example.com' });
     assert.equal(r.status, 201);
     assert.equal(r.headers.get('location'), '/api/v1/users/me');
 
@@ -458,5 +458,121 @@ test('lists and search results are paged', async () => {
     assert.equal(page2.body.lessons.pagination.links.prev, '/api/v1/search?q=air&type=lessons&page=1&perPage=3');
   } finally {
     server.close();
+  }
+});
+
+test('accounts: email, password change, and forgot-password reset links', async () => {
+  const sent = [];
+  const { server, base } = await startServer({ mailer: { configured: true, async send(m) { sent.push(m); } } });
+  const api = restClient(base);
+  const other = restClient(base);
+  try {
+    let r = await api('POST', '/users', { username: 'rick', password: 'password123' });
+    assert.equal(r.status, 422, 'email is required to sign up');
+    r = await api('POST', '/users', { username: 'rick', password: 'password123', email: 'not-an-email' });
+    assert.equal(r.status, 422);
+    r = await api('POST', '/users', { username: 'rick', password: 'password123', email: 'Rick@Example.com' });
+    assert.equal(r.status, 201);
+    r = await other('POST', '/users', { username: 'rick2', password: 'password123', email: 'rick@example.com' });
+    assert.equal(r.status, 409, 'emails are unique, ignoring case');
+    assert.equal(r.body.error.code, 'email_taken');
+
+    assert.equal((await api('GET', '/users/me')).body.email, 'Rick@Example.com');
+
+    // Changing email needs the current password.
+    r = await api('PATCH', '/users/me', { email: 'rick@new.example', currentPassword: 'wrong-password' });
+    assert.equal(r.status, 403);
+    r = await api('PATCH', '/users/me', { email: 'rick@new.example', currentPassword: 'password123' });
+    assert.equal(r.body.email, 'rick@new.example');
+
+    // Changing password keeps this session and ends the others.
+    await other('POST', '/sessions', { username: 'rick', password: 'password123' });
+    assert.equal((await other('GET', '/users/me')).status, 200);
+    r = await api('PUT', '/users/me/password', { currentPassword: 'password123', newPassword: 'short' });
+    assert.equal(r.status, 422);
+    r = await api('PUT', '/users/me/password', { currentPassword: 'password123', newPassword: 'second-pass' });
+    assert.equal(r.status, 204);
+    assert.equal((await api('GET', '/users/me')).status, 200, 'this device stays signed in');
+    assert.equal((await other('GET', '/users/me')).status, 401, 'other devices are signed out');
+
+    // Forgot password: same answer whether or not the account exists.
+    r = await other('POST', '/password-resets', { account: 'nobody@example.com' });
+    assert.equal(r.status, 202);
+    assert.equal(sent.length, 0);
+    r = await other('POST', '/password-resets', { account: 'RICK@new.example' });
+    assert.equal(r.status, 202);
+    assert.equal(sent.length, 1);
+    assert.equal(sent[0].to, 'rick@new.example');
+    const token = sent[0].text.match(/reset-password\?token=([\w-]+)/)[1];
+
+    r = await other('POST', '/password-resets/confirm', { token: 'made-up', password: 'third-pass' });
+    assert.equal(r.status, 400);
+    assert.equal(r.body.error.code, 'invalid_token');
+    r = await other('POST', '/password-resets/confirm', { token, password: 'third-pass' });
+    assert.equal(r.status, 200);
+    assert.equal((await other('GET', '/users/me')).body.username, 'rick', 'signed in after resetting');
+    assert.equal((await api('GET', '/users/me')).status, 401, 'old sessions end after a reset');
+    r = await other('POST', '/password-resets/confirm', { token, password: 'fourth-pass' });
+    assert.equal(r.status, 400, 'a link works only once');
+
+    r = await api('POST', '/sessions', { username: 'rick', password: 'third-pass' });
+    assert.equal(r.status, 201, 'the new password works');
+
+    // Asking by username works too, and the limit is 3 emails per account per hour.
+    for (let i = 0; i < 4; i++) await other('POST', '/password-resets', { account: 'rick' });
+    assert.equal(sent.length, 3, 'at most 3 reset emails per account per hour');
+  } finally {
+    server.close();
+  }
+});
+
+test('forgot password says so when email is not set up', async () => {
+  const { server, base } = await startServer();
+  try {
+    const r = await restClient(base)('POST', '/password-resets', { account: 'anyone@example.com' });
+    assert.equal(r.status, 503);
+    assert.equal(r.body.error.code, 'email_unavailable');
+  } finally {
+    server.close();
+  }
+});
+
+test('AWS request signing matches the AWS documentation example', () => {
+  const { signRequest } = require('../lib/aws');
+  // https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_sigv-create-signed-request.html (IAM ListUsers example)
+  const h = signRequest({
+    method: 'GET',
+    url: 'https://iam.amazonaws.com/?Action=ListUsers&Version=2010-05-08',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=utf-8' },
+    region: 'us-east-1',
+    service: 'iam',
+    credentials: { accessKeyId: 'AKIDEXAMPLE', secretAccessKey: 'wJalrXUtnFEMI/K7MDENG+bPxRfiCYEXAMPLEKEY' },
+    date: new Date('2015-08-30T12:36:00Z'),
+  });
+  assert.match(h.Authorization, /Signature=5d672d79c15b13162d9279b0855cfba6789a8edb4c82c400e06b5924a6f2b5d7$/);
+});
+
+test('SES mailer signs and sends a SendEmail request', async () => {
+  const { createMailer } = require('../lib/mailer');
+  const calls = [];
+  const fakeFetch = async (url, opts) => {
+    calls.push({ url, opts });
+    return { ok: true, json: async () => ({ MessageId: 'm-1' }) };
+  };
+  process.env.AWS_ACCESS_KEY_ID = 'AKIDEXAMPLE';
+  process.env.AWS_SECRET_ACCESS_KEY = 'secret';
+  try {
+    const mailer = createMailer({ mode: 'ses', from: 'RL Reps <no-reply@example.com>', region: 'us-east-2', fetchImpl: fakeFetch });
+    assert.equal(mailer.configured, true);
+    assert.equal(await mailer.send({ to: 'rick@example.com', subject: 'Hi', text: 'Body' }), 'm-1');
+    assert.equal(calls[0].url, 'https://email.us-east-2.amazonaws.com/v2/email/outbound-emails');
+    assert.match(calls[0].opts.headers.Authorization, /^AWS4-HMAC-SHA256 Credential=AKIDEXAMPLE\/\d{8}\/us-east-2\/ses\/aws4_request/);
+    const body = JSON.parse(calls[0].opts.body);
+    assert.deepEqual(body.Destination.ToAddresses, ['rick@example.com']);
+    assert.equal(body.FromEmailAddress, 'RL Reps <no-reply@example.com>');
+    assert.throws(() => createMailer({ mode: 'ses', from: '' }), /MAIL_FROM/);
+  } finally {
+    delete process.env.AWS_ACCESS_KEY_ID;
+    delete process.env.AWS_SECRET_ACCESS_KEY;
   }
 });
