@@ -38,8 +38,14 @@ function h(tag, attrs = {}, ...children) {
   return el;
 }
 
+// Puts nodes into el, skipping empty ones. (replaceChildren on its own would show
+// a null, e.g. a pager with only one page, as the word "null".)
+function fill(el, ...nodes) {
+  el.replaceChildren(...nodes.flat().filter((n) => n != null && n !== false));
+}
+
 function render(...nodes) {
-  app.replaceChildren(...nodes);
+  fill(app, ...nodes);
   window.scrollTo(0, 0);
 }
 
@@ -122,12 +128,12 @@ async function catalogView() {
     const q = input.value.trim();
     history.replaceState(null, '', q ? `#/?q=${encodeURIComponent(q)}` : page > 1 ? `#/?page=${page}` : '#/');
     const mine = ++seq;
-    if (!q) return body.replaceChildren(...catalogGroups(courses, pagination));
+    if (!q) return fill(body, ...catalogGroups(courses, pagination));
     try {
       const r = await api(`/search?q=${encodeURIComponent(q)}&perPage=${RESULTS_PER_PAGE}`);
-      if (mine === seq) body.replaceChildren(...searchResults(r, clear));
+      if (mine === seq) fill(body, ...searchResults(r, clear));
     } catch (err) {
-      if (mine === seq) body.replaceChildren(h('p', { class: 'error' }, err.message));
+      if (mine === seq) fill(body, h('p', { class: 'error' }, err.message));
     }
   }
   function clear() {
@@ -282,7 +288,7 @@ function resultGroup(type, group, query, terms) {
     const list = type === 'courses' ? courseGrid(g.items, terms)
       : type === 'lessons' ? h('div', { class: 'results' }, g.items.map((l) => lessonResult(l, terms)))
         : h('div', { class: 'results' }, g.items.map((p) => packResult(p, terms)));
-    section.replaceChildren(
+    fill(section,
       h('h3', { class: 'group-title' }, GROUPS[type].title),
       list,
       pager(g.pagination, go, `${GROUPS[type].title} pages`));

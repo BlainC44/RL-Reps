@@ -92,14 +92,14 @@ AWS Elastic Beanstalk (Node, Amazon Linux 2023, one t3.micro, us-east-2) behind 
 
 ## Status (2026-11-24)
 
-- Live version: **v0.10**, deployed 2026-11-24 from commit `3f6364b`. Health OK.
-  - Adds the browsable API (styled pages for `/api/v1` URLs in a browser), the `/api/v1` start page, and the docs-page width fix.
-  - v0.9 (same day, `adfd1d1`) added the REST API at `/api/v1` and Swagger docs at https://theblaincollege.com/api/docs.
+- Live version: **v0.11**, deployed 2026-11-24 from commit `44711b8`. Health OK.
+  - Adds search (homepage box + `GET /api/v1/search`), pagination (homepage, search groups, API lists), `Cache-Control: no-cache` on static files, and https in the browsable API's curl line.
+  - Earlier the same day: v0.10 (browsable API, `/api/v1` start page) and v0.9 (REST API at `/api/v1`, Swagger docs at https://theblaincollege.com/api/docs).
   - The old unversioned `/api/*` routes still answer, marked deprecated.
-- **Not yet on GitHub:** everything after `84da8ab` (6+ commits). The laptop has no saved GitHub token. Blain needs to run `git push origin main` and paste a personal access token at the password prompt.
+- **Not yet on GitHub:** everything after `84da8ab` (8 commits). The laptop has no saved GitHub token. Blain needs to run `git push origin main` and paste a personal access token at the password prompt.
 - Known: signed-out visitors get a 401 from `GET /api/v1/users/me`. EB health counts these as 4xx errors; fine at current traffic, but watch health once traffic grows.
-- Expect a brief CloudFront 504 for ~10s while EB restarts the app during a deploy.
-- Next deploy should be v0.11. It will carry the fix that makes the browsable API's curl line show https on the live site.
+- Expect a brief CloudFront 504 for ~10s, and EB health "Info", while EB restarts the app during a deploy.
+- Next deploy should be v0.12.
 
 ## Open questions for the user
 
