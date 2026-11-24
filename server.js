@@ -248,6 +248,16 @@ function createApp({ coursesDir = COURSES_DIR, dataFile = DATA_FILE } = {}) {
     });
   }
 
+  // ---------- API docs (Swagger UI) ----------
+  // The page loads Swagger UI from jsDelivr (pinned version + integrity hash)
+  // and reads the spec from /api/v1/openapi.json.
+  function serveApiDocs(req, res) {
+    if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, 'Method not allowed', { Allow: 'GET, HEAD' });
+    fs.readFile(path.join(PUBLIC_DIR, 'api-docs.html'), (err, html) =>
+      err ? send(res, 404, 'Not found') : send(res, 200, html, { 'Content-Type': MIME['.html'] }),
+    );
+  }
+
   // ---------- static files ----------
   function serveStatic(req, res, url) {
     let rel = decodeURIComponent(url.pathname);
@@ -268,6 +278,7 @@ function createApp({ coursesDir = COURSES_DIR, dataFile = DATA_FILE } = {}) {
   const server = http.createServer(async (req, res) => {
     const url = new URL(req.url, 'http://localhost');
     try {
+      if (url.pathname === '/api/docs' || url.pathname === '/api/docs/') return serveApiDocs(req, res);
       if (url.pathname === '/api/v1' || url.pathname.startsWith('/api/v1/')) return await handleApiV1(req, res, url);
       if (url.pathname.startsWith('/api/')) return await handleApi(req, res, url);
       if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, 'Method not allowed');

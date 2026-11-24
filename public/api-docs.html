@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>RL Reps API</title>
+  <meta name="description" content="Interactive docs for the RL Reps REST API.">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.17.14/swagger-ui.css"
+    integrity="sha384-wxLW6kwyHktdDGr6Pv1zgm/VGJh99lfUbzSn6HNHBENZlCN7W602k9VkGdxuFvPn" crossorigin="anonymous">
+  <style>
+    /* Swagger UI is built for a light page, so it sits on a light panel under the site's dark header. */
+    .api-docs { background: #fff; color: #3b4151; border-radius: var(--radius); margin: 1.5rem clamp(.5rem, 3vw, 2.5rem); padding: .5rem 0 1.5rem; }
+    .api-docs .swagger-ui .topbar { display: none; }
+    .api-docs .swagger-ui .info { margin: 1.5rem 0; }
+    .api-docs .swagger-ui .info a { color: #c25400; }
+    .api-docs .swagger-ui .auth-wrapper { display: none; } /* sign-in is a cookie; use POST /sessions instead */
+    .api-docs noscript, .api-docs .loading { display: block; padding: 2rem; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <a href="/#/" class="brand"><span class="brand-mark">RL</span> Reps</a>
+    <nav><a href="/api/v1/openapi.json" class="btn ghost small">openapi.json</a> <a href="/#/" class="btn small">Back to courses</a></nav>
+  </header>
+  <main class="api-docs">
+    <div id="swagger"><p class="loading">Loading API docs…</p></div>
+    <noscript>The interactive docs need JavaScript. The raw spec is at <a href="/api/v1/openapi.json">/api/v1/openapi.json</a>.</noscript>
+  </main>
+  <footer class="footer">
+    Open source · <a href="https://github.com/BlainC44/RL-Reps" target="_blank" rel="noopener">GitHub</a>
+  </footer>
+  <script src="https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.17.14/swagger-ui-bundle.js"
+    integrity="sha384-wmyclcVGX/WhUkdkATwhaK1X1JtiNrr2EoYJ+diV3vj4v6OC5yCeSu+yW13SYJep" crossorigin="anonymous"></script>
+  <script>
+    if (window.SwaggerUIBundle) {
+      SwaggerUIBundle({
+        url: '/api/v1/openapi.json',
+        dom_id: '#swagger',
+        deepLinking: true,
+        docExpansion: 'list',
+        defaultModelsExpandDepth: 0,
+        tryItOutEnabled: true,
+        withCredentials: true, // send the session cookie, so signed-in endpoints work after POST /sessions
+      });
+    } else {
+      document.getElementById('swagger').innerHTML =
+        '<p class="loading">Couldn’t load Swagger UI. The raw spec is at <a href="/api/v1/openapi.json">/api/v1/openapi.json</a>.</p>';
+    }
+  </script>
+</body>
+</html>

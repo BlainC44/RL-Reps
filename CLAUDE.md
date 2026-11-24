@@ -14,7 +14,8 @@ If `CLAUDE.local.md` exists next to this file, read it too: it holds the AWS dep
   - Resources: `users` (`POST` = sign up, `/users/me`, `/users/me/streak`), `users/me/progress/:courseId/:unitId` (`PUT` = done, `DELETE` = undo), `sessions` (`POST` = log in, `DELETE /sessions/current` = log out), `courses[/:id[/units[/:unitId]]]`, `packs[/:code]`.
   - Errors are `{ error: { code, message } }`. Uses 201 + `Location`, 204, 401, 404, 405 + `Allow`, 409, 415, 422. GETs send an `ETag` and answer `If-None-Match` with 304.
   - The old unversioned `/api/register|login|logout|me|courses|progress` routes in `server.js` still work, with a `Deprecation` header, for tabs open on the old front end. Remove them in a later release.
-  - Not done yet: bearer tokens for non-browser apps, OpenAPI docs, CORS, login rate limiting.
+  - Docs: `lib/openapi.js` is the OpenAPI 3 spec, served at `/api/v1/openapi.json`. Swagger UI is at `/api/docs` (`public/api-docs.html`, loads swagger-ui-dist 5.17.14 from jsDelivr with integrity hashes). A test fails if the spec and the routes in `api-v1.js` drift apart, so update both together.
+  - Not done yet: bearer tokens for non-browser apps, CORS, login rate limiting.
 - `lib/store.js`: users, sessions (30 days), progress, practice days → streak. Data file: `data/db.json` (`DATA_FILE` env).
 - `lib/courses.js`: loads and validates every course at startup. A missing media file or bad pack code throws.
 - `lib/markdown.js`: small HTML-safe Markdown renderer with three extras:
@@ -67,7 +68,7 @@ Every label must go through `esc()`, since a raw `&` breaks the SVG. After chang
 
 - `npm start`: dev server on :3000 with auto-restart (`--watch-path`).
 - `npm run serve`: production (what the Procfile runs).
-- `npm test`: 11 tests. Covers rendering, that every drill has video + inputs clip + packs, pack-code validation, media/static traversal, the full rep loop, and the v1 REST API.
+- `npm test`: 12 tests. Covers rendering, that every drill has video + inputs clip + packs, pack-code validation, media/static traversal, the full rep loop, the v1 REST API, and that the OpenAPI spec matches it.
 - `npm run media`: rebuild SVGs.
 - `npm run db`: build `data/rl-reps.db`, a SQLite copy of all content, using `node:sqlite`. Add `-- --users data/db.json` to import accounts/progress.
   - Tables: sections, courses, units, videos, media, unit_media, training_packs, unit_packs, users, sessions, progress, practice_days.

@@ -316,3 +316,39 @@ test('REST v1: courses, lessons, packs, caching and errors', async () => {
     server.close();
   }
 });
+
+test('OpenAPI spec matches the v1 routes, and the docs page is served', async () => {
+  const { spec } = require('../lib/openapi');
+  const { server, base } = await startServer();
+  try {
+    // Pull the route list out of a live app.
+    const { createApiV1 } = require('../lib/api-v1');
+    const { loadCourses } = require('../lib/courses');
+    const handle = createApiV1({ courses: loadCourses(path.join(__dirname, '..', 'courses')), store: {} });
+    const fromCode = new Set();
+    for (const r of handle.routes) {
+      if (r.pattern === '/openapi.json') continue;
+      for (const m of r.methods) fromCode.add(`${m} ${r.pattern.replace(/:(\w+)/g, '{$1}')}`);
+    }
+    const fromSpec = new Set();
+    for (const [p, ops] of Object.entries(spec.paths)) {
+      for (const m of Object.keys(ops)) if (m !== 'parameters') fromSpec.add(`${m.toUpperCase()} ${p}`);
+    }
+    assert.deepEqual([...fromSpec].sort(), [...fromCode].sort(), 'every route is documented, and every documented route exists');
+
+    // Every $ref points at a real schema.
+    for (const [, name] of JSON.stringify(spec).matchAll(/"#\/components\/schemas\/(\w+)"/g)) {
+      assert.ok(spec.components.schemas[name], `missing schema ${name}`);
+    }
+
+    const res = await fetch(`${base}/api/v1/openapi.json`);
+    assert.equal(res.status, 200);
+    assert.equal((await res.json()).openapi, '3.0.3');
+
+    const docs = await fetch(`${base}/api/docs`);
+    assert.equal(docs.status, 200);
+    assert.match(await docs.text(), /SwaggerUIBundle\(/);
+  } finally {
+    server.close();
+  }
+});
