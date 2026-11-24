@@ -352,3 +352,31 @@ test('OpenAPI spec matches the v1 routes, and the docs page is served', async ()
     server.close();
   }
 });
+
+test('REST v1: browsers get a styled page, apps get JSON', async () => {
+  const { server, base } = await startServer();
+  try {
+    const html = { Accept: 'text/html,application/xhtml+xml,*/*;q=0.8' };
+    let res = await fetch(`${base}/api/v1/courses`, { headers: html });
+    assert.equal(res.status, 200);
+    assert.match(res.headers.get('content-type'), /text\/html/);
+    assert.match(res.headers.get('content-security-policy'), /default-src 'none'/);
+    const page = await res.text();
+    assert.match(page, /<a class="j-str j-link" href="\/api\/v1\/courses\/aerial-foundations">/, 'links are clickable');
+    assert.doesNotMatch(page, /<p>/, 'lesson HTML is shown as text, never rendered');
+
+    res = await fetch(`${base}/api/v1/users/me`, { headers: html });
+    assert.equal(res.status, 401, 'status codes are kept in the browser view');
+
+    res = await fetch(`${base}/api/v1/courses?format=json`, { headers: html });
+    assert.match(res.headers.get('content-type'), /application\/json/);
+
+    res = await fetch(`${base}/api/v1/courses`);
+    assert.match(res.headers.get('content-type'), /application\/json/, 'apps still get JSON');
+
+    res = await fetch(`${base}/api/v1`);
+    assert.equal((await res.json()).links.courses, '/api/v1/courses');
+  } finally {
+    server.close();
+  }
+});
