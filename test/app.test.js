@@ -120,13 +120,13 @@ test('full repetition loop: register → browse → complete → resume', async 
     let r = await call('GET', '/api/me');
     assert.equal(r.body.user, null);
 
-    r = await call('POST', '/api/register', { username: 'x', password: 'short' });
-    assert.equal(r.status, 400);
-
     r = await call('POST', '/api/register', { username: 'blain', password: 'password123' });
+    assert.equal(r.status, 410, 'the old sign-up route is closed: it can\'t take an email');
+
+    r = await call('POST', '/api/v1/users', { username: 'blain', password: 'password123', email: 'blain@example.com' });
     assert.equal(r.status, 201);
 
-    r = await call('POST', '/api/register', { username: 'BLAIN', password: 'password123' });
+    r = await call('POST', '/api/v1/users', { username: 'BLAIN', password: 'password123', email: 'other@example.com' });
     assert.equal(r.status, 409, 'usernames are case-insensitive');
 
     r = await call('GET', '/api/courses');

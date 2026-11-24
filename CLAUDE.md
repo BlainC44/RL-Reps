@@ -14,12 +14,12 @@ If `CLAUDE.local.md` exists next to this file, read it too: it holds the AWS dep
   - Resources: `users` (`POST` = sign up, `/users/me`, `/users/me/streak`), `users/me/progress/:courseId/:unitId` (`PUT` = done, `DELETE` = undo), `sessions` (`POST` = log in, `DELETE /sessions/current` = log out), `courses[/:id[/units[/:unitId]]]`, `packs[/:code]`.
   - Lists are paged with `?page=&perPage=` (default 20, max 100; search defaults to 10): a `pagination` object plus a `Link` header. Search pages one group at a time with `type=courses|lessons|packs`.
   - Errors are `{ error: { code, message } }`. Uses 201 + `Location`, 204, 401, 404, 405 + `Allow`, 409, 415, 422. GETs send an `ETag` and answer `If-None-Match` with 304.
-  - The old unversioned `/api/register|login|logout|me|courses|progress` routes in `server.js` still work, with a `Deprecation` header, for tabs open on the old front end. Remove them in a later release.
+  - The old unversioned `/api/login|logout|me|courses|progress` routes in `server.js` still work (`/api/register` now answers 410: it couldn't take an email), with a `Deprecation` header, for tabs open on the old front end. Remove them in a later release.
   - Docs: `lib/openapi.js` is the OpenAPI 3 spec, served at `/api/v1/openapi.json`. Swagger UI is at `/api/docs` (`public/api-docs.html`, loads swagger-ui-dist 5.17.14 from jsDelivr with integrity hashes). A test fails if the spec and the routes in `api-v1.js` drift apart, so update both together.
   - Browsable API: a browser opening any `/api/v1` GET URL (Accept: text/html) gets a styled, clickable page (`lib/api-browser.js`). Apps get JSON; `?format=json` forces JSON. `GET /api/v1` is a start page of links.
   - Not done yet: bearer tokens for non-browser apps, CORS, login rate limiting.
 - `lib/store.js`: users (with email), sessions (30 days), progress, practice days → streak, password resets (only a SHA-256 of each token is stored). Data file: `data/db.json` (`DATA_FILE` env).
-- Accounts: sign-up needs an email (unique, case-insensitive). `#/account` changes email or password (both need the current password; a password change signs out other devices). `#/forgot-password` emails a one-time link to `#/reset-password?token=…` (60 minutes, single use; signs out everywhere, signs in here). Older accounts without email see a reminder.
+- Accounts: sign-up needs an email (unique, case-insensitive). `#/account` changes email or password (both need the current password; a password change signs out other devices). `#/forgot-password` emails a one-time link to `#/reset-password?token=…` (60 minutes, single use; signs out everywhere, signs in here). Accounts made before emails were required get a blocking "Add your email to continue" screen (email + current password) on every page until they add one (`addEmailView` in `public/app.js`).
 - `lib/mailer.js`: `MAIL_MODE=log` (default locally) prints emails to the server log; `off` (default in production) makes "forgot password" answer 503 "not switched on yet". `ses` sends through Amazon SES (`lib/aws.js`: SigV4 signing + instance-role credentials, no SDK). `PUBLIC_URL` (set in `.ebextensions`) is the base for emailed links.
   - SES status: domain theblaincollege.com verified (Easy DKIM, us-east-2). Production access approved 2026-11-24 (out of the sandbox). `.ebextensions` sets `MAIL_MODE: ses`; set it to `"off"` to switch email off. Sender: `RL Reps <no-reply@theblaincollege.com>`.
 - `lib/courses.js`: loads and validates every course at startup. A missing media file or bad pack code throws.
@@ -95,15 +95,16 @@ AWS Elastic Beanstalk (Node, Amazon Linux 2023, one t3.micro, us-east-2) behind 
 
 ## Status (2026-11-24)
 
-- Live version: **v0.12**, deployed 2026-11-24 from commit `0bca8a1`. Health OK.
-  - Fixes a stray "null" under one-page course lists and search groups (page content now goes through `fill()` in `public/app.js`, which skips empty pieces).
+- Live version: **v0.13**, deployed 2026-11-24 from commit `5ad8f57`. Health OK.
+  - Adds account emails, Account settings (`#/account`) and Forgot password with reset emails sent through Amazon SES (checked live: `POST /api/v1/password-resets` answers 202, so email is on). A real end-to-end reset (inbox → link) still needs Blain to try with his own email.
+  - v0.12 (`0bca8a1`) fixed a stray "null" under one-page course lists and search groups (page content now goes through `fill()` in `public/app.js`, which skips empty pieces).
   - v0.11 (`44711b8`) added search (homepage box + `GET /api/v1/search`), pagination (homepage, search groups, API lists), `Cache-Control: no-cache` on static files, and https in the browsable API's curl line.
   - Earlier the same day: v0.10 (browsable API, `/api/v1` start page) and v0.9 (REST API at `/api/v1`, Swagger docs at https://theblaincollege.com/api/docs).
   - The old unversioned `/api/*` routes still answer, marked deprecated.
-- **Not yet on GitHub:** everything after `84da8ab` (9 commits). The laptop has no saved GitHub token. Blain needs to run `git push origin main` and paste a personal access token at the password prompt.
+- **Not yet on GitHub:** everything after `84da8ab` (10 commits). The laptop has no saved GitHub token. Blain needs to run `git push origin main` and paste a personal access token at the password prompt.
 - Known: signed-out visitors get a 401 from `GET /api/v1/users/me`. EB health counts these as 4xx errors; fine at current traffic, but watch health once traffic grows.
 - Expect a brief CloudFront 504 for ~10s, and EB health "Info", while EB restarts the app during a deploy.
-- Next deploy should be v0.13.
+- Next deploy should be v0.14.
 
 ## Open questions for the user
 

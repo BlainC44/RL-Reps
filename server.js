@@ -165,18 +165,9 @@ function createApp({ coursesDir = COURSES_DIR, dataFile = DATA_FILE, mailer = cr
     const parts = url.pathname.split('/').filter(Boolean); // ['api', ...]
     const route = `${req.method} /${parts.slice(1).join('/')}`;
 
+    // Signing up here is closed: it couldn't take an email. Use POST /api/v1/users.
     if (route === 'POST /register') {
-      const { username, password } = await readJson(req);
-      const name = String(username || '').trim();
-      if (!/^[a-zA-Z0-9_-]{3,24}$/.test(name)) {
-        return send(res, 400, { error: 'Username must be 3–24 letters, numbers, _ or -.' });
-      }
-      if (typeof password !== 'string' || password.length < 8) {
-        return send(res, 400, { error: 'Password must be at least 8 characters.' });
-      }
-      if (store.getUser(name)) return send(res, 409, { error: 'That username is taken.' });
-      store.createUser(name, hashPassword(password));
-      return startSession(res, name, 201, { username: name });
+      return send(res, 410, { error: 'Sign up at /api/v1/users. An email is now required.' });
     }
 
     if (route === 'POST /login') {

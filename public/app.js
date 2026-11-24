@@ -98,11 +98,6 @@ async function catalogView() {
   const { courses, pagination } = await api(`/courses?page=${page}&perPage=${COURSES_PER_PAGE}`);
   const nodes = [];
 
-  if (me.user && !me.user.email) {
-    nodes.push(h('p', { class: 'notice' }, 'Add an email to your account so you can reset your password if you forget it. ',
-      h('a', { href: '#/account' }, 'Add email')));
-  }
-
   if (me.user && me.resume && !me.resume.finished) {
     nodes.push(
       h('section', { class: 'resume' },
@@ -481,6 +476,27 @@ function resetView() {
   form.querySelector('input').focus();
 }
 
+function addEmailView() {
+  const back = location.hash && !/^#\/?$/.test(location.hash) ? location.hash : '#/';
+  const form = accountForm({ class: 'auth' }, async (fd) => {
+    const r = await api('/users/me', { method: 'PATCH', body: { email: fd.get('email'), currentPassword: fd.get('currentPassword') } });
+    me.user.email = r.email;
+    // Go where they were headed (or home); force a re-route even if the hash is unchanged.
+    if (location.hash === back) route();
+    else location.hash = back;
+  },
+  h('h1', {}, 'Add your email to continue'),
+  h('p', {}, `Hi ${me.user.username}! Every RL Reps account now needs an email, so you can reset your password if you ever forget it.`),
+  h('p', { class: 'muted' }, 'We only use it for password resets.'),
+  h('label', {}, 'Email', h('input', { name: 'email', type: 'email', autocomplete: 'email', required: true, maxlength: 254 })),
+  h('label', {}, 'Your password', passwordInput('currentPassword', 'current-password'),
+    h('span', { class: 'hint' }, 'To confirm it’s really you.')),
+  h('button', { class: 'btn big', type: 'submit' }, 'Save and continue'),
+  h('p', { class: 'muted' }, 'Not you? ', h('a', { href: '#/', onclick: (e) => { e.preventDefault(); logout(); } }, 'Log out')));
+  render(form);
+  form.querySelector('input').focus();
+}
+
 async function accountView() {
   if (!me.user) {
     sessionStorage.setItem('rlreps_after_login', '#/account');
@@ -528,7 +544,6 @@ async function accountView() {
       h('h1', {}, 'Account settings'),
       h('p', { class: 'muted' }, 'Logged in as ', h('strong', {}, me.user.username)),
       flash ? h('p', { class: 'form-status ok' }, flash) : null,
-      !me.user.email ? h('p', { class: 'notice' }, 'Add an email so you can reset your password if you ever get locked out.') : null,
       emailForm, passwordForm, forgotCard));
 }
 
@@ -648,6 +663,9 @@ async function unitView(courseId, unitId) {
 async function route() {
   const parts = location.hash.replace(/^#\/?/, '').split('?')[0].split('/').filter(Boolean).map(decodeURIComponent);
   try {
+    // Every account needs an email (for password resets). Accounts made before
+    // emails were required must add one before using the site.
+    if (me.user && !me.user.email) return addEmailView();
     if (parts[0] === 'login') return authView('login');
     if (parts[0] === 'register') return authView('register');
     if (parts[0] === 'account') return await accountView();
