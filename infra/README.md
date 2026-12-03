@@ -20,8 +20,8 @@ Locally nothing changes: `npm start` still uses the JSON file in `data/`.
    Until then the function answers 503 "not deployed".
 3. **Amplify app**: create an app from the GitHub repo (branch `main`). Amplify reads `amplify.yml` and `customHttp.yml`.
 4. **Let builds deploy the API**: in the Amplify app,
-   - add environment variable `API_FUNCTION_NAME` = `rl-reps-api`;
-   - attach the `AmplifyDeployPolicyArn` policy to the app's service role (IAM → Roles).
+   - set the service role to `rl-reps-amplify-build` (stack output `AmplifyBuildRoleArn`; App settings → General settings → Edit). It may only update the `rl-reps-api` code;
+   - add environment variable `API_FUNCTION_NAME` = `rl-reps-api`.
 5. **Rewrite** (Amplify → Hosting → Rewrites and redirects), first in the list:
 
    | Source | Target | Type |

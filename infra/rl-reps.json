@@ -244,6 +244,36 @@
           ]
         }
       }
+    },
+    "AmplifyBuildRole": {
+      "Type": "AWS::IAM::Role",
+      "Properties": {
+        "RoleName": "rl-reps-amplify-build",
+        "Description": "Service role for the RL-Reps Amplify app: lets its builds upload new code to the rl-reps-api function, and nothing else.",
+        "AssumeRolePolicyDocument": {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "amplify.amazonaws.com"
+              },
+              "Action": "sts:AssumeRole"
+            }
+          ]
+        },
+        "ManagedPolicyArns": [
+          {
+            "Ref": "AmplifyDeployPolicy"
+          }
+        ],
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "rl-reps"
+          }
+        ]
+      }
     }
   },
   "Outputs": {
@@ -271,6 +301,15 @@
       "Description": "Attach this policy to the Amplify service role.",
       "Value": {
         "Ref": "AmplifyDeployPolicy"
+      }
+    },
+    "AmplifyBuildRoleArn": {
+      "Description": "Set as the Amplify app service role (App settings > General settings).",
+      "Value": {
+        "Fn::GetAtt": [
+          "AmplifyBuildRole",
+          "Arn"
+        ]
       }
     }
   }

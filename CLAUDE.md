@@ -113,7 +113,7 @@ AWS Elastic Beanstalk (Node, Amazon Linux 2023, one t3.micro, us-east-2) behind 
   - v0.11 (`44711b8`) added search (homepage box + `GET /api/v1/search`), pagination (homepage, search groups, API lists), `Cache-Control: no-cache` on static files, and https in the browsable API's curl line.
   - Earlier the same day: v0.10 (browsable API, `/api/v1` start page) and v0.9 (REST API at `/api/v1`, Swagger docs at https://theblaincollege.com/api/docs).
   - The old unversioned `/api/*` routes still answer, marked deprecated.
-- **Not yet on GitHub:** everything after `84da8ab` (11 commits). The laptop has no saved GitHub token. Blain needs to run `git push origin main` and paste a personal access token at the password prompt.
+- GitHub is up to date (pushed 2026-12-03, `7cac9fb`). The GitHub token is saved in the Mac's Keychain (osxkeychain), so `git push origin main` works without prompting until the token expires.
 - Known: signed-out visitors get a 401 from `GET /api/v1/users/me`. EB health counts these as 4xx errors; fine at current traffic, but watch health once traffic grows.
 - Expect a brief CloudFront 504 for ~10s, and EB health "Info", while EB restarts the app during a deploy.
 - Next deploy should be v0.15.
