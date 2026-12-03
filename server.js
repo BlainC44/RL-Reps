@@ -1,5 +1,8 @@
 // RL Reps — a minimal LMS for deliberate practice in video games.
 // Zero dependencies: Node.js built-ins only. Run with `node server.js`.
+//
+// createApp() returns the request handler, plus an http.Server for running it
+// directly. lambda.js runs the same handler as an AWS Lambda function.
 
 const http = require('node:http');
 const fs = require('node:fs');
@@ -35,9 +38,10 @@ const MIME = {
   '.ico': 'image/x-icon',
 };
 
-function createApp({ coursesDir = COURSES_DIR, dataFile = DATA_FILE, mailer = createMailer() } = {}) {
+// store: where accounts and progress live. Defaults to the JSON file (DATA_FILE);
+// pass a DynamoStore (lib/dynamo-store.js) to use DynamoDB instead.
+function createApp({ coursesDir = COURSES_DIR, dataFile = DATA_FILE, mailer = createMailer(), store = new Store(dataFile) } = {}) {
   const courses = loadCourses(coursesDir);
-  const store = new Store(dataFile);
 
   // ---------- helpers ----------
   function send(res, status, body, headers = {}) {
@@ -95,7 +99,7 @@ function createApp({ coursesDir = COURSES_DIR, dataFile = DATA_FILE, mailer = cr
     return parseCookies(req).rlreps_session || null;
   }
 
-  function currentUser(req) {
+  async function currentUser(req) {
     const token = sessionToken(req);
     return token ? store.userForSession(token) : null;
   }
@@ -112,20 +116,20 @@ function createApp({ coursesDir = COURSES_DIR, dataFile = DATA_FILE, mailer = cr
   }
 
   // Creates a session and returns the Set-Cookie value for it.
-  function newSession(username) {
+  async function newSession(username) {
     const token = crypto.randomBytes(32).toString('hex');
-    store.createSession(token, username, SESSION_DAYS);
+    await store.createSession(token, username, SESSION_DAYS);
     return sessionCookie(token, SESSION_DAYS * 86400);
   }
 
   // Ends a session and returns the Set-Cookie value that clears it.
-  function endSession(token) {
-    if (token) store.deleteSession(token);
+  async function endSession(token) {
+    if (token) await store.deleteSession(token);
     return sessionCookie('', 0);
   }
 
-  function startSession(res, username, status, body) {
-    send(res, status, body, { 'Set-Cookie': newSession(username) });
+  async function startSession(res, username, status, body) {
+    send(res, status, body, { 'Set-Cookie': await newSession(username) });
   }
 
   // The site's own address, used in emailed links. Set PUBLIC_URL in production so a
@@ -139,8 +143,8 @@ function createApp({ coursesDir = COURSES_DIR, dataFile = DATA_FILE, mailer = cr
     courses, store, readJson, currentUser, sessionToken, hashPassword, verifyPassword, newSession, endSession, mailer, publicUrl,
   });
 
-  function courseSummary(course, username) {
-    const done = username ? store.completedUnits(username, course.id) : {};
+  // done: { unitId: completedAt } for this course.
+  function courseSummary(course, done = {}) {
     const completed = course.units.filter((u) => done[u.id]).length;
     return {
       id: course.id,
@@ -161,7 +165,8 @@ function createApp({ coursesDir = COURSES_DIR, dataFile = DATA_FILE, mailer = cr
   async function handleApi(req, res, url) {
     res.setHeader('Deprecation', 'true');
     res.setHeader('Link', '</api/v1>; rel="successor-version"');
-    const user = currentUser(req);
+    const user = await currentUser(req);
+    const all = user ? await store.allProgress(user) : {};
     const parts = url.pathname.split('/').filter(Boolean); // ['api', ...]
     const route = `${req.method} /${parts.slice(1).join('/')}`;
 
@@ -173,7 +178,7 @@ function createApp({ coursesDir = COURSES_DIR, dataFile = DATA_FILE, mailer = cr
     if (route === 'POST /login') {
       const { username, password } = await readJson(req);
       const name = String(username || '').trim();
-      const record = store.getUser(name);
+      const record = await store.getUser(name);
       if (!record || typeof password !== 'string' || !verifyPassword(password, record.salt, record.hash)) {
         return send(res, 401, { error: 'Wrong username or password.' });
       }
@@ -181,28 +186,28 @@ function createApp({ coursesDir = COURSES_DIR, dataFile = DATA_FILE, mailer = cr
     }
 
     if (route === 'POST /logout') {
-      return send(res, 200, { ok: true }, { 'Set-Cookie': endSession(sessionToken(req)) });
+      return send(res, 200, { ok: true }, { 'Set-Cookie': await endSession(sessionToken(req)) });
     }
 
     if (route === 'GET /me') {
       if (!user) return send(res, 200, { user: null });
       return send(res, 200, {
         user: { username: user },
-        streak: store.streak(user),
-        resume: store.lastActivity(user, courses),
+        streak: await store.streak(user),
+        resume: await store.lastActivity(user, courses),
       });
     }
 
     if (route === 'GET /courses') {
-      return send(res, 200, { courses: courses.list.map((c) => courseSummary(c, user)) });
+      return send(res, 200, { courses: courses.list.map((c) => courseSummary(c, all[c.id])) });
     }
 
     if (req.method === 'GET' && parts[1] === 'courses' && parts.length === 3) {
       const course = courses.byId[parts[2]];
       if (!course) return send(res, 404, { error: 'Course not found.' });
-      const done = user ? store.completedUnits(user, course.id) : {};
+      const done = all[course.id] || {};
       return send(res, 200, {
-        ...courseSummary(course, user),
+        ...courseSummary(course, done),
         description: course.description,
         units: course.units.map((u) => ({ ...u, completedAt: done[u.id] || null })),
       });
@@ -215,10 +220,10 @@ function createApp({ coursesDir = COURSES_DIR, dataFile = DATA_FILE, mailer = cr
       if (!course || !course.units.some((u) => u.id === unitId)) {
         return send(res, 404, { error: 'Unknown course or unit.' });
       }
-      store.setProgress(user, courseId, unitId, completed !== false);
+      await store.setProgress(user, courseId, unitId, completed !== false);
       return send(res, 200, {
-        completedCount: Object.keys(store.completedUnits(user, courseId)).length,
-        streak: store.streak(user),
+        completedCount: Object.keys((await store.allProgress(user))[courseId] || {}).length,
+        streak: await store.streak(user),
       });
     }
 
@@ -275,7 +280,7 @@ function createApp({ coursesDir = COURSES_DIR, dataFile = DATA_FILE, mailer = cr
     });
   }
 
-  const server = http.createServer(async (req, res) => {
+  async function handleRequest(req, res) {
     const url = new URL(req.url, 'http://localhost');
     try {
       if (url.pathname === '/api/docs' || url.pathname === '/api/docs/') return serveApiDocs(req, res);
@@ -289,17 +294,27 @@ function createApp({ coursesDir = COURSES_DIR, dataFile = DATA_FILE, mailer = cr
       if (status === 500) console.error(err);
       if (!res.headersSent) send(res, status, { error: status === 500 ? 'Server error.' : err.message });
     }
-  });
+  }
 
-  return { server, store, courses };
+  const server = http.createServer(handleRequest);
+  return { server, store, courses, handleRequest };
 }
 
 if (require.main === module) {
-  const { server, courses } = createApp();
+  const { server, courses, store } = createApp();
   server.listen(PORT, () => {
     console.log(`RL Reps running at http://localhost:${PORT}`);
     console.log(`Loaded ${courses.list.length} course(s) from ${path.relative(ROOT, COURSES_DIR) || '.'}/`);
   });
+  // One-time move to AWS Amplify: copy this server's accounts into DynamoDB.
+  // Uses the server's own AWS permissions; the JSON file is left untouched.
+  if (process.env.MIGRATE_TO_TABLE) {
+    const { DynamoStore } = require('./lib/dynamo-store');
+    new DynamoStore({ table: process.env.MIGRATE_TO_TABLE })
+      .importFrom(store.data)
+      .then((counts) => console.log(`Copied accounts into DynamoDB table ${process.env.MIGRATE_TO_TABLE}:`, JSON.stringify(counts)))
+      .catch((err) => console.error(`Copying accounts into DynamoDB failed: ${err.message}`));
+  }
 }
 
 module.exports = { createApp };

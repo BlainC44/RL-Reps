@@ -1,0 +1,14 @@
+# Response headers for Amplify Hosting (the API sets its own).
+customHeaders:
+  # Browsers check back each time, so a deploy's new JS/CSS is picked up without a hard reload.
+  - pattern: '**/*'
+    headers:
+      - key: Cache-Control
+        value: no-cache
+      - key: X-Content-Type-Options
+        value: nosniff
+  # Course pictures can't run scripts or load anything external, even if opened directly.
+  - pattern: 'media/**/*'
+    headers:
+      - key: Content-Security-Policy
+        value: "default-src 'none'; style-src 'unsafe-inline'; img-src data:; media-src 'self'"

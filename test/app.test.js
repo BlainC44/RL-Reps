@@ -9,9 +9,22 @@ const { createApp } = require('../server');
 const { renderMarkdown } = require('../lib/markdown');
 const { toEmbed } = require('../lib/markdown');
 
-function startServer(opts = {}) {
+// RLREPS_TEST_STORE=dynamo (set by test/dynamo.test.js) runs every test against the
+// DynamoDB store, talking to an in-memory fake DynamoDB instead of the JSON file.
+async function startServer(opts = {}) {
   const dataFile = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'rlreps-')), 'db.json');
+  let fake = null;
+  if (process.env.RLREPS_TEST_STORE === 'dynamo' && !opts.store) {
+    const { startFakeDynamo } = require('./fake-dynamo');
+    const { DynamoStore } = require('../lib/dynamo-store');
+    fake = await startFakeDynamo();
+    opts = { ...opts, store: new DynamoStore({ table: 'rl-reps-test', endpoint: fake.endpoint, region: 'us-east-2', credentials: { accessKeyId: 'AKIDTEST', secretAccessKey: 'test' } }) };
+  }
   const { server } = createApp({ dataFile, mailer: { configured: false, async send() {} }, ...opts });
+  if (fake) {
+    const close = server.close.bind(server);
+    server.close = (cb) => { fake.close(); return close(cb); };
+  }
   return new Promise((resolve) => server.listen(0, () => resolve({ server, base: `http://127.0.0.1:${server.address().port}` })));
 }
 
@@ -574,5 +587,91 @@ test('SES mailer signs and sends a SendEmail request', async () => {
   } finally {
     delete process.env.AWS_ACCESS_KEY_ID;
     delete process.env.AWS_SECRET_ACCESS_KEY;
+  }
+});
+
+test('runs as an AWS Lambda function (Function URL events)', async () => {
+  const { invoke } = require('../lib/lambda-adapter');
+  const { startFakeDynamo } = require('./fake-dynamo');
+  const { DynamoStore } = require('../lib/dynamo-store');
+  const fake = await startFakeDynamo();
+  try {
+    const store = new DynamoStore({ table: 'rl-reps-lambda', endpoint: fake.endpoint, region: 'us-east-2', credentials: { accessKeyId: 'AKIDTEST', secretAccessKey: 'test' } });
+    const { handleRequest } = createApp({ store, mailer: { configured: false, async send() {} } });
+    const event = (method, rawPath, { body, cookies, query = '', headers = {} } = {}) => ({
+      version: '2.0',
+      rawPath,
+      rawQueryString: query,
+      cookies,
+      headers: { host: 'abc.lambda-url.us-east-2.on.aws', ...(body ? { 'content-type': 'application/json' } : {}), ...headers },
+      requestContext: { http: { method, sourceIp: '203.0.113.9' } },
+      body: body ? Buffer.from(JSON.stringify(body)).toString('base64') : undefined,
+      isBase64Encoded: Boolean(body),
+    });
+
+    let r = await invoke(handleRequest, event('GET', '/api/v1/courses', { query: 'perPage=2' }));
+    assert.equal(r.statusCode, 200);
+    assert.equal(JSON.parse(r.body).courses.length, 2);
+    assert.match(r.headers.link, /rel="next"/);
+
+    r = await invoke(handleRequest, event('POST', '/api/v1/users', { body: { username: 'lambdauser', password: 'password123', email: 'l@example.com' } }));
+    assert.equal(r.statusCode, 201);
+    assert.equal(r.cookies.length, 1, 'Set-Cookie comes back in the cookies array');
+    const cookie = r.cookies[0].split(';')[0];
+
+    r = await invoke(handleRequest, event('PUT', '/api/v1/users/me/progress/aerial-foundations/first-air-touch', { cookies: [cookie] }));
+    assert.ok([201, 404].includes(r.statusCode), r.body);
+    r = await invoke(handleRequest, event('GET', '/api/v1/users/me', { cookies: [cookie] }));
+    assert.equal(r.statusCode, 200);
+    assert.equal(JSON.parse(r.body).email, 'l@example.com');
+
+    r = await invoke(handleRequest, event('GET', '/api/v1/courses', { headers: { accept: 'text/html' } }));
+    assert.match(r.headers['content-type'], /text\/html/);
+    assert.equal(r.isBase64Encoded, false);
+
+    r = await invoke(handleRequest, event('GET', '/api/docs'));
+    assert.equal(r.statusCode, 200);
+    assert.match(r.body, /SwaggerUIBundle/);
+
+    r = await invoke(handleRequest, event('DELETE', '/api/v1/sessions/current', { cookies: [cookie] }));
+    assert.equal(r.statusCode, 204);
+    assert.match(r.cookies[0], /Max-Age=0/);
+  } finally {
+    fake.close();
+  }
+});
+
+test('moves accounts from the JSON file into DynamoDB', async () => {
+  const { startFakeDynamo } = require('./fake-dynamo');
+  const { DynamoStore } = require('../lib/dynamo-store');
+  const { Store } = require('../lib/store');
+  const crypto = require('node:crypto');
+  const fake = await startFakeDynamo();
+  try {
+    const file = new Store(path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'rlreps-')), 'db.json'));
+    const salt = 'abcd';
+    const hash = crypto.scryptSync('password123', salt, 64).toString('hex');
+    file.createUser('OldTimer', { salt, hash }, 'old@example.com');
+    file.createUser('NoEmail', { salt, hash }, null);
+    file.setProgress('OldTimer', 'aerial-foundations', 'u1', true);
+    file.createSession('live-token', 'OldTimer', 30);
+    file.data.sessions['dead-token'] = { username: 'OldTimer', expires: Date.now() - 1000 };
+
+    const db = new DynamoStore({ table: 'rl-reps-import', endpoint: fake.endpoint, region: 'us-east-2', credentials: { accessKeyId: 'AKIDTEST', secretAccessKey: 'test' } });
+    const counts = await db.importFrom(file.data);
+    assert.deepEqual({ users: counts.users, sessions: counts.sessions, progress: counts.progress, skipped: counts.skipped }, { users: 2, sessions: 1, progress: 1, skipped: 1 });
+
+    assert.equal((await db.getUser('oldtimer')).username, 'OldTimer');
+    assert.equal((await db.userByEmail('OLD@example.com')).username, 'OldTimer');
+    assert.equal((await db.getUser('noemail')).email, null);
+    assert.equal(await db.userForSession('live-token'), 'OldTimer', 'people stay signed in');
+    assert.equal(await db.userForSession('dead-token'), null);
+    assert.ok((await db.allProgress('OldTimer'))['aerial-foundations'].u1);
+    assert.equal((await db.streak('OldTimer')).days, 1);
+
+    await db.importFrom(file.data); // running it twice is harmless
+    assert.equal((await db.allProgress('OldTimer'))['aerial-foundations'].u1, file.data.progress.oldtimer['aerial-foundations'].u1);
+  } finally {
+    fake.close();
   }
 });

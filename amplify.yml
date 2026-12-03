@@ -1,0 +1,27 @@
+# AWS Amplify build settings for RL Reps.
+# Amplify Hosting serves dist/site (pages + course pictures). /api/* is forwarded
+# to the API Lambda function by a rewrite rule set in the Amplify console
+# (see infra/README.md). When the app's API_FUNCTION_NAME environment variable is
+# set, each build also uploads the new API code to that function.
+version: 1
+frontend:
+  phases:
+    preBuild:
+      commands:
+        - nvm install 22 >/dev/null && nvm use 22
+        - node --version
+    build:
+      commands:
+        - npm test
+        - node scripts/build-amplify.js site
+        - |
+          if [ -n "$API_FUNCTION_NAME" ]; then
+            node scripts/build-amplify.js api
+            aws lambda update-function-code --function-name "$API_FUNCTION_NAME" --zip-file fileb://dist/api.zip --query 'LastModified' --output text
+          else
+            echo "API_FUNCTION_NAME not set: skipping the API deploy"
+          fi
+  artifacts:
+    baseDirectory: dist/site
+    files:
+      - '**/*'

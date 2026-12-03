@@ -1,0 +1,113 @@
+// An in-memory stand-in for DynamoDB, just big enough for lib/dynamo-store.js:
+// GetItem, PutItem, DeleteItem, UpdateItem, Query and TransactWriteItems, with the
+// few condition/key/update expressions the store uses. Tests only; never in production.
+
+const http = require('node:http');
+
+function startFakeDynamo() {
+  const tables = new Map(); // table → Map("pk\0sk" → item in DynamoDB JSON)
+  const tableOf = (name) => tables.get(name) || tables.set(name, new Map()).get(name);
+  const id = (key) => `${key.pk.S}\0${key.sk.S}`;
+  const val = (v) => (v === undefined ? undefined : 'S' in v ? v.S : 'N' in v ? Number(v.N) : 'BOOL' in v ? v.BOOL : null);
+
+  function conditionHolds(expr, existing, values = {}) {
+    if (!expr) return true;
+    return expr.split(/\s+OR\s+/).some((part) => {
+      part = part.trim();
+      if (part === 'attribute_not_exists(pk)') return !existing;
+      const m = part.match(/^(\w+) = (:\w+)$/);
+      if (m) return Boolean(existing) && val(existing[m[1]]) === val(values[m[2]]);
+      throw new Error(`fake-dynamo: unsupported condition "${part}"`);
+    });
+  }
+
+  function applyUpdate(item, expr, values) {
+    const m = expr.match(/^SET (.+)$/);
+    if (!m) throw new Error(`fake-dynamo: unsupported update "${expr}"`);
+    for (const assign of m[1].split(',')) {
+      const [attr, placeholder] = assign.split('=').map((x) => x.trim());
+      item[attr] = values[placeholder];
+    }
+    return item;
+  }
+
+  const fail = (type, message, extra = {}) => ({ status: 400, body: { __type: `com.amazonaws.dynamodb.v20120810#${type}`, message, ...extra } });
+
+  const actions = {
+    GetItem({ TableName, Key }) {
+      const item = tableOf(TableName).get(id(Key));
+      return { body: item ? { Item: item } : {} };
+    },
+    PutItem({ TableName, Item, ConditionExpression, ExpressionAttributeValues }) {
+      const t = tableOf(TableName);
+      if (!conditionHolds(ConditionExpression, t.get(id(Item)), ExpressionAttributeValues)) return fail('ConditionalCheckFailedException', 'The conditional request failed');
+      t.set(id(Item), Item);
+      return { body: {} };
+    },
+    DeleteItem({ TableName, Key, ReturnValues }) {
+      const t = tableOf(TableName);
+      const old = t.get(id(Key));
+      t.delete(id(Key));
+      return { body: ReturnValues === 'ALL_OLD' && old ? { Attributes: old } : {} };
+    },
+    UpdateItem({ TableName, Key, UpdateExpression, ExpressionAttributeValues }) {
+      const t = tableOf(TableName);
+      t.set(id(Key), applyUpdate({ ...(t.get(id(Key)) || Key) }, UpdateExpression, ExpressionAttributeValues));
+      return { body: {} };
+    },
+    Query({ TableName, KeyConditionExpression, ExpressionAttributeValues }) {
+      if (KeyConditionExpression !== 'pk = :pk AND begins_with(sk, :p)') throw new Error(`fake-dynamo: unsupported key condition "${KeyConditionExpression}"`);
+      const pk = ExpressionAttributeValues[':pk'].S;
+      const prefix = ExpressionAttributeValues[':p'].S;
+      const Items = [...tableOf(TableName).values()]
+        .filter((i) => i.pk.S === pk && i.sk.S.startsWith(prefix))
+        .sort((a, b) => (a.sk.S < b.sk.S ? -1 : 1));
+      return { body: { Items, Count: Items.length } };
+    },
+    TransactWriteItems({ TransactItems }) {
+      // Check every condition first; write nothing unless all hold (all-or-nothing, like DynamoDB).
+      const reasons = TransactItems.map((op) => {
+        const [kind, p] = Object.entries(op)[0];
+        const existing = tableOf(p.TableName).get(id(kind === 'Put' ? p.Item : p.Key));
+        return conditionHolds(p.ConditionExpression, existing, p.ExpressionAttributeValues) ? { Code: 'None' } : { Code: 'ConditionalCheckFailed' };
+      });
+      if (reasons.some((r) => r.Code !== 'None')) {
+        return fail('TransactionCanceledException', 'Transaction cancelled', { CancellationReasons: reasons });
+      }
+      for (const op of TransactItems) {
+        const [kind, p] = Object.entries(op)[0];
+        const t = tableOf(p.TableName);
+        if (kind === 'Put') t.set(id(p.Item), p.Item);
+        else if (kind === 'Delete') t.delete(id(p.Key));
+        else if (kind === 'Update') t.set(id(p.Key), applyUpdate({ ...(t.get(id(p.Key)) || p.Key) }, p.UpdateExpression, p.ExpressionAttributeValues));
+      }
+      return { body: {} };
+    },
+  };
+
+  const server = http.createServer((req, res) => {
+    const chunks = [];
+    req.on('data', (c) => chunks.push(c));
+    req.on('end', () => {
+      const action = String(req.headers['x-amz-target'] || '').split('.').pop();
+      let out;
+      try {
+        if (!actions[action]) throw new Error(`fake-dynamo: unsupported action ${action}`);
+        if (!/^AWS4-HMAC-SHA256 Credential=/.test(req.headers.authorization || '')) throw new Error('fake-dynamo: request is not signed');
+        out = actions[action](JSON.parse(Buffer.concat(chunks).toString('utf8')));
+      } catch (err) {
+        out = { status: 500, body: { __type: 'InternalServerError', message: err.message } };
+      }
+      res.writeHead(out.status || 200, { 'Content-Type': 'application/x-amz-json-1.0' });
+      res.end(JSON.stringify(out.body));
+    });
+  });
+
+  return new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve({
+    endpoint: `http://127.0.0.1:${server.address().port}/`,
+    tables,
+    close: () => server.close(),
+  })));
+}
+
+module.exports = { startFakeDynamo };

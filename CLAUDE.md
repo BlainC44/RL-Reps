@@ -19,6 +19,9 @@ If `CLAUDE.local.md` exists next to this file, read it too: it holds the AWS dep
   - Browsable API: a browser opening any `/api/v1` GET URL (Accept: text/html) gets a styled, clickable page (`lib/api-browser.js`). Apps get JSON; `?format=json` forces JSON. `GET /api/v1` is a start page of links.
   - Not done yet: bearer tokens for non-browser apps, CORS, login rate limiting.
 - `lib/store.js`: users (with email), sessions (30 days), progress, practice days → streak, password resets (only a SHA-256 of each token is stored). Data file: `data/db.json` (`DATA_FILE` env).
+  - `lib/dynamo-store.js`: the same methods on one DynamoDB table (`pk`/`sk`, TTL `ttl`; layout at the top of the file), via `lib/dynamo.js` (a tiny SigV4 DynamoDB client, no SDK). Every store method is awaited by callers, so either store works. `createApp({ store })` picks one.
+  - `importFrom(data)` copies a JSON store's data into DynamoDB (`scripts/migrate-to-dynamo.js`, or `MIGRATE_TO_TABLE=<table>` at server startup).
+- AWS Amplify version (built 2026-12-03, **not deployed yet**): `lambda.js` runs the app as a Lambda function via `lib/lambda-adapter.js` (Function URL events ↔ Node req/res). `scripts/build-amplify.js` makes `dist/site` (pages + course pictures for Amplify Hosting) and `dist/api.zip`. `amplify.yml`, `customHttp.yml`, `infra/rl-reps.json` (CloudFormation: table, function, URL, permissions) and the setup steps in `infra/README.md`.
 - Accounts: sign-up needs an email (unique, case-insensitive). `#/account` changes email or password (both need the current password; a password change signs out other devices). `#/forgot-password` emails a one-time link to `#/reset-password?token=…` (60 minutes, single use; signs out everywhere, signs in here). Accounts made before emails were required get a blocking "Add your email to continue" screen (email + current password) on every page until they add one (`addEmailView` in `public/app.js`).
 - `lib/mailer.js`: `MAIL_MODE=log` (default locally) prints emails to the server log; `off` (default in production) makes "forgot password" answer 503 "not switched on yet". `ses` sends through Amazon SES (`lib/aws.js`: SigV4 signing + instance-role credentials, no SDK). `PUBLIC_URL` (set in `.ebextensions`) is the base for emailed links.
   - SES status: domain theblaincollege.com verified (Easy DKIM, us-east-2). Production access approved 2026-11-24 (out of the sandbox). `.ebextensions` sets `MAIL_MODE: ses`; set it to `"off"` to switch email off. Sender: `RL Reps <no-reply@theblaincollege.com>`.
@@ -78,8 +81,9 @@ Every label must go through `esc()`, since a raw `&` breaks the SVG. After chang
 
 - `npm start`: dev server on :3000 with auto-restart (`--watch-path`).
 - `npm run serve`: production (what the Procfile runs).
-- `npm test`: 17 tests. Covers rendering, that every drill has video + inputs clip + packs, pack-code validation, media/static traversal, the full rep loop, the v1 REST API, that the OpenAPI spec matches it, search, paging, and accounts/password resets.
+- `npm test`: 43 tests (`test/dynamo.test.js` reruns the whole app suite on the DynamoDB store against an in-memory fake, `test/fake-dynamo.js`). Covers rendering, that every drill has video + inputs clip + packs, pack-code validation, media/static traversal, the full rep loop, the v1 REST API, that the OpenAPI spec matches it, search, paging, and accounts/password resets.
 - `npm run media`: rebuild SVGs.
+- `npm run build:amplify`: build `dist/site` and `dist/api.zip` for Amplify + Lambda.
 - `npm run db`: build `data/rl-reps.db`, a SQLite copy of all content, using `node:sqlite`. Add `-- --users data/db.json` to import accounts/progress.
   - Tables: sections, courses, units, videos, media, unit_media, training_packs, unit_packs, users, sessions, progress, practice_days.
   - Views: course_overview, pack_usage.
@@ -93,18 +97,26 @@ AWS Elastic Beanstalk (Node, Amazon Linux 2023, one t3.micro, us-east-2) behind 
 - Deploy = zip `HEAD` (`git archive`) and upload via EB "Upload and deploy". The user picks the file themselves in the browser dialog.
 - IDs and the step-by-step flow are in `CLAUDE.local.md`.
 
+## Status (2026-12-03)
+
+- **Outage 2026-11-27 to 2026-12-03, now back.** AWS restricted the account around 14:14–14:33 US Eastern on Nov 27: the domain went to `clientHold`, the EB environment to "Suspended", and the CloudFront/EB hostnames stopped resolving. Nothing was deleted.
+  - AWS Support case **179632221800088** (misfiled by AWS's assistant as an SMS limit increase; Blain replied asking for Account and Billing). The registry lifted `clientHold` on 2026-12-03 at 18:20 UTC.
+  - Checked 2026-12-03 after: domain and www resolve to CloudFront, the live site and API answer through CloudFront → nginx, v0.14 behaviour confirmed (9 courses, `/api/register` 410, reset email on, search).
+  - Still odd: the EB console still shows health "Suspended" with no new events since Dec 1 ("Unable to assume role" / service role "missing permissions"). The app serves fine, but check EB health and the service role before the next deploy; a deploy may fail until EB can use its role again.
+
 ## Status (2026-11-24)
 
-- Live version: **v0.13**, deployed 2026-11-24 from commit `5ad8f57`. Health OK.
-  - Adds account emails, Account settings (`#/account`) and Forgot password with reset emails sent through Amazon SES (checked live: `POST /api/v1/password-resets` answers 202, so email is on). A real end-to-end reset (inbox → link) still needs Blain to try with his own email.
+- Live version: **v0.14**, deployed 2026-11-24 from commit `5a4ddd4`. Health OK.
+  - Every account must have an email: older accounts get a blocking "Add your email to continue" screen; the old `/api/register` route answers 410.
+  - v0.13 (`5ad8f57`) added account emails, Account settings (`#/account`) and Forgot password with reset emails sent through Amazon SES (checked live: `POST /api/v1/password-resets` answers 202, so email is on). A real end-to-end reset (inbox → link) still needs Blain to try with his own email.
   - v0.12 (`0bca8a1`) fixed a stray "null" under one-page course lists and search groups (page content now goes through `fill()` in `public/app.js`, which skips empty pieces).
   - v0.11 (`44711b8`) added search (homepage box + `GET /api/v1/search`), pagination (homepage, search groups, API lists), `Cache-Control: no-cache` on static files, and https in the browsable API's curl line.
   - Earlier the same day: v0.10 (browsable API, `/api/v1` start page) and v0.9 (REST API at `/api/v1`, Swagger docs at https://theblaincollege.com/api/docs).
   - The old unversioned `/api/*` routes still answer, marked deprecated.
-- **Not yet on GitHub:** everything after `84da8ab` (10 commits). The laptop has no saved GitHub token. Blain needs to run `git push origin main` and paste a personal access token at the password prompt.
+- **Not yet on GitHub:** everything after `84da8ab` (11 commits). The laptop has no saved GitHub token. Blain needs to run `git push origin main` and paste a personal access token at the password prompt.
 - Known: signed-out visitors get a 401 from `GET /api/v1/users/me`. EB health counts these as 4xx errors; fine at current traffic, but watch health once traffic grows.
 - Expect a brief CloudFront 504 for ~10s, and EB health "Info", while EB restarts the app during a deploy.
-- Next deploy should be v0.14.
+- Next deploy should be v0.15.
 
 ## Open questions for the user
 

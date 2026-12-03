@@ -8,7 +8,9 @@
     "test": "node --test",
     "media": "node scripts/build-media.js",
     "serve": "node server.js",
-    "db": "node --no-warnings scripts/build-db.js"
+    "db": "node --no-warnings scripts/build-db.js",
+    "build:amplify": "node scripts/build-amplify.js",
+    "migrate:dynamo": "node scripts/migrate-to-dynamo.js"
   },
   "engines": {
     "node": ">=22"

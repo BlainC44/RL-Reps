@@ -1,0 +1,263 @@
+{
+  "AWSTemplateFormatVersion": "2010-09-09",
+  "Description": "RL Reps on AWS Amplify: DynamoDB table for accounts and progress, and the API as a Lambda function with a Function URL. Amplify Hosting serves the pages and forwards /api/* to the function. See infra/README.md.",
+  "Parameters": {
+    "PublicUrl": {
+      "Type": "String",
+      "Default": "https://theblaincollege.com",
+      "Description": "The site address, used in password reset links."
+    },
+    "MailFrom": {
+      "Type": "String",
+      "Default": "RL Reps <no-reply@theblaincollege.com>",
+      "Description": "Sender of password reset emails."
+    },
+    "MailFromAddress": {
+      "Type": "String",
+      "Default": "no-reply@theblaincollege.com",
+      "Description": "The bare address in MailFrom (the function may only send from this)."
+    },
+    "SesIdentity": {
+      "Type": "String",
+      "Default": "theblaincollege.com",
+      "Description": "Verified Amazon SES domain."
+    }
+  },
+  "Resources": {
+    "Table": {
+      "Type": "AWS::DynamoDB::Table",
+      "DeletionPolicy": "Retain",
+      "UpdateReplacePolicy": "Retain",
+      "Properties": {
+        "TableName": "rl-reps",
+        "AttributeDefinitions": [
+          {
+            "AttributeName": "pk",
+            "AttributeType": "S"
+          },
+          {
+            "AttributeName": "sk",
+            "AttributeType": "S"
+          }
+        ],
+        "KeySchema": [
+          {
+            "AttributeName": "pk",
+            "KeyType": "HASH"
+          },
+          {
+            "AttributeName": "sk",
+            "KeyType": "RANGE"
+          }
+        ],
+        "BillingMode": "PAY_PER_REQUEST",
+        "TimeToLiveSpecification": {
+          "AttributeName": "ttl",
+          "Enabled": true
+        },
+        "PointInTimeRecoverySpecification": {
+          "PointInTimeRecoveryEnabled": true
+        },
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "rl-reps"
+          }
+        ]
+      }
+    },
+    "ApiRole": {
+      "Type": "AWS::IAM::Role",
+      "Properties": {
+        "Description": "RL Reps API: read/write its own table, send reset emails from one address, write logs. Nothing else.",
+        "AssumeRolePolicyDocument": {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "lambda.amazonaws.com"
+              },
+              "Action": "sts:AssumeRole"
+            }
+          ]
+        },
+        "ManagedPolicyArns": [
+          "arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
+        ],
+        "Policies": [
+          {
+            "PolicyName": "rl-reps-table",
+            "PolicyDocument": {
+              "Version": "2012-10-17",
+              "Statement": [
+                {
+                  "Effect": "Allow",
+                  "Action": [
+                    "dynamodb:GetItem",
+                    "dynamodb:PutItem",
+                    "dynamodb:DeleteItem",
+                    "dynamodb:UpdateItem",
+                    "dynamodb:Query",
+                    "dynamodb:ConditionCheckItem"
+                  ],
+                  "Resource": {
+                    "Fn::GetAtt": [
+                      "Table",
+                      "Arn"
+                    ]
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "PolicyName": "rl-reps-email",
+            "PolicyDocument": {
+              "Version": "2012-10-17",
+              "Statement": [
+                {
+                  "Effect": "Allow",
+                  "Action": "ses:SendEmail",
+                  "Resource": {
+                    "Fn::Sub": "arn:aws:ses:${AWS::Region}:${AWS::AccountId}:identity/${SesIdentity}"
+                  },
+                  "Condition": {
+                    "StringEquals": {
+                      "ses:FromAddress": {
+                        "Ref": "MailFromAddress"
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "rl-reps"
+          }
+        ]
+      }
+    },
+    "ApiFunction": {
+      "Type": "AWS::Lambda::Function",
+      "Properties": {
+        "FunctionName": "rl-reps-api",
+        "Description": "RL Reps API (/api/*). Code: dist/api.zip from scripts/build-amplify.js",
+        "Runtime": "nodejs22.x",
+        "Handler": "lambda.handler",
+        "MemorySize": 512,
+        "Timeout": 15,
+        "Role": {
+          "Fn::GetAtt": [
+            "ApiRole",
+            "Arn"
+          ]
+        },
+        "Code": {
+          "ZipFile": "exports.handler = async () => ({ statusCode: 503, headers: { \"content-type\": \"application/json\" }, body: JSON.stringify({ error: { code: \"not_deployed\", message: \"The RL Reps API code has not been uploaded yet.\" } }) });"
+        },
+        "Environment": {
+          "Variables": {
+            "NODE_ENV": "production",
+            "TABLE_NAME": {
+              "Ref": "Table"
+            },
+            "COOKIE_SECURE": "true",
+            "PUBLIC_URL": {
+              "Ref": "PublicUrl"
+            },
+            "MAIL_MODE": "ses",
+            "MAIL_FROM": {
+              "Ref": "MailFrom"
+            }
+          }
+        },
+        "Tags": [
+          {
+            "Key": "app",
+            "Value": "rl-reps"
+          }
+        ]
+      }
+    },
+    "ApiUrl": {
+      "Type": "AWS::Lambda::Url",
+      "Properties": {
+        "TargetFunctionArn": {
+          "Fn::GetAtt": [
+            "ApiFunction",
+            "Arn"
+          ]
+        },
+        "AuthType": "NONE"
+      }
+    },
+    "ApiUrlPermission": {
+      "Type": "AWS::Lambda::Permission",
+      "Properties": {
+        "Action": "lambda:InvokeFunctionUrl",
+        "FunctionName": {
+          "Ref": "ApiFunction"
+        },
+        "Principal": "*",
+        "FunctionUrlAuthType": "NONE"
+      }
+    },
+    "AmplifyDeployPolicy": {
+      "Type": "AWS::IAM::ManagedPolicy",
+      "Properties": {
+        "Description": "Attach to the Amplify app service role so each Amplify build can update the RL Reps API function code.",
+        "PolicyDocument": {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": [
+                "lambda:UpdateFunctionCode",
+                "lambda:GetFunction"
+              ],
+              "Resource": {
+                "Fn::GetAtt": [
+                  "ApiFunction",
+                  "Arn"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    }
+  },
+  "Outputs": {
+    "ApiUrl": {
+      "Description": "The function address. Amplify forwards /api/* here.",
+      "Value": {
+        "Fn::GetAtt": [
+          "ApiUrl",
+          "FunctionUrl"
+        ]
+      }
+    },
+    "ApiFunctionName": {
+      "Description": "Set as API_FUNCTION_NAME in the Amplify app so builds deploy the API.",
+      "Value": {
+        "Ref": "ApiFunction"
+      }
+    },
+    "TableName": {
+      "Value": {
+        "Ref": "Table"
+      }
+    },
+    "AmplifyDeployPolicyArn": {
+      "Description": "Attach this policy to the Amplify service role.",
+      "Value": {
+        "Ref": "AmplifyDeployPolicy"
+      }
+    }
+  }
+}
