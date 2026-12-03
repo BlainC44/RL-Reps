@@ -205,6 +205,20 @@
         },
         "Principal": "*",
         "FunctionUrlAuthType": "NONE"
+      },
+      "Metadata": {
+        "Note": "A public Function URL needs both permissions: lambda:InvokeFunctionUrl and lambda:InvokeFunction (the latter only when invoked through the URL)."
+      }
+    },
+    "ApiInvokePermission": {
+      "Type": "AWS::Lambda::Permission",
+      "Properties": {
+        "Action": "lambda:InvokeFunction",
+        "FunctionName": {
+          "Ref": "ApiFunction"
+        },
+        "Principal": "*",
+        "InvokedViaFunctionUrl": true
       }
     },
     "AmplifyDeployPolicy": {
