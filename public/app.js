@@ -566,16 +566,31 @@ async function courseView(id) {
       h('a', { class: 'btn big', href: `#/course/${c.id}/${next.id}` }, finished ? 'Run it again' : started ? 'Continue' : 'Start course'),
       !me.user ? h('p', { class: 'muted small' }, h('a', { href: '#/login', onclick: () => sessionStorage.setItem('rlreps_after_login', location.hash) }, 'Log in'), ' to save your progress.') : null,
     ),
-    h('ol', { class: 'unit-list' },
-      c.units.map((u) =>
-        h('li', { class: u.completedAt ? 'done' : '' },
-          h('a', { href: `#/course/${c.id}/${u.id}` },
-            h('span', { class: 'check', 'aria-label': u.completedAt ? 'Completed' : 'Not completed' }, u.completedAt ? '✓' : ''),
-            h('span', { class: 'unit-title' }, u.title),
-            h('span', { class: 'tag subtle' }, TYPE_LABEL[u.type]),
-            u.reps ? h('span', { class: 'muted small' }, `${u.reps} reps`) : null)),
-      )),
+    h('h2', { class: 'section-title' }, 'Lessons'),
+    h('ol', { class: 'unit-grid' },
+      c.units.map((u, i) => {
+        const isNext = !finished && u === next;
+        const facts = [u.minutes ? `~${u.minutes} min` : null, u.reps ? `${u.reps} reps` : null].filter(Boolean).join(' · ');
+        return h('li', { class: [u.completedAt ? 'done' : '', isNext ? 'next' : ''].join(' ').trim() },
+          h('a', { class: 'unit-card', href: `#/course/${c.id}/${u.id}` },
+            h('div', { class: 'unit-card-top' },
+              h('span', { class: 'unit-num' }, `Lesson ${i + 1}`),
+              h('span', { class: 'tag subtle' }, TYPE_LABEL[u.type])),
+            h('h3', {}, u.title),
+            h('p', {}, unitBlurb(u.html)),
+            h('div', { class: 'unit-card-foot' },
+              h('span', {}, facts),
+              h('span', { class: 'unit-status' },
+                h('span', { class: 'check', 'aria-hidden': 'true' }, u.completedAt ? '✓' : ''),
+                u.completedAt ? 'Done' : isNext ? (started ? 'Up next' : 'Start here') : 'Open'))));
+      })),
   );
+}
+
+// First paragraph of a lesson, as plain text, for its card on the course page.
+function unitBlurb(html) {
+  const p = new DOMParser().parseFromString(html || '', 'text/html').querySelector('p');
+  return p ? p.textContent.trim() : '';
 }
 
 async function unitView(courseId, unitId) {
