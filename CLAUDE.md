@@ -31,6 +31,7 @@ If `CLAUDE.local.md` exists next to this file, read it too: it holds the AWS dep
   - `![caption](https://www.youtube.com/watch?v=ID&t=56)` → youtube-nocookie embed.
   - `:::packs` … `:::` block, one line per pack: `CODE | Name | Creator | Difficulty | Why | featured`. Creator/difficulty may be blank; `featured` = featured by Psyonix. Code must match `XXXX-XXXX-XXXX-XXXX` (hex).
 - `public/`: vanilla JS SPA, hash routes `#/`, `#/login`, `#/register`, `#/course/:id/:unit`. Homepage groups courses by `section`.
+  - Look: Material Design 3, hand-written in `style.css` (`--md-sys-*` tokens, dark scheme from #FF7A1A; old names like `--panel`/`--accent` are aliases the API pages use). No UI library. Course pages show lessons as cards (`unit-grid`), next lesson highlighted.
   - Homepage course list is paged, 12 per page (`#/?page=2`, numbered pager, Back works). Search results page each group (courses, lessons, packs) separately, 8 at a time.
   - Homepage search box (`/` focuses it, Esc clears, Enter opens the top result, `#/?q=…` links to a search). It calls `GET /api/v1/search`.
 - `lib/search.js`: search index built at startup from every course, lesson and training pack, so new courses are searchable with no extra work.
@@ -39,17 +40,25 @@ If `CLAUDE.local.md` exists next to this file, read it too: it holds the AWS dep
 
 ## Courses (`courses/<id>/course.json` + Markdown units + `media/`)
 
-| Order | Course | Section | Lessons |
-| --- | --- | --- | --- |
-| 1 | Aerial Foundations | For beginners | 5 |
-| 2 | Recovery & Movement | For beginners | 4 |
-| 3 | Backboard Defense | For beginners (tagged Intermediate) | 6 |
-| 4 | Free Air Roll | Intermediate | 4 |
-| 5 | Shooting & Power Shooting | Intermediate | 5 |
-| 6 | Shooting with Free Air Roll | Intermediate | 4 |
-| 7 | Directional Air Roll | Intermediate | 4 |
-| 8 | Small Pad Pathing | For beginners | 4 |
-| 9 | Air Dribbling | Advanced (new section) | 5 |
+| Order | Course | Section | Category | Lessons |
+| --- | --- | --- | --- | --- |
+| 1 | Aerial Foundations | For beginners | aerial | 5 |
+| 2 | Recovery & Movement | For beginners | boost-recovery | 4 |
+| 3 | Backboard Defense | For beginners (tagged Intermediate) | defense | 6 |
+| 4 | Free Air Roll | Intermediate | aerial | 4 |
+| 5 | Shooting & Power Shooting | Intermediate | offense | 5 |
+| 6 | Shooting with Free Air Roll | Intermediate | offense | 4 |
+| 7 | Directional Air Roll | Intermediate | aerial | 4 |
+| 8 | Small Pad Pathing | For beginners | boost-recovery | 4 |
+| 9 | Air Dribbling | Advanced (new section) | offense | 5 |
+
+Every `course.json` needs a `"category"` (checked at startup; labels in `CATEGORIES` in `lib/courses.js`). Each category has an original icon (`CATEGORY_ICONS` in `public/app.js`) shown in a colored circle at the top right of course cards, lesson cards and lesson search results:
+- `defense`: goalie glove
+- `offense`: ball with speed lines
+- `boost-recovery`: brain
+- `aerial` (aerials & car control): wing
+
+A new category needs a label, an icon and a color pair (`--cat-*` in `style.css`); a test fails if an icon is missing.
 
 The house outline. Follow it for every new course:
 
@@ -81,7 +90,7 @@ Every label must go through `esc()`, since a raw `&` breaks the SVG. After chang
 
 - `npm start`: dev server on :3000 with auto-restart (`--watch-path`).
 - `npm run serve`: production (what the Procfile runs).
-- `npm test`: 43 tests (`test/dynamo.test.js` reruns the whole app suite on the DynamoDB store against an in-memory fake, `test/fake-dynamo.js`). Covers rendering, that every drill has video + inputs clip + packs, pack-code validation, media/static traversal, the full rep loop, the v1 REST API, that the OpenAPI spec matches it, search, paging, and accounts/password resets.
+- `npm test`: 45 tests (`test/dynamo.test.js` reruns the whole app suite on the DynamoDB store against an in-memory fake, `test/fake-dynamo.js`). Covers rendering, that every drill has video + inputs clip + packs, pack-code validation, media/static traversal, the full rep loop, the v1 REST API, that the OpenAPI spec matches it, search, paging, and accounts/password resets.
 - `npm run media`: rebuild SVGs.
 - `npm run build:amplify`: build `dist/site` and `dist/api.zip` for Amplify + Lambda.
 - `npm run db`: build `data/rl-reps.db`, a SQLite copy of all content, using `node:sqlite`. Add `-- --users data/db.json` to import accounts/progress.

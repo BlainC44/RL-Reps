@@ -42,6 +42,11 @@
   --md-ext-color-success: #82d9a0;
   --md-ext-color-on-success: #00391c;
   --md-ext-color-success-container: #1d5233;
+  /* Category badge colors: custom M3 colors, container at tone 30, icon at tone 90. */
+  --cat-defense: #d6e3ff;        --cat-defense-container: #1f477b;
+  --cat-offense: #ffdbc9;        --cat-offense-container: #763300;
+  --cat-boost-recovery: #f2daff; --cat-boost-recovery-container: #573e70;
+  --cat-aerial: #a3f0ef;         --cat-aerial-container: #004f4f;
 
   /* ---------- shape ---------- */
   --md-sys-shape-xs: 4px;
@@ -233,6 +238,20 @@ a.who:hover { background: rgba(240,223,216,.08); color: var(--md-sys-color-on-su
 .settings-card p { margin: 0; }
 .settings-card .btn { align-self: flex-start; }
 
+/* ---------- category badges (icon top right of course and lesson cards) ---------- */
+.cat-icon { flex: none; display: inline-grid; place-items: center; width: 40px; height: 40px; border-radius: var(--md-sys-shape-full); }
+.cat-icon svg { width: 24px; height: 24px; }
+.cat-icon.small { width: 28px; height: 28px; }
+.cat-icon.small svg { width: 18px; height: 18px; }
+.cat-icon.corner { position: absolute; top: .9rem; right: .9rem; }
+.card:has(> .corner) .card-meta { padding-right: 3rem; }
+.result:has(> .corner) { padding-right: 4.25rem; }
+.cat-defense { background: var(--cat-defense-container); color: var(--cat-defense); }
+.cat-offense { background: var(--cat-offense-container); color: var(--cat-offense); }
+.cat-boost-recovery { background: var(--cat-boost-recovery-container); color: var(--cat-boost-recovery); }
+.cat-aerial { background: var(--cat-aerial-container); color: var(--cat-aerial); }
+.course-head .card-meta { align-items: center; }
+
 /* ---------- course page ---------- */
 .course-head { display: flex; flex-direction: column; align-items: flex-start; gap: .75rem; margin-bottom: 2rem; }
 .course-head .prose { max-width: 65ch; }
@@ -245,6 +264,8 @@ a.who:hover { background: rgba(240,223,216,.08); color: var(--md-sys-color-on-su
 .unit-card { flex: 1; display: flex; flex-direction: column; gap: .6rem; background: var(--md-sys-color-surface-container-highest); color: var(--md-sys-color-on-surface); border-radius: var(--md-sys-shape-md); padding: 1rem 1.25rem 1.1rem; text-decoration: none; overflow: hidden; transition: box-shadow .2s var(--md-sys-motion-standard); }
 .unit-card:hover { box-shadow: var(--md-sys-elevation-1); }
 .unit-card-top { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+.unit-card-badges { display: flex; align-items: center; gap: .5rem; }
+.unit-card-top .cat-icon { margin: -.25rem -.4rem -.25rem 0; }
 .unit-num { font-size: .75rem; font-weight: 500; letter-spacing: .04em; text-transform: uppercase; color: var(--md-sys-color-on-surface-variant); }
 /* title-medium */
 .unit-card h3 { font-size: 1rem; font-weight: 500; line-height: 1.4; margin: 0; }

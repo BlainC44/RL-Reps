@@ -111,6 +111,35 @@ test('every drill has training packs or explains why not', async () => {
   }
 });
 
+test('every course has a category with an icon, and the API returns it', async () => {
+  const { loadCourses, CATEGORIES } = require('../lib/courses');
+  const coursesDir = path.join(__dirname, '..', 'courses');
+  const { list } = loadCourses(coursesDir);
+  const appJs = fs.readFileSync(path.join(__dirname, '..', 'public', 'app.js'), 'utf8');
+  for (const key of Object.keys(CATEGORIES)) {
+    assert.match(appJs, new RegExp(`^\\s*'?${key}'?: '<`, 'm'), `no icon for category "${key}" in public/app.js`);
+  }
+  for (const c of list) assert.ok(CATEGORIES[c.category], `${c.id} has no category`);
+  assert.equal(list.find((c) => c.id === 'backboard-defense').category, 'defense');
+
+  // A course with an unknown category stops the server from starting.
+  const bad = fs.mkdtempSync(path.join(os.tmpdir(), 'rlreps-courses-'));
+  fs.mkdirSync(path.join(bad, 'x'));
+  fs.writeFileSync(path.join(bad, 'x', 'course.json'), JSON.stringify({ title: 'X', category: 'goalkeeping', units: [{ id: 'a', title: 'A' }] }));
+  assert.throws(() => loadCourses(bad), /"category" must be one of/);
+
+  const { server, base } = await startServer();
+  try {
+    const r = await (await fetch(`${base}/api/v1/courses/backboard-defense`)).json();
+    assert.equal(r.category, 'defense');
+    assert.equal(r.categoryLabel, 'Defense');
+    const s = await (await fetch(`${base}/api/v1/search?q=rebound&type=lessons`)).json();
+    assert.ok(s.lessons.items.some((l) => l.courseCategory === 'defense'));
+  } finally {
+    server.close();
+  }
+});
+
 test('video links become embeds', () => {
   assert.equal(toEmbed('https://www.youtube.com/watch?v=dQw4w9WgXcQ').src, 'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ');
   assert.equal(toEmbed('https://vimeo.com/12345').src, 'https://player.vimeo.com/video/12345');

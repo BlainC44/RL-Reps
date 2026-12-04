@@ -32,7 +32,7 @@ function h(tag, attrs = {}, ...children) {
   for (const [k, v] of Object.entries(attrs || {})) {
     if (v == null || v === false) continue;
     if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
-    else if (k === 'html') el.innerHTML = v; // only used for server-rendered course Markdown
+    else if (k === 'html') el.innerHTML = v; // only for server-rendered course Markdown and the fixed icons above
     else el.setAttribute(k, v === true ? '' : v);
   }
   for (const c of children.flat()) if (c != null && c !== false) el.append(c.nodeType ? c : String(c));
@@ -57,6 +57,27 @@ function progressBar(done, total) {
 }
 
 const TYPE_LABEL = { text: 'Lesson', video: 'Video', drill: 'Drill' };
+
+// One icon per course category (course.json "category"; labels in lib/courses.js).
+// Original line drawings on a 24×24 grid, drawn in the current text color.
+const CATEGORY_ICONS = {
+  // goalie glove with a wrist strap
+  defense: '<rect x="7.5" y="18.5" width="9" height="3" rx="1"/><path d="M8 18.5V14L5.3 11.3a1.3 1.3 0 0 1 1.84-1.84L8.5 10.8V5.5a1.25 1.25 0 0 1 2.5 0V4.5a1.25 1.25 0 0 1 2.5 0V5a1.25 1.25 0 0 1 2.5 0v1.5a1.25 1.25 0 0 1 2.5 0V14c0 2-1 3.6-2.5 4.5Z"/><path d="M11 5.5V10M13.5 4.5V10M16 5V10M8.5 15.6h9.3"/>',
+  // brain: reading the play, boost and recovery decisions
+  'boost-recovery': '<path d="M12 5a3 3 0 0 0-5.2 1.3 3 3 0 0 0-2.3 4.2 3 3 0 0 0 .6 5 3 3 0 0 0 3.4 3.6A2.5 2.5 0 0 0 12 18.5Z"/><path d="M12 5a3 3 0 0 1 5.2 1.3 3 3 0 0 1 2.3 4.2 3 3 0 0 1-.6 5 3 3 0 0 1-3.4 3.6A2.5 2.5 0 0 1 12 18.5"/><path d="M8.3 9.3c1.4.2 2 1 2.1 2.2M15.7 9.3c-1.4.2-2 1-2.1 2.2M7.4 14.2c1.6-.4 2.8.1 3.3 1.2M16.6 14.2c-1.6-.4-2.8.1-3.3 1.2"/>',
+  // ball flying with speed lines: a shot
+  offense: '<circle cx="15" cy="12" r="5.5"/><path d="M15 10l1.9 1.38-.72 2.24h-2.36l-.72-2.24Z"/><path d="M15 10V6.5M16.9 11.38l3.3-1.08M16.18 13.62l2 2.88M13.82 13.62l-2 2.88M13.1 11.38l-3.3-1.08"/><path d="M2.5 9H7M1.5 12H8.5M2.5 15H7"/>',
+  // wing: in the air
+  aerial: '<path d="M21 5C14.5 5.5 8 8.5 3.5 14H9l-1.8 2.6H12l-1.2 2.4c5.5-.6 9.8-5.6 10.2-14Z"/><path d="M9 14c3-2.8 6.6-5 10.2-6.4M12 16.6c2.4-2 4.8-4.4 6.6-7.2"/>',
+};
+const CATEGORY_LABEL = { defense: 'Defense', offense: 'Offense', 'boost-recovery': 'Boost & recovery', aerial: 'Aerials & car control' };
+
+// The round category badge shown in the top right corner of course and lesson cards.
+function categoryIcon(category, extraClass = '') {
+  if (!CATEGORY_ICONS[category]) return null;
+  return h('span', { class: `cat-icon cat-${category} ${extraClass}`.trim(), role: 'img', 'aria-label': CATEGORY_LABEL[category], title: CATEGORY_LABEL[category],
+    html: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${CATEGORY_ICONS[category]}</svg>` });
+}
 
 function errorView(err) {
   render(h('div', { class: 'empty' }, h('h1', {}, 'Something went wrong'), h('p', {}, err.message), h('a', { href: '#/', class: 'btn' }, 'Back to courses')));
@@ -310,6 +331,7 @@ function resultGroup(type, group, query, terms) {
 
 function lessonResult(l, terms) {
   return h('a', { class: 'result', href: `#/course/${encodeURIComponent(l.courseId)}/${encodeURIComponent(l.unitId)}` },
+    categoryIcon(l.courseCategory, 'corner'),
     h('div', { class: 'result-meta' }, h('span', { class: 'tag subtle' }, TYPE_LABEL[l.type] || 'Lesson'), h('span', {}, l.courseTitle)),
     h('strong', { class: 'result-title' }, hl(l.title, terms)),
     l.snippet ? h('p', { class: 'muted' }, hl(l.snippet, terms)) : null);
@@ -345,6 +367,7 @@ function courseGrid(courses, terms = []) {
     h('div', { class: 'grid' },
       courses.map((c) =>
         h('a', { class: 'card', href: `#/course/${c.id}` },
+          categoryIcon(c.category, 'corner'),
           h('div', { class: 'card-meta' },
             c.game ? h('span', { class: 'tag' }, c.game) : null,
             c.level ? h('span', { class: 'tag subtle' }, c.level) : null),
@@ -557,6 +580,8 @@ async function courseView(id) {
     h('a', { href: '#/', class: 'back' }, '← All courses'),
     h('section', { class: 'course-head' },
       h('div', { class: 'card-meta' },
+        categoryIcon(c.category, 'small'),
+        c.categoryLabel ? h('span', { class: 'tag subtle' }, c.categoryLabel) : null,
         c.game ? h('span', { class: 'tag' }, c.game) : null,
         c.level ? h('span', { class: 'tag subtle' }, c.level) : null),
       h('h1', {}, c.title),
@@ -575,7 +600,9 @@ async function courseView(id) {
           h('a', { class: 'unit-card', href: `#/course/${c.id}/${u.id}` },
             h('div', { class: 'unit-card-top' },
               h('span', { class: 'unit-num' }, `Lesson ${i + 1}`),
-              h('span', { class: 'tag subtle' }, TYPE_LABEL[u.type])),
+              h('span', { class: 'unit-card-badges' },
+                h('span', { class: 'tag subtle' }, TYPE_LABEL[u.type]),
+                categoryIcon(c.category))),
             h('h3', {}, u.title),
             h('p', {}, unitBlurb(u.html)),
             h('div', { class: 'unit-card-foot' },
