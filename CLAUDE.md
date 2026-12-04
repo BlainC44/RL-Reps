@@ -91,33 +91,22 @@ Every label must go through `esc()`, since a raw `&` breaks the SVG. After chang
 
 ## Hosting (summary)
 
-AWS Elastic Beanstalk (Node, Amazon Linux 2023, one t3.micro, us-east-2) behind CloudFront with HTTPS. Domain theblaincollege.com is in Route 53.
-- App data persists in `/var/app/rlreps-data/db.json`; `.platform` hooks create the folder.
-- `.ebextensions/01-env.config` sets `NODE_ENV`, `DATA_FILE`, `COOKIE_SECURE`.
-- Deploy = zip `HEAD` (`git archive`) and upload via EB "Upload and deploy". The user picks the file themselves in the browser dialog.
-- **Amplify (new, test address until the domain moves):** pushing to `main` deploys. Amplify app `d176mfqkeso1qt` runs `npm test`, builds `dist/site`, and uploads `dist/api.zip` to Lambda `rl-reps-api` (service role `rl-reps-amplify-build`, env `API_FUNCTION_NAME=rl-reps-api`). No zips to pick.
-- IDs and the step-by-step flow are in `CLAUDE.local.md`.
+**AWS Amplify** (since 2026-12-04), us-east-2. Domain theblaincollege.com (+ www) is in Route 53, attached to the Amplify app with an Amplify-managed HTTPS certificate.
+- Amplify app `d176mfqkeso1qt`, built from GitHub `BlainC44/RL-Reps` branch `main` (`amplify.yml`, `customHttp.yml`). It serves `dist/site` (pages + course pictures).
+- `/api/<*>` is rewritten to the Lambda function `rl-reps-api` (Function URL); accounts, sessions and progress live in DynamoDB table `rl-reps`. Set up by CloudFormation stack `rl-reps` (`infra/rl-reps.json`, steps in `infra/README.md`).
+- **Deploy = `npm test`, commit, `git push origin main`.** Amplify runs the tests, rebuilds the site and uploads the API to Lambda (service role `rl-reps-amplify-build`, env `API_FUNCTION_NAME`). No zips. Check the build in the Amplify console and the live site afterwards.
+- DNS: Route 53 A/AAAA aliases for the apex and www point at Amplify's CloudFront `d3iqzjyjd7ddj8.cloudfront.net` (Amplify domain status: Available).
+- Old setup (Elastic Beanstalk `Rl-reps-env` + CloudFront `E4W2DKO8186T1`) was **deleted on 2026-12-04**. Its accounts are in DynamoDB backup `rl-reps-accounts-from-old-server-2026-12-04`.
 
-## Status (2026-12-03)
+## Status (2026-12-04)
 
-- **Outage 2026-11-27 to 2026-12-03, now back.** AWS restricted the account around 14:14–14:33 US Eastern on Nov 27: the domain went to `clientHold`, the EB environment to "Suspended", and the CloudFront/EB hostnames stopped resolving. Nothing was deleted.
-  - AWS Support case **179632221800088** (misfiled by AWS's assistant as an SMS limit increase; Blain replied asking for Account and Billing). The registry lifted `clientHold` on 2026-12-03 at 18:20 UTC.
-  - Checked 2026-12-03 after: domain and www resolve to CloudFront, the live site and API answer through CloudFront → nginx, v0.14 behaviour confirmed (9 courses, `/api/register` 410, reset email on, search).
-  - Still odd: the EB console still shows health "Suspended" with no new events since Dec 1 ("Unable to assume role" / service role "missing permissions"). The app serves fine, but check EB health and the service role before the next deploy; a deploy may fail until EB can use its role again.
-
-## Status (2026-11-24)
-
-- Live version: **v0.14**, deployed 2026-11-24 from commit `5a4ddd4`. Health OK.
-  - Every account must have an email: older accounts get a blocking "Add your email to continue" screen; the old `/api/register` route answers 410.
-  - v0.13 (`5ad8f57`) added account emails, Account settings (`#/account`) and Forgot password with reset emails sent through Amazon SES (checked live: `POST /api/v1/password-resets` answers 202, so email is on). A real end-to-end reset (inbox → link) still needs Blain to try with his own email.
-  - v0.12 (`0bca8a1`) fixed a stray "null" under one-page course lists and search groups (page content now goes through `fill()` in `public/app.js`, which skips empty pieces).
-  - v0.11 (`44711b8`) added search (homepage box + `GET /api/v1/search`), pagination (homepage, search groups, API lists), `Cache-Control: no-cache` on static files, and https in the browsable API's curl line.
-  - Earlier the same day: v0.10 (browsable API, `/api/v1` start page) and v0.9 (REST API at `/api/v1`, Swagger docs at https://theblaincollege.com/api/docs).
-  - The old unversioned `/api/*` routes still answer, marked deprecated.
-- GitHub is up to date (pushed 2026-12-03, `7cac9fb`). The GitHub token is saved in the Mac's Keychain (osxkeychain), so `git push origin main` works without prompting until the token expires.
-- Known: signed-out visitors get a 401 from `GET /api/v1/users/me`. EB health counts these as 4xx errors; fine at current traffic, but watch health once traffic grows.
-- Expect a brief CloudFront 504 for ~10s, and EB health "Info", while EB restarts the app during a deploy.
-- Next deploy should be v0.15.
+- **Live on AWS Amplify** since 2026-12-04 (~09:21 ET): theblaincollege.com and www serve the Amplify app; checked pages, pictures, API, search, docs, sign-in checks, reset email, http→https.
+  - Accounts were copied from the old server into DynamoDB (5 users, 6 lessons, 2 practice days, 1 sign-in; re-copied right before the switch). The copy setting `MIGRATE_TO_TABLE` was then removed from EB.
+  - Old EB environment and CloudFront deleted 2026-12-04. Deleting the CloudFront left the Route 53 records pointing at its dead address (Amplify had never rewritten them; its domain setup was stuck), so the site was down for a short while until the 4 records were repointed at Amplify's CloudFront.
+  - Left over, safe to delete later: the old ACM cert fb88ab49 (us-east-1), the EB application `rl-reps` and its app-versions bucket.
+- Outage 2026-11-27 to 2026-12-03 (AWS account restriction; domain `clientHold`). AWS Support case 179632221800088. Resolved; EB recovered on 2026-12-03.
+- GitHub is up to date; the token is in the Mac's Keychain.
+- Known: signed-out visitors get a 401 from `GET /api/v1/users/me` (by design).
 
 ## Open questions for the user
 
