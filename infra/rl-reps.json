@@ -21,6 +21,12 @@
       "Type": "String",
       "Default": "theblaincollege.com",
       "Description": "Verified Amazon SES domain."
+    },
+    "AnthropicApiKey": {
+      "Type": "String",
+      "Default": "",
+      "NoEcho": true,
+      "Description": "Anthropic API key for the question bot (console.anthropic.com). Leave blank to keep the bot switched off. Hidden after saving."
     }
   },
   "Resources": {
@@ -150,7 +156,7 @@
         "Runtime": "nodejs22.x",
         "Handler": "lambda.handler",
         "MemorySize": 512,
-        "Timeout": 15,
+        "Timeout": 30,
         "Role": {
           "Fn::GetAtt": [
             "ApiRole",
@@ -173,6 +179,9 @@
             "MAIL_MODE": "ses",
             "MAIL_FROM": {
               "Ref": "MailFrom"
+            },
+            "ANTHROPIC_API_KEY": {
+              "Ref": "AnthropicApiKey"
             }
           }
         },

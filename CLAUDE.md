@@ -8,7 +8,7 @@ If `CLAUDE.local.md` exists next to this file, read it too: it holds the AWS dep
 
 ## How it's built
 
-- Zero-dependency Node.js (>= 22). `node:http`, `node:crypto` (scrypt passwords, HttpOnly session cookie), JSON file store.
+- Zero-dependency Node.js (>= 22). `node:http`, `node:crypto` (scrypt passwords, HttpOnly session cookie), JSON file store. Outside services (DynamoDB, SES, Claude) are called with small fetch clients in `lib/`, not SDKs.
 - `server.js`: wires up the API, `/media/<course>/<path>` and the static SPA. Static files are sent with `Cache-Control: no-cache`, so visitors get new JS/CSS after a deploy without a hard reload.
 - `lib/api-v1.js`: the REST API at `/api/v1` (route list at the top of the file). The SPA uses only this.
   - Resources: `users` (`POST` = sign up, `/users/me`, `/users/me/streak`), `users/me/progress/:courseId/:unitId` (`PUT` = done, `DELETE` = undo), `sessions` (`POST` = log in, `DELETE /sessions/current` = log out), `courses[/:id[/units[/:unitId]]]`, `packs[/:code]`.
@@ -34,6 +34,12 @@ If `CLAUDE.local.md` exists next to this file, read it too: it holds the AWS dep
   - Look: Material Design 3, hand-written in `style.css` (`--md-sys-*` tokens, dark scheme from #FF7A1A; old names like `--panel`/`--accent` are aliases the API pages use). No UI library. Course pages show lessons as cards (`unit-grid`), next lesson highlighted.
   - Homepage course list is paged, 12 per page (`#/?page=2`, numbered pager, Back works). Search results page each group (courses, lessons, packs) separately, 8 at a time.
   - Homepage search box (`/` focuses it, Esc clears, Enter opens the top result, `#/?q=…` links to a search). It calls `GET /api/v1/search`.
+- Question bot ("Ask a question", bottom right; `setupChat` in `public/app.js`): `POST /api/v1/assistant/questions` → `lib/assistant.js` → Claude Messages API via `lib/claude.js` (fetch, API version `2026-10-21`, server-side refusal `fallbacks: "default"`).
+  - Model `claude-opus-5-5` at effort `low` (`BOT_MODEL` to change). The whole site's lesson text + pack codes (~15k tokens) is the system prompt, cached (5 min). Built once at startup: keep it free of dates/per-request text or caching breaks.
+  - Answers cite lessons as `[[course/unit]]` (turned into links); unknown refs and pack codes not on the site are stripped.
+  - Limits per UTC day via `store.countHit` (both stores): 20 per account/IP (`BOT_VISITOR_DAILY_LIMIT`), 300 site-wide (`BOT_DAILY_LIMIT`). No key (`ANTHROPIC_API_KEY`) → 503 "isn't switched on yet". Key is the CloudFormation `AnthropicApiKey` parameter (steps in `infra/README.md`).
+  - Chat is kept per tab in sessionStorage.
+- Ad spot (`setupAd` in `public/app.js`): placeholder "Put your ads here" card slides in bottom left after 20 s; closing hides it for 24 h (localStorage). No ad network yet.
 - `lib/search.js`: search index built at startup from every course, lesson and training pack, so new courses are searchable with no extra work.
   - Every word must match; word starts, one-letter typos, words typed together (`powershot`) and course initials (`far`, `dar`) all work.
   - Lesson text is searched without headings and pack cards (packs are their own result group).
@@ -90,7 +96,7 @@ Every label must go through `esc()`, since a raw `&` breaks the SVG. After chang
 
 - `npm start`: dev server on :3000 with auto-restart (`--watch-path`).
 - `npm run serve`: production (what the Procfile runs).
-- `npm test`: 45 tests (`test/dynamo.test.js` reruns the whole app suite on the DynamoDB store against an in-memory fake, `test/fake-dynamo.js`). Covers rendering, that every drill has video + inputs clip + packs, pack-code validation, media/static traversal, the full rep loop, the v1 REST API, that the OpenAPI spec matches it, search, paging, and accounts/password resets.
+- `npm test`: 49 tests (`test/dynamo.test.js` reruns the whole app suite on the DynamoDB store against an in-memory fake, `test/fake-dynamo.js`). Covers rendering, that every drill has video + inputs clip + packs, pack-code validation, media/static traversal, the full rep loop, the v1 REST API, that the OpenAPI spec matches it, search, paging, and accounts/password resets.
 - `npm run media`: rebuild SVGs.
 - `npm run build:amplify`: build `dist/site` and `dist/api.zip` for Amplify + Lambda.
 - `npm run db`: build `data/rl-reps.db`, a SQLite copy of all content, using `node:sqlite`. Add `-- --users data/db.json` to import accounts/progress.

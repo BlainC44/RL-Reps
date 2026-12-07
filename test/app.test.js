@@ -704,3 +704,89 @@ test('moves accounts from the JSON file into DynamoDB', async () => {
     fake.close();
   }
 });
+
+test('question bot: answers with Claude, links real lessons only, and limits use', async () => {
+  const sent = [];
+  let reply = () => ({
+    stop_reason: 'end_turn',
+    content: [
+      { type: 'thinking', thinking: '' },
+      { type: 'text', text: 'Try [[aerial-foundations/fast-aerial]] then [[made-up/lesson]]. Pack E4AE-EDC9-E77E-9FC0, not 1111-2222-3333-4444.' },
+    ],
+    usage: { input_tokens: 20, cache_read_input_tokens: 15000, output_tokens: 40 },
+  });
+  const claude = { configured: true, async messages(body) { sent.push(body); return reply(); } };
+  const { server, base } = await startServer({ claude });
+  const ask = (body) => fetch(`${base}/api/v1/assistant/questions`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': '203.0.113.9' }, body: JSON.stringify(body) })
+    .then(async (r) => ({ status: r.status, body: await r.json() }));
+  try {
+    let r = await ask({ question: '   ' });
+    assert.equal(r.status, 422);
+
+    r = await ask({ question: 'How do I aerial faster?', history: [{ role: 'assistant', content: 'Hi!' }, { role: 'user', content: 'hello' }, { role: 'assistant', content: 'Hey, ask away.' }] });
+    assert.equal(r.status, 200);
+    assert.equal(r.body.answer, 'Try [[aerial-foundations/fast-aerial]] then . Pack E4AE-EDC9-E77E-9FC0, not (code not on the site).');
+    assert.deepEqual(r.body.lessons.map((l) => `${l.courseId}/${l.unitId}`), ['aerial-foundations/fast-aerial']);
+    assert.equal(r.body.lessons[0].title, 'The fast aerial');
+    assert.equal(r.body.remainingToday, 19);
+
+    // What went to Claude: the whole site, cached, with the chat so far (starting with the visitor).
+    const body = sent[0];
+    assert.equal(body.model, 'claude-opus-5-5');
+    assert.equal(body.fallbacks, 'default');
+    assert.deepEqual(body.system[0].cache_control, { type: 'ephemeral' });
+    assert.match(body.system[0].text, /\[\[backboard-defense\/backboard-rotation\]\]/);
+    assert.match(body.system[0].text, /E4AE-EDC9-E77E-9FC0/);
+    assert.deepEqual(body.messages.map((m) => m.role), ['user', 'assistant', 'user']);
+    assert.equal(body.messages.at(-1).content, 'How do I aerial faster?');
+
+    reply = () => ({ stop_reason: 'refusal', content: [] });
+    r = await ask({ question: 'something off-topic' });
+    assert.equal(r.status, 200);
+    assert.match(r.body.answer, /can't help with that/);
+
+    reply = () => { throw new Error('boom'); };
+    r = await ask({ question: 'anything' });
+    assert.equal(r.status, 502);
+
+    reply = () => ({ stop_reason: 'end_turn', content: [{ type: 'text', text: 'ok' }] });
+    for (let i = 0; i < 17; i++) assert.equal((await ask({ question: `q${i}` })).status, 200);
+    r = await ask({ question: 'one too many' });
+    assert.equal(r.status, 429);
+    assert.equal(r.body.error.code, 'too_many_requests');
+  } finally {
+    server.close();
+  }
+
+  // Without an API key the bot says it's off.
+  const off = await startServer({ claude: { configured: false } });
+  try {
+    const r = await fetch(`${off.base}/api/v1/assistant/questions`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ question: 'hi' }) });
+    assert.equal(r.status, 503);
+  } finally {
+    off.server.close();
+  }
+});
+
+test('Claude client sends the documented request', async () => {
+  const { createClaude, textOf, ClaudeError } = require('../lib/claude');
+  let seen;
+  const claude = createClaude({
+    apiKey: 'test-key',
+    betas: ['server-side-fallback-2026-07-01'],
+    fetchImpl: async (url, init) => {
+      seen = { url, init };
+      return new Response(JSON.stringify({ content: [{ type: 'text', text: 'Hello' }], stop_reason: 'end_turn' }), { status: 200 });
+    },
+  });
+  const msg = await claude.messages({ model: 'claude-opus-5-5', max_tokens: 10, messages: [{ role: 'user', content: 'hi' }] });
+  assert.equal(textOf(msg), 'Hello');
+  assert.equal(seen.url, 'https://api.anthropic.com/v1/messages');
+  assert.equal(seen.init.headers['x-api-key'], 'test-key');
+  assert.equal(seen.init.headers['anthropic-version'], '2026-10-21');
+  assert.equal(seen.init.headers['anthropic-beta'], 'server-side-fallback-2026-07-01');
+
+  const failing = createClaude({ apiKey: 'k', fetchImpl: async () => new Response(JSON.stringify({ type: 'error', error: { type: 'rate_limit_error', message: 'slow down' } }), { status: 429 }) });
+  await assert.rejects(failing.messages({}), (err) => err instanceof ClaudeError && err.status === 429 && err.type === 'rate_limit_error');
+  assert.equal(createClaude({ apiKey: '' }).configured, false);
+});

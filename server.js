@@ -40,7 +40,7 @@ const MIME = {
 
 // store: where accounts and progress live. Defaults to the JSON file (DATA_FILE);
 // pass a DynamoStore (lib/dynamo-store.js) to use DynamoDB instead.
-function createApp({ coursesDir = COURSES_DIR, dataFile = DATA_FILE, mailer = createMailer(), store = new Store(dataFile) } = {}) {
+function createApp({ coursesDir = COURSES_DIR, dataFile = DATA_FILE, mailer = createMailer(), store = new Store(dataFile), claude } = {}) {
   const courses = loadCourses(coursesDir);
 
   // ---------- helpers ----------
@@ -140,7 +140,7 @@ function createApp({ coursesDir = COURSES_DIR, dataFile = DATA_FILE, mailer = cr
   }
 
   const handleApiV1 = createApiV1({
-    courses, store, readJson, currentUser, sessionToken, hashPassword, verifyPassword, newSession, endSession, mailer, publicUrl,
+    courses, store, readJson, currentUser, sessionToken, hashPassword, verifyPassword, newSession, endSession, mailer, publicUrl, claude,
   });
 
   // done: { unitId: completedAt } for this course.

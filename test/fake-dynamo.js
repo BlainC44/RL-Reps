@@ -21,12 +21,15 @@ function startFakeDynamo() {
     });
   }
 
+  // Supports "SET a = :x, b = if_not_exists(b, :y)" and "ADD n :one" (in either order).
   function applyUpdate(item, expr, values) {
-    const m = expr.match(/^SET (.+)$/);
+    const m = expr.match(/^(?:ADD (\w+) (:\w+) )?SET (.+)$/) || expr.match(/^ADD (\w+) (:\w+)$/);
     if (!m) throw new Error(`fake-dynamo: unsupported update "${expr}"`);
-    for (const assign of m[1].split(',')) {
-      const [attr, placeholder] = assign.split('=').map((x) => x.trim());
-      item[attr] = values[placeholder];
+    if (m[1]) item[m[1]] = { N: String(Number(item[m[1]]?.N || 0) + Number(values[m[2]].N)) };
+    for (const assign of (m[3] || '').split(/,(?![^()]*\))/).filter(Boolean)) { // commas outside ( )
+      const [attr, rhs] = assign.split('=').map((x) => x.trim());
+      const ine = rhs.match(/^if_not_exists\((\w+), (:\w+)\)$/);
+      item[attr] = ine ? (item[ine[1]] || values[ine[2]]) : values[rhs];
     }
     return item;
   }
@@ -50,10 +53,12 @@ function startFakeDynamo() {
       t.delete(id(Key));
       return { body: ReturnValues === 'ALL_OLD' && old ? { Attributes: old } : {} };
     },
-    UpdateItem({ TableName, Key, UpdateExpression, ExpressionAttributeValues }) {
+    UpdateItem({ TableName, Key, UpdateExpression, ExpressionAttributeNames = {}, ExpressionAttributeValues, ReturnValues }) {
       const t = tableOf(TableName);
-      t.set(id(Key), applyUpdate({ ...(t.get(id(Key)) || Key) }, UpdateExpression, ExpressionAttributeValues));
-      return { body: {} };
+      const expr = UpdateExpression.replace(/#\w+/g, (n) => ExpressionAttributeNames[n] || n);
+      const item = applyUpdate({ ...(t.get(id(Key)) || Key) }, expr, ExpressionAttributeValues);
+      t.set(id(Key), item);
+      return { body: ReturnValues === 'UPDATED_NEW' ? { Attributes: item } : {} };
     },
     Query({ TableName, KeyConditionExpression, ExpressionAttributeValues }) {
       if (KeyConditionExpression !== 'pk = :pk AND begins_with(sk, :p)') throw new Error(`fake-dynamo: unsupported key condition "${KeyConditionExpression}"`);

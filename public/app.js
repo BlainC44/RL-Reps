@@ -766,5 +766,148 @@ app.addEventListener('click', (e) => {
   img.src = url.toString();
 });
 
+// ---------- question bot (bottom right) ----------
+// A chat panel that asks POST /api/v1/assistant/questions. The chat is kept for this
+// browser tab (sessionStorage), so it survives page changes and reloads.
+const CHAT_KEY = 'rlreps_chat';
+const CHAT_SUGGESTIONS = ['Where should a new player start?', 'How do I hit aerials more often?', 'How do I stop running out of boost?', 'How do I defend balls off my backboard?'];
+const LESSON_REF = /\[\[([a-z0-9-]+)\/([a-z0-9-]+)\]\]/g;
+
+function setupChat() {
+  let chat = [];
+  try { chat = JSON.parse(sessionStorage.getItem(CHAT_KEY)) || []; } catch { chat = []; }
+  let busy = false;
+
+  const icon = (d) => h('span', { class: 'chat-icon', 'aria-hidden': 'true', html: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${d}</svg>` });
+  const bubbleIcon = '<path d="M20 12.5a7.5 7.5 0 0 1-11 6.6L4 20l1-4.3A7.5 7.5 0 1 1 20 12.5Z"/><path d="M9.5 10.2a2.6 2.6 0 1 1 3.3 2.5c-.5.2-.8.6-.8 1.1v.4M12 16.6h.01"/>';
+  const log = h('div', { class: 'chat-log', 'aria-live': 'polite' });
+  const input = h('textarea', { class: 'chat-input', rows: '1', maxlength: '500', placeholder: 'Ask a question…', 'aria-label': 'Your question' });
+  const send = h('button', { class: 'chat-send', type: 'submit', 'aria-label': 'Send', title: 'Send' }, icon('<path d="M5 12h13M13 6l6 6-6 6"/>'));
+  const form = h('form', { class: 'chat-form' }, input, send);
+  const closeBtn = h('button', { class: 'chat-close', type: 'button', 'aria-label': 'Close', title: 'Close' }, icon('<path d="M6 6l12 12M18 6 6 18"/>'));
+  const panel = h('section', { class: 'chat-panel', role: 'dialog', 'aria-label': 'Ask RL Reps', hidden: true },
+    h('header', { class: 'chat-head' },
+      h('div', {}, h('h2', {}, 'Ask RL Reps'), h('p', {}, 'Answers from the courses on this site')),
+      h('button', { class: 'chat-clear linkish', type: 'button', onclick: () => { chat = []; save(); draw(); input.focus(); } }, 'New chat'),
+      closeBtn),
+    log,
+    form,
+    h('p', { class: 'chat-note' }, 'AI answers (Claude) can be wrong. Don\'t share personal info.'));
+  const fab = h('button', { class: 'chat-fab', type: 'button', 'aria-label': 'Ask a question', 'aria-expanded': 'false' }, icon(bubbleIcon), h('span', { class: 'chat-fab-label' }, 'Ask a question'));
+
+  function save() {
+    try { sessionStorage.setItem(CHAT_KEY, JSON.stringify(chat.slice(-20))); } catch { /* storage full or blocked: keep it in memory */ }
+  }
+
+  // Bot text → lines, with [[course/unit]] refs as links to the lessons.
+  function answerNode(text, lessons = []) {
+    const byRef = Object.fromEntries(lessons.map((l) => [`${l.courseId}/${l.unitId}`, l]));
+    const box = h('div', { class: 'chat-text' });
+    for (const line of text.split('\n')) {
+      const p = h('p', {});
+      let last = 0;
+      for (const m of line.matchAll(LESSON_REF)) {
+        p.append(line.slice(last, m.index));
+        const l = byRef[`${m[1]}/${m[2]}`];
+        p.append(h('a', { href: `#/course/${m[1]}/${m[2]}`, class: 'chat-lesson', onclick: () => { if (innerWidth < 600) toggle(false); } },
+          l ? `${l.title}` : 'this lesson'));
+        last = m.index + m[0].length;
+      }
+      p.append(line.slice(last));
+      if (p.textContent.trim()) box.append(p);
+    }
+    return box;
+  }
+
+  function draw() {
+    const items = [];
+    if (!chat.length) {
+      items.push(h('div', { class: 'chat-msg bot' }, h('div', { class: 'chat-text' },
+        h('p', {}, 'Hi! I can help you figure out what to practice. Ask about any mechanic, drill or course.'))));
+      items.push(h('div', { class: 'chat-suggestions' }, CHAT_SUGGESTIONS.map((s) =>
+        h('button', { type: 'button', class: 'chat-chip', onclick: () => ask(s) }, s))));
+    }
+    for (const m of chat) {
+      items.push(h('div', { class: `chat-msg ${m.role === 'user' ? 'me' : m.error ? 'bot error' : 'bot'}` },
+        m.role === 'user' ? h('div', { class: 'chat-text' }, h('p', {}, m.content)) : answerNode(m.content, m.lessons)));
+    }
+    if (busy) items.push(h('div', { class: 'chat-msg bot' }, h('div', { class: 'chat-typing', 'aria-label': 'Thinking' }, h('span'), h('span'), h('span'))));
+    fill(log, items);
+    log.scrollTop = log.scrollHeight;
+  }
+
+  async function ask(question) {
+    question = question.trim();
+    if (!question || busy) return;
+    const history = chat.filter((m) => !m.error).map(({ role, content }) => ({ role, content }));
+    chat.push({ role: 'user', content: question });
+    busy = true;
+    send.disabled = true;
+    input.value = '';
+    fitInput();
+    save();
+    draw();
+    try {
+      const r = await api('/assistant/questions', { method: 'POST', body: { question, history } });
+      chat.push({ role: 'assistant', content: r.answer, lessons: r.lessons });
+    } catch (err) {
+      chat.push({ role: 'assistant', content: err.message, error: true });
+    } finally {
+      busy = false;
+      send.disabled = false;
+      save();
+      draw();
+      input.focus();
+    }
+  }
+
+  function fitInput() {
+    input.style.height = 'auto';
+    input.style.height = `${Math.min(input.scrollHeight, 120)}px`;
+  }
+
+  function toggle(open = panel.hidden) {
+    panel.hidden = !open;
+    fab.setAttribute('aria-expanded', String(open));
+    document.body.classList.toggle('chat-open', open);
+    if (open) { draw(); input.focus(); } else fab.focus();
+  }
+
+  fab.addEventListener('click', () => toggle());
+  closeBtn.addEventListener('click', () => toggle(false));
+  form.addEventListener('submit', (e) => { e.preventDefault(); ask(input.value); });
+  input.addEventListener('input', fitInput);
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); ask(input.value); }
+  });
+  panel.addEventListener('keydown', (e) => { if (e.key === 'Escape') toggle(false); });
+  document.body.append(panel, fab);
+}
+
+// ---------- ad spot (bottom left) ----------
+// A placeholder ad that slides in after a short while. Closing it hides it for a day.
+const AD_HIDDEN_KEY = 'rlreps_ad_hidden_until';
+const AD_DELAY_MS = 20000;
+
+function setupAd() {
+  if (Number(localStorage.getItem(AD_HIDDEN_KEY) || 0) > Date.now()) return;
+  setTimeout(() => {
+    const card = h('aside', { class: 'ad-card', 'aria-label': 'Advertisement' },
+      h('span', { class: 'ad-label' }, 'Ad'),
+      h('button', { class: 'ad-close', type: 'button', 'aria-label': 'Close ad', title: 'Close',
+        onclick: () => {
+          localStorage.setItem(AD_HIDDEN_KEY, String(Date.now() + 24 * 3600 * 1000));
+          card.classList.remove('shown');
+          setTimeout(() => card.remove(), 300);
+        } }, '×'),
+      h('p', { class: 'ad-title' }, 'Put your ads here'),
+      h('p', { class: 'ad-text' }, 'Reach Rocket League players who are putting in the reps.'));
+    document.body.append(card);
+    requestAnimationFrame(() => requestAnimationFrame(() => card.classList.add('shown')));
+  }, AD_DELAY_MS);
+}
+
 window.addEventListener('hashchange', route);
 refreshMe().then(route, errorView);
+setupChat();
+setupAd();
