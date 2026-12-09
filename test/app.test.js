@@ -607,6 +607,8 @@ test('SES mailer signs and sends a SendEmail request', async () => {
     const mailer = createMailer({ mode: 'ses', from: 'RL Reps <no-reply@example.com>', region: 'us-east-2', fetchImpl: fakeFetch });
     assert.equal(mailer.configured, true);
     assert.equal(await mailer.send({ to: 'rick@example.com', subject: 'Hi', text: 'Body' }), 'm-1');
+    await mailer.send({ to: 'owner@example.com', replyTo: 'brand@example.com', subject: 'Ad', text: 'Body' });
+    assert.deepEqual(JSON.parse(calls[1].opts.body).ReplyToAddresses, ['brand@example.com']);
     assert.equal(calls[0].url, 'https://email.us-east-2.amazonaws.com/v2/email/outbound-emails');
     assert.match(calls[0].opts.headers.Authorization, /^AWS4-HMAC-SHA256 Credential=AKIDEXAMPLE\/\d{8}\/us-east-2\/ses\/aws4_request/);
     const body = JSON.parse(calls[0].opts.body);
@@ -765,6 +767,54 @@ test('question bot: answers with Claude, links real lessons only, and limits use
     assert.equal(r.status, 503);
   } finally {
     off.server.close();
+  }
+});
+
+test('advertise form: saved, emailed to the owner, checked and limited', async () => {
+  const sent = [];
+  const logs = [];
+  const { server, base } = await startServer({ mailer: { configured: true, async send(m) { sent.push(m); } } });
+  const post = (body, ip = '198.51.100.7') => fetch(`${base}/api/v1/ad-inquiries`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': ip }, body: JSON.stringify(body) })
+    .then(async (r) => ({ status: r.status, body: await r.json() }));
+  const good = { name: 'Sam', email: 'sam@example.com', company: 'Gear Co', message: 'We would like the slide-in card for a month.' };
+  const log = console.log;
+  console.log = (...a) => logs.push(a.join(' '));
+  try {
+    // No inbox set: saved and logged, not emailed.
+    delete process.env.ADS_INBOX;
+    let r = await post(good);
+    assert.equal(r.status, 202);
+    assert.equal(sent.length, 0);
+    assert.ok(logs.some((l) => /Ad inquiry .* saved \(not emailed: ADS_INBOX is not set\)/.test(l)));
+
+    process.env.ADS_INBOX = 'owner@example.com';
+    r = await post(good);
+    assert.equal(r.status, 202);
+    assert.equal(sent.length, 1);
+    assert.equal(sent[0].to, 'owner@example.com');
+    assert.equal(sent[0].replyTo, 'sam@example.com');
+    assert.match(sent[0].subject, /Sam \(Gear Co\)/);
+    assert.match(sent[0].text, /slide-in card for a month/);
+
+    // Bad input.
+    assert.equal((await post({ ...good, name: '' })).status, 422);
+    assert.equal((await post({ ...good, email: 'nope' })).status, 422);
+    assert.equal((await post({ ...good, message: 'hi' })).status, 422);
+    assert.equal((await post({ ...good, message: 'x'.repeat(2001) })).status, 422);
+    // Honeypot: looks fine to the bot, nothing sent.
+    r = await post({ ...good, website: 'http://spam.example' });
+    assert.equal(r.status, 202);
+    assert.equal(sent.length, 1);
+    // 5 per IP per day.
+    for (let i = 0; i < 3; i++) assert.equal((await post(good)).status, 202);
+    r = await post(good);
+    assert.equal(r.status, 429);
+    assert.equal(r.body.error.code, 'too_many_requests');
+    assert.equal((await post(good, '198.51.100.8')).status, 202);
+  } finally {
+    console.log = log;
+    delete process.env.ADS_INBOX;
+    server.close();
   }
 });
 

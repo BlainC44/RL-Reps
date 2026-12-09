@@ -39,7 +39,10 @@ If `CLAUDE.local.md` exists next to this file, read it too: it holds the AWS dep
   - Answers cite lessons as `[[course/unit]]` (turned into links); unknown refs and pack codes not on the site are stripped.
   - Limits per UTC day via `store.countHit` (both stores): 20 per account/IP (`BOT_VISITOR_DAILY_LIMIT`), 300 site-wide (`BOT_DAILY_LIMIT`). No key (`ANTHROPIC_API_KEY`) → 503 "isn't switched on yet". Key is the CloudFormation `AnthropicApiKey` parameter (steps in `infra/README.md`).
   - Chat is kept per tab in sessionStorage.
-- Ad spot (`setupAd` in `public/app.js`): placeholder "Put your ads here" card slides in bottom left after 20 s; closing hides it for 24 h (localStorage). No ad network yet.
+- Ad spot (`setupAd` in `public/app.js`): "Put your ads here" card slides in bottom left after 20 s; closing hides it for 24 h (localStorage). No ad network yet.
+  - The card links to `#/advertise` (`advertiseView`; also in the footer): what's on offer plus a contact form → `POST /api/v1/ad-inquiries`.
+  - Each message is saved (`store.saveAdInquiry`; DynamoDB `ADINQ#…`, kept 2 years) and emailed to `ADS_INBOX` with Reply-To = the sender. No `ADS_INBOX` → saved and logged only.
+  - `ADS_INBOX` comes from the CloudFormation parameter `AdsInbox` (blank until Blain sets it in a stack update, e.g. with the bot key). Limits: 5 per IP per day; hidden `website` honeypot field.
 - `lib/search.js`: search index built at startup from every course, lesson and training pack, so new courses are searchable with no extra work.
   - Every word must match; word starts, one-letter typos, words typed together (`powershot`) and course initials (`far`, `dar`) all work.
   - Lesson text is searched without headings and pack cards (packs are their own result group).
@@ -96,7 +99,7 @@ Every label must go through `esc()`, since a raw `&` breaks the SVG. After chang
 
 - `npm start`: dev server on :3000 with auto-restart (`--watch-path`).
 - `npm run serve`: production (what the Procfile runs).
-- `npm test`: 49 tests (`test/dynamo.test.js` reruns the whole app suite on the DynamoDB store against an in-memory fake, `test/fake-dynamo.js`). Covers rendering, that every drill has video + inputs clip + packs, pack-code validation, media/static traversal, the full rep loop, the v1 REST API, that the OpenAPI spec matches it, search, paging, and accounts/password resets.
+- `npm test`: 51 tests (`test/dynamo.test.js` reruns the whole app suite on the DynamoDB store against an in-memory fake, `test/fake-dynamo.js`). Covers rendering, that every drill has video + inputs clip + packs, pack-code validation, media/static traversal, the full rep loop, the v1 REST API, that the OpenAPI spec matches it, search, paging, and accounts/password resets.
 - `npm run media`: rebuild SVGs.
 - `npm run build:amplify`: build `dist/site` and `dist/api.zip` for Amplify + Lambda.
 - `npm run db`: build `data/rl-reps.db`, a SQLite copy of all content, using `node:sqlite`. Add `-- --users data/db.json` to import accounts/progress.

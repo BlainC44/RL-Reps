@@ -1,6 +1,6 @@
 // RL Reps front end — a tiny hash-routed single-page app, no framework.
 // Routes:  #/  ·  #/login  ·  #/register  ·  #/course/:id  ·  #/course/:id/:unitId
-//          #/account  ·  #/forgot-password  ·  #/reset-password?token=…
+//          #/account  ·  #/forgot-password  ·  #/reset-password?token=…  ·  #/advertise
 
 const app = document.getElementById('app');
 const nav = document.getElementById('nav');
@@ -701,9 +701,48 @@ async function unitView(courseId, unitId) {
   );
 }
 
+// ---------- advertise ----------
+// "Advertise on RL Reps": what's on offer, and a form that emails the site owner.
+function advertiseView() {
+  const done = h('div', { class: 'form-done ad-form', hidden: true });
+  const field = (label, input, hint) => h('label', {}, label, input, hint ? h('span', { class: 'hint' }, hint) : null);
+  const form = accountForm({ class: 'ad-form' }, async (fd, f) => {
+    const body = Object.fromEntries(['name', 'email', 'company', 'message', 'website'].map((k) => [k, fd.get(k) || '']));
+    const r = await api('/ad-inquiries', { method: 'POST', body });
+    f.hidden = true;
+    done.hidden = false;
+    fill(done,
+      h('h2', {}, 'Message sent'),
+      h('p', {}, r.message),
+      h('a', { class: 'btn ghost', href: '#/' }, 'Back to the courses'));
+  },
+  h('h2', {}, 'Get in touch'),
+  field('Your name', h('input', { name: 'name', required: true, maxlength: 100, autocomplete: 'name' })),
+  field('Email', h('input', { name: 'email', type: 'email', required: true, maxlength: 254, autocomplete: 'email' }), 'We reply to this address.'),
+  field('Company or channel (optional)', h('input', { name: 'company', maxlength: 100, autocomplete: 'organization' })),
+  field('What would you like to advertise?', h('textarea', { name: 'message', required: true, minlength: 10, maxlength: 2000, rows: 5 })),
+  // Honeypot: hidden from people, filled in by spam bots.
+  h('label', { class: 'hp', 'aria-hidden': 'true' }, 'Website', h('input', { name: 'website', tabindex: '-1', autocomplete: 'off' })),
+  h('button', { class: 'btn big', type: 'submit' }, 'Send message'));
+  render(h('div', { class: 'advertise' },
+    h('div', { class: 'ad-info' },
+      h('span', { class: 'ad-label' }, 'Advertise'),
+      h('h1', {}, 'Put your brand in front of players who practice'),
+      h('p', { class: 'lead' }, 'RL Reps is a free site of short Rocket League training courses. Visitors come here to put in reps: aerials, recoveries, shooting, defense and more.'),
+      h('h2', {}, 'Ad spots'),
+      h('ul', { class: 'ad-spots' },
+        h('li', {}, h('strong', {}, 'Slide-in card'), ' — slides into the corner of the page after 20 seconds. Once a visitor closes it, it stays hidden for a day, so it never gets in the way.'),
+        h('li', {}, h('strong', {}, 'More spots coming'), ' — ask about sponsoring a course or a homepage banner.')),
+      h('h2', {}, 'A good fit'),
+      h('p', {}, 'Controllers and gear, Rocket League creators and coaches, tournaments, and anything else Rocket League players would like to see. Every ad is checked by hand before it goes up.'),
+      h('p', { class: 'muted' }, 'Tell us what you have in mind and we’ll reply by email with availability and prices.')),
+    form, done));
+}
+
 // ---------- router ----------
 async function route() {
   const parts = location.hash.replace(/^#\/?/, '').split('?')[0].split('/').filter(Boolean).map(decodeURIComponent);
+  document.body.classList.toggle('on-advertise', parts[0] === 'advertise');
   try {
     // Every account needs an email (for password resets). Accounts made before
     // emails were required must add one before using the site.
@@ -713,6 +752,7 @@ async function route() {
     if (parts[0] === 'account') return await accountView();
     if (parts[0] === 'forgot-password') return forgotView();
     if (parts[0] === 'reset-password') return resetView();
+    if (parts[0] === 'advertise') return advertiseView();
     if (parts[0] === 'course' && parts[2]) return await unitView(parts[1], parts[2]);
     if (parts[0] === 'course' && parts[1]) return await courseView(parts[1]);
     return await catalogView();
@@ -900,8 +940,10 @@ function setupAd() {
           card.classList.remove('shown');
           setTimeout(() => card.remove(), 300);
         } }, '×'),
-      h('p', { class: 'ad-title' }, 'Put your ads here'),
-      h('p', { class: 'ad-text' }, 'Reach Rocket League players who are putting in the reps.'));
+      h('a', { class: 'ad-link', href: '#/advertise' },
+        h('p', { class: 'ad-title' }, 'Put your ads here'),
+        h('p', { class: 'ad-text' }, 'Reach Rocket League players who are putting in the reps.'),
+        h('span', { class: 'ad-cta' }, 'Advertise with us →')));
     document.body.append(card);
     requestAnimationFrame(() => requestAnimationFrame(() => card.classList.add('shown')));
   }, AD_DELAY_MS);

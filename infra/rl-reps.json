@@ -27,6 +27,11 @@
       "Default": "",
       "NoEcho": true,
       "Description": "Anthropic API key for the question bot (console.anthropic.com). Leave blank to keep the bot switched off. Hidden after saving."
+    },
+    "AdsInbox": {
+      "Type": "String",
+      "Default": "",
+      "Description": "Email address that receives messages from the Advertise form. Leave blank to only save them (in the table, pk ADINQ#...)."
     }
   },
   "Resources": {
@@ -182,6 +187,9 @@
             },
             "ANTHROPIC_API_KEY": {
               "Ref": "AnthropicApiKey"
+            },
+            "ADS_INBOX": {
+              "Ref": "AdsInbox"
             }
           }
         },

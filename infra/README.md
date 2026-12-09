@@ -68,6 +68,14 @@ Each question sends the whole site's lesson text (~15k tokens) as a cached syste
 account or IP address) and `BOT_DAILY_LIMIT` (default 300 for the whole site). Token use is logged per question
 in CloudWatch (`Question bot: in … out …`).
 
+## Advertise form
+
+Messages from the "Advertise" page (`#/advertise`) are saved in the table (items with `pk` starting `ADINQ#`,
+kept 2 years) and, once **AdsInbox** is set, emailed there through SES with Reply-To set to the sender.
+To set it: the same stack update as above (it can be done together with the bot key), and type the
+address into **AdsInbox**. Until then, messages are only saved; find them in DynamoDB → Explore items →
+`rl-reps`, filter `pk` begins with `ADINQ#`, or in CloudWatch (`Ad inquiry … saved`).
+
 ## Deploying after the move
 
 Push to `main`. Amplify runs `npm test`, builds the site, and (with `API_FUNCTION_NAME` set) uploads the API code.
