@@ -5,6 +5,8 @@
   "order": 7,
   "section": "Intermediate",
   "category": "aerial",
+  "cover": "media/cover.jpg",
+  "coverAlt": "A car riding the wall below the ball in the neon city arena",
   "estimatedMinutes": 40,
   "summary": "Bind Air Roll Left (or Right) to its own button. Learn a steady roll, steer while you roll, and the tornado spin.",
   "description": "Do Free Air Roll first. Directional air roll is one button that always rolls the same way, so your stick is free to aim at the same time. Pick one direction and stick with it.",

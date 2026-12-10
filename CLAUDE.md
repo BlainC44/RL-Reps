@@ -87,10 +87,11 @@ Pack codes and pack facts must come from a real source: Psyonix's featured lists
 
 ## Visuals
 
-Game pictures (real Rocket League images; Blain's Epic license via Car Soccar Association covers them; footer credit "Rocket League images © Psyonix / Epic Games, used under license"):
+Game pictures (real Rocket League images; Blain's Epic license via Car Soccar Association covers them; other people's gameplay needs a credit; footer: "Gameplay images from the RLCS 2026 World Championship broadcast. Rocket League © Psyonix / Epic Games, used under license."):
 - Course cover: `"cover": "media/cover.jpg"` + `"coverAlt"` in `course.json` (also allowed on a unit). Shown on course cards, as the course page banner, and on lesson cards. Must be .jpg/.png/.webp, exist, and have alt text (checked at startup).
 - Homepage hero: `HERO_IMAGE` in `public/app.js` (`public/img/hero.jpg`). Empty = no picture.
-- Current pictures (2026-12-10) are **placeholders**: official Epic promo shots (Epic Games Store screenshots + rocketleague.com Season 24 art), 1600 px wide. Free Air Roll, Directional Air Roll and Air Dribbling have none yet. Blain will replace them with his own replay-viewer screenshots (HUD hidden, clean cars, sleek competitive look).
+- Current pictures (2026-12-10): frames from the RLCS 2026 Worlds Grand Final highlights (YouTube `45seiWKhDWA`), cropped to drop the broadcast overlay, 1600×900. All 9 courses + hero have one. Blain may replace them with his own replay-viewer shots (HUD hidden, clean cars, sleek competitive look).
+- Wanted next: short looping gameplay clips (muted MP4, play on hover / in view, picture as poster). The browser pane can't save downloads, so this needs yt-dlp + ffmpeg installed by Blain, or his own recorded replay clips.
 
 `npm run media` runs `scripts/build-media.js`, which generates original animated SVGs:
 - side-view comic strips
