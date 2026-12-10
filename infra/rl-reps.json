@@ -4,22 +4,22 @@
   "Parameters": {
     "PublicUrl": {
       "Type": "String",
-      "Default": "https://theblaincollege.com",
+      "Default": "https://rlreps.net",
       "Description": "The site address, used in password reset links."
     },
     "MailFrom": {
       "Type": "String",
-      "Default": "RL Reps <no-reply@theblaincollege.com>",
+      "Default": "RL Reps <no-reply@rlreps.net>",
       "Description": "Sender of password reset emails."
     },
     "MailFromAddress": {
       "Type": "String",
-      "Default": "no-reply@theblaincollege.com",
+      "Default": "no-reply@rlreps.net",
       "Description": "The bare address in MailFrom (the function may only send from this)."
     },
     "SesIdentity": {
       "Type": "String",
-      "Default": "theblaincollege.com",
+      "Default": "rlreps.net",
       "Description": "Verified Amazon SES domain."
     },
     "AnthropicApiKey": {

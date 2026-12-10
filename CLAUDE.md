@@ -1,6 +1,6 @@
 # RL Reps — project context for Claude
 
-Open-source (MIT) learning site for deliberate practice in Rocket League. Owner: Blain College (GitHub `BlainC44`). Live at https://theblaincollege.com.
+Open-source (MIT) learning site for deliberate practice in Rocket League. Owner: Blain College (GitHub `BlainC44`). Live at https://rlreps.net (since 2026-12-10; the old address theblaincollege.com forwards there).
 
 Success metric: a gamer finishes a course, comes back the next day, and starts more reps.
 
@@ -24,7 +24,7 @@ If `CLAUDE.local.md` exists next to this file, read it too: it holds the AWS dep
 - AWS Amplify version (built 2026-12-03; running on the Amplify test address, domain not switched yet): `lambda.js` runs the app as a Lambda function via `lib/lambda-adapter.js` (Function URL events ↔ Node req/res). `scripts/build-amplify.js` makes `dist/site` (pages + course pictures for Amplify Hosting) and `dist/api.zip`. `amplify.yml`, `customHttp.yml`, `infra/rl-reps.json` (CloudFormation: table, function, URL, permissions) and the setup steps in `infra/README.md`.
 - Accounts: sign-up needs an email (unique, case-insensitive). `#/account` changes email or password (both need the current password; a password change signs out other devices). `#/forgot-password` emails a one-time link to `#/reset-password?token=…` (60 minutes, single use; signs out everywhere, signs in here). Accounts made before emails were required get a blocking "Add your email to continue" screen (email + current password) on every page until they add one (`addEmailView` in `public/app.js`).
 - `lib/mailer.js`: `MAIL_MODE=log` (default locally) prints emails to the server log; `off` (default in production) makes "forgot password" answer 503 "not switched on yet". `ses` sends through Amazon SES (`lib/aws.js`: SigV4 signing + instance-role credentials, no SDK). `PUBLIC_URL` (set in `.ebextensions`) is the base for emailed links.
-  - SES status: domain theblaincollege.com verified (Easy DKIM, us-east-2). Production access approved 2026-11-24 (out of the sandbox). `.ebextensions` sets `MAIL_MODE: ses`; set it to `"off"` to switch email off. Sender: `RL Reps <no-reply@theblaincollege.com>`.
+  - SES status: domain rlreps.net verified 2026-12-10 (Easy DKIM, us-east-2; theblaincollege.com is verified too). Production access approved 2026-11-24 (out of the sandbox). `.ebextensions` sets `MAIL_MODE: ses`; set it to `"off"` to switch email off. Sender: `RL Reps <no-reply@rlreps.net>` (CloudFormation `MailFrom`).
 - `lib/courses.js`: loads and validates every course at startup. A missing media file or bad pack code throws.
 - `lib/markdown.js`: small HTML-safe Markdown renderer with three extras:
   - `![caption](media/x.svg)` on its own line → figure. Files named `*-clip.*` get a "looping clip" chip.
@@ -115,7 +115,7 @@ Every label must go through `esc()`, since a raw `&` breaks the SVG. After chang
 
 ## Hosting (summary)
 
-**AWS Amplify** (since 2026-12-04), us-east-2. Domain theblaincollege.com (+ www) is in Route 53, attached to the Amplify app with an Amplify-managed HTTPS certificate.
+**AWS Amplify** (since 2026-12-04), us-east-2. Domain rlreps.net (+ www), bought in Route 53 on 2026-12-10, is attached to the Amplify app with an Amplify-managed HTTPS certificate. The old domain theblaincollege.com (Route 53, expires 2027-11-18) forwards to rlreps.net.
 - Amplify app `d176mfqkeso1qt`, built from GitHub `BlainC44/RL-Reps` branch `main` (`amplify.yml`, `customHttp.yml`). It serves `dist/site` (pages + course pictures).
 - `/api/<*>` is rewritten to the Lambda function `rl-reps-api` (Function URL); accounts, sessions and progress live in DynamoDB table `rl-reps`. Set up by CloudFormation stack `rl-reps` (`infra/rl-reps.json`, steps in `infra/README.md`).
 - **Deploy = `npm test`, commit, `git push origin main`.** Amplify runs the tests, rebuilds the site and uploads the API to Lambda (service role `rl-reps-amplify-build`, env `API_FUNCTION_NAME`). No zips. Check the build in the Amplify console and the live site afterwards.

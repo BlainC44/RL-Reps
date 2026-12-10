@@ -32,7 +32,7 @@ Locally nothing changes: `npm start` still uses the JSON file in `data/`.
    sign up, log in, finish a lesson, search, Account settings, forgot password.
    Confirm the sign-in cookie survives the rewrite (log in, reload, still logged in).
 7. **Copy the accounts** from the old server into DynamoDB (see below).
-8. **Domain**: Amplify → Hosting → Custom domains → add `theblaincollege.com` (+ `www`).
+8. **Domain**: Amplify → Hosting → Custom domains → add `rlreps.net` (+ `www`).
    The domain is in Route 53 in this account, so Amplify creates the DNS records and the HTTPS certificate.
    This replaces the records that point at CloudFront.
 9. **Retire the old setup** once the new site is confirmed: disable the CloudFront distribution,
