@@ -5,6 +5,8 @@
   "order": 3,
   "section": "For beginners",
   "category": "defense",
+  "cover": "media/cover.jpg",
+  "coverAlt": "A teal car driving along the field next to the goal",
   "estimatedMinutes": 60,
   "summary": "Shut down shots and double taps off your backwall: rotate onto the backboard, read the rebound, and clear it safely.",
   "description": "High balls at your backwall come back out fast and are hard to read, which is why backboard attacks score so often. This course builds the defensive habits that stop them: where to be, how to read the bounce, and three ways to clear. Work through it in order. Each unit builds on the last.",

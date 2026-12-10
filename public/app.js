@@ -114,6 +114,10 @@ async function logout() {
 }
 
 // ---------- views ----------
+// Homepage hero picture (a Rocket League screenshot in public/img/, used under license from Epic Games).
+// Empty = no picture.
+const HERO_IMAGE = '/img/hero.jpg';
+
 async function catalogView() {
   const page = Math.max(1, Number.parseInt(hashParams().get('page'), 10) || 1);
   const { courses, pagination } = await api(`/courses?page=${page}&perPage=${COURSES_PER_PAGE}`);
@@ -130,7 +134,7 @@ async function catalogView() {
     );
   } else if (!me.user) {
     nodes.push(
-      h('section', { class: 'hero' },
+      h('section', { class: `hero${HERO_IMAGE ? ' has-picture' : ''}`, style: HERO_IMAGE ? `--hero-image: url("${HERO_IMAGE}")` : null },
         h('h1', {}, 'Get your reps in.'),
         h('p', { class: 'lead' }, 'Short, structured courses for deliberate practice. Pick a course, run the drills, and pick up where you left off tomorrow.'),
         h('a', { class: 'btn big', href: '#/register' }, 'Create a free account')),
@@ -366,7 +370,8 @@ function courseGrid(courses, terms = []) {
   return (
     h('div', { class: 'grid' },
       courses.map((c) =>
-        h('a', { class: 'card', href: `#/course/${c.id}` },
+        h('a', { class: `card${c.cover ? ' has-cover' : ''}`, href: `#/course/${c.id}` },
+          c.cover ? h('img', { class: 'card-cover', src: c.cover.src, alt: '', loading: 'lazy' }) : null,
           categoryIcon(c.category, 'corner'),
           h('div', { class: 'card-meta' },
             c.game ? h('span', { class: 'tag' }, c.game) : null,
@@ -578,6 +583,7 @@ async function courseView(id) {
 
   render(
     h('a', { href: '#/', class: 'back' }, '← All courses'),
+    c.cover ? h('img', { class: 'course-banner', src: c.cover.src, alt: c.cover.alt }) : null,
     h('section', { class: 'course-head' },
       h('div', { class: 'card-meta' },
         categoryIcon(c.category, 'small'),
@@ -597,7 +603,8 @@ async function courseView(id) {
         const isNext = !finished && u === next;
         const facts = [u.minutes ? `~${u.minutes} min` : null, u.reps ? `${u.reps} reps` : null].filter(Boolean).join(' · ');
         return h('li', { class: [u.completedAt ? 'done' : '', isNext ? 'next' : ''].join(' ').trim() },
-          h('a', { class: 'unit-card', href: `#/course/${c.id}/${u.id}` },
+          h('a', { class: `unit-card${u.cover ? ' has-cover' : ''}`, href: `#/course/${c.id}/${u.id}` },
+            u.cover ? h('img', { class: 'unit-cover', src: u.cover.src, alt: '', loading: 'lazy' }) : null,
             h('div', { class: 'unit-card-top' },
               h('span', { class: 'unit-num' }, `Lesson ${i + 1}`),
               h('span', { class: 'unit-card-badges' },

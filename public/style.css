@@ -403,6 +403,16 @@ a.who:hover { background: rgba(228,229,234,.08); color: var(--md-sys-color-on-su
 .ad-cta { display: inline-block; margin-top: .5rem; font-size: .8125rem; font-weight: 500; color: var(--md-sys-color-primary); }
 .on-advertise .ad-card { display: none; }
 
+.footer .credit { display: inline-block; margin-top: .35rem; font-size: .75rem; opacity: .75; }
+
+/* ---------- game pictures (Rocket League screenshots, used under license) ---------- */
+.card-cover { display: block; width: calc(100% + 2.5rem); max-width: none; margin: -1.25rem -1.25rem .35rem; aspect-ratio: 16 / 9; object-fit: cover; background: var(--md-sys-color-surface-container-highest); }
+.unit-cover { display: block; width: calc(100% + 2.5rem); max-width: none; margin: -1rem -1.25rem 0; aspect-ratio: 16 / 9; object-fit: cover; background: var(--md-sys-color-surface-container); }
+.course-banner { display: block; width: 100%; aspect-ratio: 21 / 8; max-height: 340px; object-fit: cover; border-radius: var(--md-sys-shape-xl); margin: .5rem 0 1.5rem; background: var(--md-sys-color-surface-container-high); }
+.hero.has-picture { position: relative; padding: clamp(2rem, 6vw, 4rem) clamp(1.25rem, 4vw, 2.5rem); margin-bottom: 1.5rem; border-radius: var(--md-sys-shape-xl); overflow: hidden; background: linear-gradient(90deg, rgba(12,14,18,.92) 0%, rgba(12,14,18,.75) 45%, rgba(12,14,18,.25) 100%), var(--hero-image) center / cover no-repeat; }
+.hero.has-picture h1, .hero.has-picture .lead { max-width: 34rem; }
+.hero.has-picture .lead { color: #e4e5ea; }
+
 /* ---------- advertise page ---------- */
 .advertise { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 2rem; align-items: start; margin: 1.5rem 0 2rem; }
 .ad-info h1 { font-size: 2rem; line-height: 1.2; margin: .4rem 0 .75rem; }

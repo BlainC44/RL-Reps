@@ -87,6 +87,11 @@ Pack codes and pack facts must come from a real source: Psyonix's featured lists
 
 ## Visuals
 
+Game pictures (real Rocket League images; Blain's Epic license via Car Soccar Association covers them; footer credit "Rocket League images © Psyonix / Epic Games, used under license"):
+- Course cover: `"cover": "media/cover.jpg"` + `"coverAlt"` in `course.json` (also allowed on a unit). Shown on course cards, as the course page banner, and on lesson cards. Must be .jpg/.png/.webp, exist, and have alt text (checked at startup).
+- Homepage hero: `HERO_IMAGE` in `public/app.js` (`public/img/hero.jpg`). Empty = no picture.
+- Current pictures (2026-12-10) are **placeholders**: official Epic promo shots (Epic Games Store screenshots + rocketleague.com Season 24 art), 1600 px wide. Free Air Roll, Directional Air Roll and Air Dribbling have none yet. Blain will replace them with his own replay-viewer screenshots (HUD hidden, clean cars, sleek competitive look).
+
 `npm run media` runs `scripts/build-media.js`, which generates original animated SVGs:
 - side-view comic strips
 - top-down diagrams
@@ -99,7 +104,7 @@ Every label must go through `esc()`, since a raw `&` breaks the SVG. After chang
 
 - `npm start`: dev server on :3000 with auto-restart (`--watch-path`).
 - `npm run serve`: production (what the Procfile runs).
-- `npm test`: 51 tests (`test/dynamo.test.js` reruns the whole app suite on the DynamoDB store against an in-memory fake, `test/fake-dynamo.js`). Covers rendering, that every drill has video + inputs clip + packs, pack-code validation, media/static traversal, the full rep loop, the v1 REST API, that the OpenAPI spec matches it, search, paging, and accounts/password resets.
+- `npm test`: 53 tests (`test/dynamo.test.js` reruns the whole app suite on the DynamoDB store against an in-memory fake, `test/fake-dynamo.js`). Covers rendering, that every drill has video + inputs clip + packs, pack-code validation, media/static traversal, the full rep loop, the v1 REST API, that the OpenAPI spec matches it, search, paging, and accounts/password resets.
 - `npm run media`: rebuild SVGs.
 - `npm run build:amplify`: build `dist/site` and `dist/api.zip` for Amplify + Lambda.
 - `npm run db`: build `data/rl-reps.db`, a SQLite copy of all content, using `node:sqlite`. Add `-- --users data/db.json` to import accounts/progress.

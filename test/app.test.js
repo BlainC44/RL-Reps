@@ -140,6 +140,32 @@ test('every course has a category with an icon, and the API returns it', async (
   }
 });
 
+test('courses and lessons can have cover pictures', () => {
+  const { loadCourses } = require('../lib/courses');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rlreps-courses-'));
+  const folder = path.join(dir, 'demo');
+  fs.mkdirSync(path.join(folder, 'media'), { recursive: true });
+  fs.writeFileSync(path.join(folder, 'media', 'cover.jpg'), 'jpg');
+  fs.writeFileSync(path.join(folder, '01.md'), '# Goal\n\nHit it.\n');
+  const write = (meta) => fs.writeFileSync(path.join(folder, 'course.json'), JSON.stringify({ title: 'Demo', category: 'aerial', units: [{ id: 'one', title: 'One', file: '01.md' }], ...meta }));
+
+  write({ cover: 'media/cover.jpg', coverAlt: 'A car in the air', units: [{ id: 'one', title: 'One', file: '01.md', cover: 'media/cover.jpg', coverAlt: 'Kickoff' }] });
+  const c = loadCourses(dir).list[0];
+  assert.deepEqual(c.cover, { src: '/media/demo/media/cover.jpg', alt: 'A car in the air' });
+  assert.deepEqual(c.units[0].cover, { src: '/media/demo/media/cover.jpg', alt: 'Kickoff' });
+
+  write({});
+  assert.equal(loadCourses(dir).list[0].cover, null);
+  write({ cover: 'media/missing.jpg', coverAlt: 'x' });
+  assert.throws(() => loadCourses(dir), /media file not found/);
+  write({ cover: 'media/cover.jpg' });
+  assert.throws(() => loadCourses(dir), /coverAlt/);
+  write({ cover: '01.md', coverAlt: 'x' });
+  assert.throws(() => loadCourses(dir), /\.jpg, \.png or \.webp/);
+  write({ cover: '../../etc/passwd.jpg', coverAlt: 'x' });
+  assert.throws(() => loadCourses(dir), /media file not found/);
+});
+
 test('video links become embeds', () => {
   assert.equal(toEmbed('https://www.youtube.com/watch?v=dQw4w9WgXcQ').src, 'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ');
   assert.equal(toEmbed('https://vimeo.com/12345').src, 'https://player.vimeo.com/video/12345');
