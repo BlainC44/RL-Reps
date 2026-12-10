@@ -115,7 +115,7 @@ Every label must go through `esc()`, since a raw `&` breaks the SVG. After chang
 
 ## Hosting (summary)
 
-**AWS Amplify** (since 2026-12-04), us-east-2. Domain rlreps.net (+ www), bought in Route 53 on 2026-12-10, is attached to the Amplify app with an Amplify-managed HTTPS certificate. The old domain theblaincollege.com (Route 53, expires 2027-11-18) forwards to rlreps.net.
+**AWS Amplify** (since 2026-12-04), us-east-2. Domain rlreps.net (+ www), bought in Route 53 on 2026-12-10, is attached to the Amplify app with an Amplify-managed HTTPS certificate. The old domain theblaincollege.com (Route 53, expires 2027-11-18) is still attached to Amplify and forwards (301, path kept) to rlreps.net via the first 4 Amplify redirect rules, above the `/api/<*>` rewrite.
 - Amplify app `d176mfqkeso1qt`, built from GitHub `BlainC44/RL-Reps` branch `main` (`amplify.yml`, `customHttp.yml`). It serves `dist/site` (pages + course pictures).
 - `/api/<*>` is rewritten to the Lambda function `rl-reps-api` (Function URL); accounts, sessions and progress live in DynamoDB table `rl-reps`. Set up by CloudFormation stack `rl-reps` (`infra/rl-reps.json`, steps in `infra/README.md`).
 - **Deploy = `npm test`, commit, `git push origin main`.** Amplify runs the tests, rebuilds the site and uploads the API to Lambda (service role `rl-reps-amplify-build`, env `API_FUNCTION_NAME`). No zips. Check the build in the Amplify console and the live site afterwards.
