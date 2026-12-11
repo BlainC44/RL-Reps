@@ -136,6 +136,8 @@ Every label must go through `esc()`, since a raw `&` breaks the SVG. After chang
 
 ## Status (2026-12-04)
 
+- 2026-12-11: clean page addresses + SEO pages live (`f2f1813`, Amplify job 24). Checked on rlreps.net: `/course/<id>` and `/course/<id>/<unit>` serve their own titles and canonical links, `/sitemap.xml` (77 addresses), `/robots.txt`, old `#/…` links convert, old domain forwards with the path. An address with a trailing slash (`/course/x/`) answers 404 but the app still draws the page; nothing links there. To do (Blain): add the sitemap in Google Search Console.
+
 - **Live on AWS Amplify** since 2026-12-04 (~09:21 ET): theblaincollege.com and www serve the Amplify app; checked pages, pictures, API, search, docs, sign-in checks, reset email, http→https.
   - Accounts were copied from the old server into DynamoDB (5 users, 6 lessons, 2 practice days, 1 sign-in; re-copied right before the switch). The copy setting `MIGRATE_TO_TABLE` was then removed from EB.
   - Old EB environment and CloudFront deleted 2026-12-04. Deleting the CloudFront left the Route 53 records pointing at its dead address (Amplify had never rewritten them; its domain setup was stuck), so the site was down for a short while until the 4 records were repointed at Amplify's CloudFront.
