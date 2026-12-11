@@ -778,6 +778,12 @@ test('question bot: answers with the model, links real lessons only, and limits 
     assert.deepEqual(req.messages.map((m) => m.role), ['user', 'assistant', 'user']);
     assert.equal(req.messages.at(-1).content, 'How do I aerial faster?');
 
+    // Markdown the chat can't show is dropped; the rules are repeated after the course text.
+    reply = () => ({ text: '## Tip\nUse **Fast Aerial Training** (code __F6D6-E749-4D17-484D__).', refused: false });
+    r = await ask({ question: 'pack?' });
+    assert.equal(r.body.answer, 'Tip\nUse Fast Aerial Training (code F6D6-E749-4D17-484D).');
+    assert.match(req.system, /Remember: answer only questions about Rocket League[^]*\[\[course-id\/unit-id\]\][^]*$/);
+
     reply = () => ({ text: '', refused: true });
     r = await ask({ question: 'something off-topic' });
     assert.equal(r.status, 200);
@@ -788,7 +794,7 @@ test('question bot: answers with the model, links real lessons only, and limits 
     assert.equal(r.status, 502);
 
     reply = () => ({ text: 'ok', refused: false });
-    for (let i = 0; i < 17; i++) assert.equal((await ask({ question: `q${i}` })).status, 200);
+    for (let i = 0; i < 16; i++) assert.equal((await ask({ question: `q${i}` })).status, 200);
     r = await ask({ question: 'one too many' });
     assert.equal(r.status, 429);
     assert.equal(r.body.error.code, 'too_many_requests');
