@@ -862,7 +862,7 @@ function setupChat() {
       closeBtn),
     log,
     form,
-    h('p', { class: 'chat-note' }, 'AI answers (Claude) can be wrong. Don\'t share personal info.'));
+    h('p', { class: 'chat-note' }, 'AI answers can be wrong. Don\'t share personal info.'));
   const fab = h('button', { class: 'chat-fab', type: 'button', 'aria-label': 'Ask a question', 'aria-expanded': 'false' }, icon(bubbleIcon), h('span', { class: 'chat-fab-label' }, 'Ask a question'));
 
   function save() {

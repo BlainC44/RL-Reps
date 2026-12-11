@@ -153,6 +153,45 @@
         ]
       }
     },
+    "QuestionBotPolicy": {
+      "Type": "AWS::IAM::RolePolicy",
+      "Properties": {
+        "RoleName": {
+          "Ref": "ApiRole"
+        },
+        "PolicyName": "rl-reps-question-bot",
+        "PolicyDocument": {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Sid": "NovaMicroUsProfile",
+              "Effect": "Allow",
+              "Action": "bedrock:InvokeModel",
+              "Resource": {
+                "Fn::Sub": "arn:aws:bedrock:${AWS::Region}:${AWS::AccountId}:inference-profile/us.amazon.nova-micro-v1:0"
+              }
+            },
+            {
+              "Sid": "NovaMicroInTheProfileRegions",
+              "Effect": "Allow",
+              "Action": "bedrock:InvokeModel",
+              "Resource": [
+                "arn:aws:bedrock:us-east-1::foundation-model/amazon.nova-micro-v1:0",
+                "arn:aws:bedrock:us-east-2::foundation-model/amazon.nova-micro-v1:0",
+                "arn:aws:bedrock:us-west-2::foundation-model/amazon.nova-micro-v1:0"
+              ],
+              "Condition": {
+                "StringLike": {
+                  "bedrock:InferenceProfileArn": {
+                    "Fn::Sub": "arn:aws:bedrock:${AWS::Region}:${AWS::AccountId}:inference-profile/us.amazon.nova-micro-v1:0"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
     "ApiFunction": {
       "Type": "AWS::Lambda::Function",
       "Properties": {

@@ -749,18 +749,15 @@ test('moves accounts from the JSON file into DynamoDB', async () => {
   }
 });
 
-test('question bot: answers with Claude, links real lessons only, and limits use', async () => {
+test('question bot: answers with the model, links real lessons only, and limits use', async () => {
   const sent = [];
   let reply = () => ({
-    stop_reason: 'end_turn',
-    content: [
-      { type: 'thinking', thinking: '' },
-      { type: 'text', text: 'Try [[aerial-foundations/fast-aerial]] then [[made-up/lesson]]. Pack E4AE-EDC9-E77E-9FC0, not 1111-2222-3333-4444.' },
-    ],
-    usage: { input_tokens: 20, cache_read_input_tokens: 15000, output_tokens: 40 },
+    text: 'Try [[aerial-foundations/fast-aerial]] then [[made-up/lesson]]. Pack E4AE-EDC9-E77E-9FC0, not 1111-2222-3333-4444.',
+    refused: false,
+    usage: { inputTokens: 20, cacheReadInputTokens: 25000, outputTokens: 40 },
   });
-  const claude = { configured: true, async messages(body) { sent.push(body); return reply(); } };
-  const { server, base } = await startServer({ claude });
+  const chat = { configured: true, async chat(req) { sent.push(req); return reply(); } };
+  const { server, base } = await startServer({ chat });
   const ask = (body) => fetch(`${base}/api/v1/assistant/questions`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': '203.0.113.9' }, body: JSON.stringify(body) })
     .then(async (r) => ({ status: r.status, body: await r.json() }));
   try {
@@ -774,17 +771,14 @@ test('question bot: answers with Claude, links real lessons only, and limits use
     assert.equal(r.body.lessons[0].title, 'The fast aerial');
     assert.equal(r.body.remainingToday, 19);
 
-    // What went to Claude: the whole site, cached, with the chat so far (starting with the visitor).
-    const body = sent[0];
-    assert.equal(body.model, 'claude-opus-5-5');
-    assert.equal(body.fallbacks, 'default');
-    assert.deepEqual(body.system[0].cache_control, { type: 'ephemeral' });
-    assert.match(body.system[0].text, /\[\[backboard-defense\/backboard-rotation\]\]/);
-    assert.match(body.system[0].text, /E4AE-EDC9-E77E-9FC0/);
-    assert.deepEqual(body.messages.map((m) => m.role), ['user', 'assistant', 'user']);
-    assert.equal(body.messages.at(-1).content, 'How do I aerial faster?');
+    // What went to the model: the whole site, with the chat so far (starting with the visitor).
+    const req = sent[0];
+    assert.match(req.system, /\[\[backboard-defense\/backboard-rotation\]\]/);
+    assert.match(req.system, /E4AE-EDC9-E77E-9FC0/);
+    assert.deepEqual(req.messages.map((m) => m.role), ['user', 'assistant', 'user']);
+    assert.equal(req.messages.at(-1).content, 'How do I aerial faster?');
 
-    reply = () => ({ stop_reason: 'refusal', content: [] });
+    reply = () => ({ text: '', refused: true });
     r = await ask({ question: 'something off-topic' });
     assert.equal(r.status, 200);
     assert.match(r.body.answer, /can't help with that/);
@@ -793,7 +787,7 @@ test('question bot: answers with Claude, links real lessons only, and limits use
     r = await ask({ question: 'anything' });
     assert.equal(r.status, 502);
 
-    reply = () => ({ stop_reason: 'end_turn', content: [{ type: 'text', text: 'ok' }] });
+    reply = () => ({ text: 'ok', refused: false });
     for (let i = 0; i < 17; i++) assert.equal((await ask({ question: `q${i}` })).status, 200);
     r = await ask({ question: 'one too many' });
     assert.equal(r.status, 429);
@@ -802,14 +796,60 @@ test('question bot: answers with Claude, links real lessons only, and limits use
     server.close();
   }
 
-  // Without an API key the bot says it's off.
-  const off = await startServer({ claude: { configured: false } });
+  // Without credentials the bot says it's off.
+  const off = await startServer({ chat: { configured: false } });
   try {
     const r = await fetch(`${off.base}/api/v1/assistant/questions`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ question: 'hi' }) });
     assert.equal(r.status, 503);
   } finally {
     off.server.close();
   }
+});
+
+test('question bot model clients: Nova Micro on Bedrock by default, Claude by name', async () => {
+  const { createChat } = require('../lib/assistant');
+  const { createBedrock, BedrockError } = require('../lib/bedrock');
+
+  // Bedrock: a signed Converse request to the US Nova Micro inference profile, with the site text cached.
+  let seen;
+  const bedrock = createBedrock({
+    region: 'us-east-2',
+    credentials: { accessKeyId: 'AKIDEXAMPLE', secretAccessKey: 'secret', sessionToken: 'tok' },
+    fetchImpl: async (url, init) => {
+      seen = { url, init };
+      return new Response(JSON.stringify({ output: { message: { role: 'assistant', content: [{ text: 'Hold jump, tilt back.' }] } }, stopReason: 'end_turn', usage: { inputTokens: 9 } }), { status: 200 });
+    },
+  });
+  assert.equal(bedrock.configured, true);
+  const nova = createChat('us.amazon.nova-micro-v1:0', { bedrock });
+  let r = await nova.chat({ system: 'SITE TEXT', messages: [{ role: 'user', content: 'How do I fast aerial?' }] });
+  assert.deepEqual(r, { text: 'Hold jump, tilt back.', refused: false, usage: { inputTokens: 9 } });
+  assert.equal(seen.url, 'https://bedrock-runtime.us-east-2.amazonaws.com/model/us.amazon.nova-micro-v1:0/converse');
+  assert.match(seen.init.headers.Authorization, /^AWS4-HMAC-SHA256 Credential=AKIDEXAMPLE\/\d{8}\/us-east-2\/bedrock\/aws4_request, /);
+  assert.equal(seen.init.headers['x-amz-security-token'], 'tok');
+  const body = JSON.parse(seen.init.body);
+  assert.deepEqual(body.system, [{ text: 'SITE TEXT' }, { cachePoint: { type: 'default' } }]);
+  assert.deepEqual(body.messages, [{ role: 'user', content: [{ text: 'How do I fast aerial?' }] }]);
+  assert.equal(body.modelId, undefined);
+
+  const blocked = createChat('us.amazon.nova-micro-v1:0', { bedrock: { configured: true, converse: async () => ({ output: { message: { content: [] } }, stopReason: 'guardrail_intervened' }) } });
+  assert.equal((await blocked.chat({ system: 's', messages: [] })).refused, true);
+
+  const denied = createBedrock({
+    credentials: { accessKeyId: 'a', secretAccessKey: 'b' },
+    fetchImpl: async () => new Response(JSON.stringify({ message: 'not allowed' }), { status: 403, headers: { 'x-amzn-errortype': 'AccessDeniedException:http://internal.amazon.com/' } }),
+  });
+  await assert.rejects(denied.converse({ modelId: 'm' }), (err) => err instanceof BedrockError && err.status === 403 && err.type === 'AccessDeniedException');
+
+  // Claude: cached system prompt, refusal fallbacks except on Haiku.
+  const bodies = [];
+  const claude = { configured: true, async messages(b) { bodies.push(b); return { stop_reason: 'refusal', content: [] }; } };
+  r = await createChat('claude-opus-5-5', { claude }).chat({ system: 'SITE', messages: [{ role: 'user', content: 'hi' }] });
+  assert.equal(r.refused, true);
+  assert.deepEqual(bodies[0].system, [{ type: 'text', text: 'SITE', cache_control: { type: 'ephemeral' } }]);
+  assert.equal(bodies[0].fallbacks, 'default');
+  await createChat('claude-haiku-5-5', { claude }).chat({ system: 'SITE', messages: [] });
+  assert.equal(bodies[1].fallbacks, undefined);
 });
 
 test('advertise form: saved, emailed to the owner, checked and limited', async () => {

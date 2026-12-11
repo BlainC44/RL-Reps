@@ -52,21 +52,24 @@ Both are safe to run twice and never change the JSON file. Expired sign-ins and 
 Do the copy right before switching the domain, so nothing made in between is lost; any account created
 on the old site after the copy would need the copy run again.
 
-## Question bot (Claude)
+## Question bot (Amazon Nova Micro)
 
-The "Ask a question" bot (bottom right of every page) calls the Claude API from the Lambda function
-(`lib/assistant.js`, `lib/claude.js`). It stays switched off ("isn't switched on yet") until it has an API key.
+The "Ask a question" bot (bottom right of every page) calls **Amazon Nova Micro** on Bedrock from the Lambda
+function (`lib/assistant.js`, `lib/bedrock.js`), through the US inference profile `us.amazon.nova-micro-v1:0`
+(Bedrock may run it in us-east-1, us-east-2 or us-west-2). It uses the function's own IAM role (policy
+`rl-reps-question-bot`, resource `QuestionBotPolicy` in `infra/rl-reps.json`), so there is no API key. Switched on 2026-12-11.
 
-1. In the Anthropic Console (console.anthropic.com): create an API key, and set a monthly spend limit
-   (Settings → Limits) so the bill can't run away.
-2. CloudFormation → stack `rl-reps` → Update → Replace existing template → upload `infra/rl-reps.json`.
-   Paste the key into the **AnthropicApiKey** parameter (it is hidden after saving). Keep the other parameters.
-   On later stack updates choose "Use existing value" so the key is kept.
+Each question sends the whole site's lesson text (~25k tokens) as a cached system prompt. Nova Micro costs
+$0.035 / $0.14 per million input / output tokens in us-east-2 (cache reads $0.00875; cache writes free), so
+about $0.0002 a question, at most ~$2 a month at the daily cap. Limits per UTC day: `BOT_VISITOR_DAILY_LIMIT`
+(default 20 per account or IP address) and `BOT_DAILY_LIMIT` (default 300 for the whole site). Token use is
+logged per question in CloudWatch (`Question bot (…): in … out …`).
 
-Each question sends the whole site's lesson text (~15k tokens) as a cached system prompt to `claude-opus-5-5`
-(change with the function's `BOT_MODEL` variable). Limits per UTC day: `BOT_VISITOR_DAILY_LIMIT` (default 20 per
-account or IP address) and `BOT_DAILY_LIMIT` (default 300 for the whole site). Token use is logged per question
-in CloudWatch (`Question bot: in … out …`).
+Another model: set the function's `BOT_MODEL` variable. A Bedrock model also needs `bedrock:InvokeModel` on it
+in the `rl-reps-question-bot` policy. A Claude API model id (`claude-haiku-5-5`, `claude-opus-5-5`, …) uses
+`lib/claude.js` instead and needs an Anthropic API key: create one in the Anthropic Console
+(console.anthropic.com) with a monthly spend limit, then paste it into the stack's **AnthropicApiKey**
+parameter (CloudFormation → stack `rl-reps` → Update; on later updates choose "Use existing value").
 
 ## Advertise form
 
