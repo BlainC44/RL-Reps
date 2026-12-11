@@ -366,12 +366,35 @@ document.addEventListener('keydown', (e) => {
   }
 });
 
+// A card's cover: the picture, or (when the course has a "coverClip") a short muted
+// loop that plays like a GIF while the card is on screen. Visitors who ask for
+// less motion keep the still picture.
+const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+const clipWatcher = 'IntersectionObserver' in window
+  ? new IntersectionObserver((entries) => {
+      for (const { target, isIntersecting } of entries) {
+        if (isIntersecting && !reduceMotion.matches) target.play().catch(() => {});
+        else target.pause();
+      }
+    }, { rootMargin: '100px' })
+  : null;
+
+function coverMedia(cover, cls) {
+  if (!cover.clip || !clipWatcher || reduceMotion.matches) {
+    return h('img', { class: cls, src: cover.src, alt: '', loading: 'lazy' });
+  }
+  const v = h('video', { class: cls, src: cover.clip, poster: cover.src, muted: true, loop: true, playsinline: true, preload: 'none', 'aria-hidden': 'true', disablepictureinpicture: true });
+  v.muted = true; // the attribute alone doesn't always count for autoplay
+  clipWatcher.observe(v);
+  return v;
+}
+
 function courseGrid(courses, terms = []) {
   return (
     h('div', { class: 'grid' },
       courses.map((c) =>
         h('a', { class: `card${c.cover ? ' has-cover' : ''}`, href: `#/course/${c.id}` },
-          c.cover ? h('img', { class: 'card-cover', src: c.cover.src, alt: '', loading: 'lazy' }) : null,
+          c.cover ? coverMedia(c.cover, 'card-cover') : null,
           categoryIcon(c.category, 'corner'),
           h('div', { class: 'card-meta' },
             c.game ? h('span', { class: 'tag' }, c.game) : null,
@@ -604,7 +627,7 @@ async function courseView(id) {
         const facts = [u.minutes ? `~${u.minutes} min` : null, u.reps ? `${u.reps} reps` : null].filter(Boolean).join(' · ');
         return h('li', { class: [u.completedAt ? 'done' : '', isNext ? 'next' : ''].join(' ').trim() },
           h('a', { class: `unit-card${u.cover ? ' has-cover' : ''}`, href: `#/course/${c.id}/${u.id}` },
-            u.cover ? h('img', { class: 'unit-cover', src: u.cover.src, alt: '', loading: 'lazy' }) : null,
+            u.cover ? coverMedia(u.cover, 'unit-cover') : null,
             h('div', { class: 'unit-card-top' },
               h('span', { class: 'unit-num' }, `Lesson ${i + 1}`),
               h('span', { class: 'unit-card-badges' },

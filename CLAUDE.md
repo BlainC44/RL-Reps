@@ -91,7 +91,8 @@ Game pictures (real Rocket League images; Blain's Epic license via Car Soccar As
 - Course cover: `"cover": "media/cover.jpg"` + `"coverAlt"` in `course.json` (also allowed on a unit). Shown on course cards, as the course page banner, and on lesson cards. Must be .jpg/.png/.webp, exist, and have alt text (checked at startup).
 - Homepage hero: `HERO_IMAGE` in `public/app.js` (`public/img/hero.jpg`). Empty = no picture.
 - Current pictures (2026-12-10): frames from the RLCS 2026 Worlds Grand Final highlights (YouTube `45seiWKhDWA`), cropped to drop the broadcast overlay, 1600×900. All 9 courses + hero have one. Blain may replace them with his own replay-viewer shots (HUD hidden, clean cars, sleek competitive look).
-- Wanted next: short looping gameplay clips (muted MP4, play on hover / in view, picture as poster). The browser pane can't save downloads, so this needs yt-dlp + ffmpeg installed by Blain, or his own recorded replay clips.
+- Moving covers (2026-12-11): optional `"coverClip": "media/cover-clip.mp4"` in `course.json` (also on a unit; .mp4/.webm, must exist). Course and lesson cards play it muted and looping while on screen (`coverMedia` in `public/app.js`), with the picture as poster; reduce-motion keeps the still. The course banner stays a still.
+  - All 9 courses have one: 2.5–3.6 s cuts of the same RLCS 2026 Grand Final video, cropped to the middle 1280×720 (x 320, y 200) to drop the scoreboard, player cams and boost meter, then 800×450, 30 fps, no audio, ~0.4–0.8 MB. Tools and source times are in Claude's memory (video-tools).
 
 `npm run media` runs `scripts/build-media.js`, which generates original animated SVGs:
 - side-view comic strips
