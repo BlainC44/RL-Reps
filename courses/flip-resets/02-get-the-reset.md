@@ -30,7 +30,7 @@ The pack from the video sets the ball in the air for you. A **pop reset** (pop t
 # Training packs
 
 :::packs
-1F27-4030-7FDE-B4D5 | Beginner flip reset pack (from the video) | Wayton Pilkin |  | The beginner pack from this unit's video. |
+1F27-4030-7FDE-B4D5 | Wayton Pilkin's beginner pack | Wayton Pilkin |  | The beginner pack from this unit's video. His air dribble video uses it too. |
 69BB-46AD-757C-852B | Pop reset map |  |  | Pop the ball and reset on it; from SpookyLuke's video "How to FLIP RESET in Rocket League (UNDER 7 MINUTES)". |
 :::
 

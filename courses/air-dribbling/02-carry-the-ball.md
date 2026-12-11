@@ -30,7 +30,7 @@ Free Play. Pop the ball straight up off your car (drive slowly under a bouncing 
 # Training packs
 
 :::packs
-1F27-4030-7FDE-B4D5 | Air dribble pack (from the video) | Wayton Pilkin |  | The pack from this unit's video, made for learning the basics of air dribbling. |
+1F27-4030-7FDE-B4D5 | Wayton Pilkin's beginner pack | Wayton Pilkin |  | The pack from this unit's video. His flip reset video uses it too, as its beginner pack. |
 :::
 
 # A rep counts when…

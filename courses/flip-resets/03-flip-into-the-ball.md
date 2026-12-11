@@ -31,7 +31,7 @@ Use the same pack from the last drill, but now finish every reset with a flip in
 
 :::packs
 B5AC-17E0-4133-B8A4 | Ball Flip Reset Shots | YeeZa | Diamond | Get the reset, then flip into the ball for a shot. | featured
-1F27-4030-7FDE-B4D5 | Beginner flip reset pack (from Wayton Pilkin's video) | Wayton Pilkin |  | Keep using it: now finish every reset with the flip. |
+1F27-4030-7FDE-B4D5 | Wayton Pilkin's beginner pack | Wayton Pilkin |  | Keep using it: now finish every reset with the flip. |
 :::
 
 # A rep counts when…
