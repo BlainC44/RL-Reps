@@ -13,6 +13,7 @@ const { loadCourses } = require('./lib/courses');
 const { Store } = require('./lib/store');
 const { createApiV1 } = require('./lib/api-v1');
 const { createMailer } = require('./lib/mailer');
+const { pageFor, renderPage, sitemapXml, robotsTxt } = require('./lib/pages');
 
 const PORT = Number(process.env.PORT) || 3000;
 const ROOT = __dirname;
@@ -263,18 +264,27 @@ function createApp({ coursesDir = COURSES_DIR, dataFile = DATA_FILE, mailer = cr
   }
 
   // ---------- static files ----------
+  // A page of the site (/, /course/<id>, /course/<id>/<unit>, /login …): index.html
+  // with that page's title, description and text filled in (lib/pages.js).
+  function servePage(req, res, pathname) {
+    fs.readFile(path.join(PUBLIC_DIR, 'index.html'), 'utf8', (err, template) => {
+      if (err) return send(res, 404, 'Not found');
+      const page = pageFor(pathname, courses);
+      send(res, page.status, renderPage(template, page), { 'Content-Type': MIME['.html'], 'Cache-Control': 'no-cache' });
+    });
+  }
+
   function serveStatic(req, res, url) {
-    let rel = decodeURIComponent(url.pathname);
-    if (rel === '/') rel = '/index.html';
+    let rel;
+    try { rel = decodeURIComponent(url.pathname); } catch { return send(res, 400, 'Bad request'); }
+    if (rel === '/sitemap.xml') return send(res, 200, sitemapXml(courses), { 'Content-Type': 'application/xml; charset=utf-8' });
+    if (rel === '/robots.txt') return send(res, 200, robotsTxt());
+    // Addresses without a file extension are pages of the app.
+    if (!path.extname(rel) || rel === '/index.html') return servePage(req, res, rel === '/index.html' ? '/' : url.pathname);
     const file = path.normalize(path.join(PUBLIC_DIR, rel));
     if (!file.startsWith(PUBLIC_DIR + path.sep)) return send(res, 403, 'Forbidden');
     fs.readFile(file, (err, data) => {
-      if (err) {
-        // Single-page app: unknown paths fall back to index.html
-        return fs.readFile(path.join(PUBLIC_DIR, 'index.html'), (e2, html) =>
-          e2 ? send(res, 404, 'Not found') : send(res, 200, html, { 'Content-Type': MIME['.html'] }),
-        );
-      }
+      if (err) return send(res, 404, 'Not found');
       // no-cache: browsers check back each time, so a deploy's new JS/CSS is picked up without a hard reload.
       send(res, 200, data, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
     });

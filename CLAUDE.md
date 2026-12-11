@@ -29,9 +29,10 @@ If `CLAUDE.local.md` exists next to this file, read it too: it holds the AWS dep
 - `lib/markdown.js`: small HTML-safe Markdown renderer with three extras:
   - `![caption](media/x.svg)` on its own line → figure. Files named `*-clip.*` get a "looping clip" chip.
   - `![caption](https://www.youtube.com/watch?v=ID&t=56)` → youtube-nocookie embed.
-  - `[text](#/course/<id>/<unit>)` → a link to another lesson on the site (same tab); a test checks the target exists.
+  - `[text](/course/<id>/<unit>)` → a link to another lesson on the site (same tab); a test checks the target exists.
   - `:::packs` … `:::` block, one line per pack: `CODE | Name | Creator | Difficulty | Why | featured`. Creator/difficulty may be blank; `featured` = featured by Psyonix. Code must match `XXXX-XXXX-XXXX-XXXX` (hex).
-- `public/`: vanilla JS SPA, hash routes `#/`, `#/login`, `#/register`, `#/course/:id/:unit`. Homepage groups courses by `section`.
+- `public/`: vanilla JS SPA with real addresses (history API, since 2026-12-11): `/`, `/login`, `/register`, `/account`, `/advertise`, `/course/:id`, `/course/:id/:unit`. Old `#/…` links are turned into these on load. Homepage groups courses by `section`.
+  - SEO: `lib/pages.js` makes a ready-made page for each address (own `<title>`, description, canonical, og tags, text inside `<main>`, video players swapped for links) plus `sitemap.xml` and `robots.txt`. `server.js` sends them; `build-amplify.js` writes them as `course/<id>.html` / `course/<id>/<unit>.html`, which Amplify serves without the `.html`. Form pages are `noindex`. The app sets the title as you move around (`setPage`).
   - Look: Material Design 3, hand-written in `style.css` (`--md-sys-*` tokens, dark scheme from #FF7A1A; old names like `--panel`/`--accent` are aliases the API pages use). No UI library. Header logo: the orange "RL" box has the Rocket League icon faintly behind the letters (`public/img/rocket-league.svg` from the open-source Dashboard Icons set, `.brand-mark::before`; live 2026-12-11; Blain says his Epic license covers it, swap it out if the site ever earns money). Course pages show lessons as cards (`unit-grid`), next lesson highlighted.
   - Homepage course list is paged, 12 per page (`#/?page=2`, numbered pager, Back works). Search results page each group (courses, lessons, packs) separately, 8 at a time.
   - Homepage search box (`/` focuses it, Esc clears, Enter opens the top result, `#/?q=…` links to a search). It calls `GET /api/v1/search`.

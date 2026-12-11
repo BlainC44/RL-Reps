@@ -1,6 +1,9 @@
 // RL Reps front end — a tiny hash-routed single-page app, no framework.
-// Routes:  #/  ·  #/login  ·  #/register  ·  #/course/:id  ·  #/course/:id/:unitId
-//          #/account  ·  #/forgot-password  ·  #/reset-password?token=…  ·  #/advertise
+// Routes:  /  ·  /login  ·  /register  ·  /course/:id  ·  /course/:id/:unitId
+//          /account  ·  /forgot-password  ·  /reset-password?token=…  ·  /advertise
+// Real addresses (history API), so every page can be found by search engines. The
+// server sends each page ready-made (lib/pages.js); this script then takes over.
+// Old #/ links (bookmarks, emails) are turned into the new addresses on load.
 
 const app = document.getElementById('app');
 const nav = document.getElementById('nav');
@@ -50,6 +53,25 @@ function render(...nodes) {
   window.scrollTo(0, 0);
 }
 
+// Where we are: the address without the site, e.g. "/course/flip-resets?x=1".
+const here = () => location.pathname + location.search;
+
+// Goes to a page of the site without reloading. (Also takes an old "#/…" address.)
+function navigate(to) {
+  to = String(to).replace(/^#/, '') || '/';
+  if (to !== here()) history.pushState(null, '', to);
+  route();
+}
+
+// The tab title and description for this page (the server sends the same ones
+// for the first page, see lib/pages.js).
+const SITE_DESCRIPTION = 'Free, short Rocket League training courses: aerials, recoveries, shooting, defense and more. Run the drills, track your reps, and pick up where you left off tomorrow.';
+function setPage(title, description) {
+  document.title = title ? `${title} | RL Reps` : 'RL Reps: Rocket League training courses';
+  document.querySelector('meta[name="description"]')?.setAttribute('content', description || SITE_DESCRIPTION);
+  document.querySelector('link[rel="canonical"]')?.setAttribute('href', location.origin + location.pathname);
+}
+
 function progressBar(done, total) {
   const pct = total ? Math.round((done / total) * 100) : 0;
   return h('div', { class: 'progress', role: 'progressbar', 'aria-valuenow': pct, 'aria-valuemin': 0, 'aria-valuemax': 100 },
@@ -80,7 +102,7 @@ function categoryIcon(category, extraClass = '') {
 }
 
 function errorView(err) {
-  render(h('div', { class: 'empty' }, h('h1', {}, 'Something went wrong'), h('p', {}, err.message), h('a', { href: '#/', class: 'btn' }, 'Back to courses')));
+  render(h('div', { class: 'empty' }, h('h1', {}, 'Something went wrong'), h('p', {}, err.message), h('a', { href: '/', class: 'btn' }, 'Back to courses')));
 }
 
 // ---------- nav ----------
@@ -99,10 +121,10 @@ async function refreshMe() {
           me.streak && me.streak.days > 0
             ? h('span', { class: 'streak', title: 'Days in a row with at least one completed unit' }, `🔥 ${me.streak.days}-day streak`)
             : null,
-          h('a', { class: 'who', href: '#/account', title: 'Account settings' }, me.user.username),
+          h('a', { class: 'who', href: '/account', title: 'Account settings' }, me.user.username),
           h('button', { class: 'btn ghost small', onclick: logout }, 'Log out'),
         ]
-      : [h('a', { href: '#/login', class: 'btn ghost small' }, 'Log in'), h('a', { href: '#/register', class: 'btn small' }, 'Sign up')]
+      : [h('a', { href: '/login', class: 'btn ghost small' }, 'Log in'), h('a', { href: '/register', class: 'btn small' }, 'Sign up')]
     ).filter(Boolean),
   );
 }
@@ -110,7 +132,7 @@ async function refreshMe() {
 async function logout() {
   await api('/sessions/current', { method: 'DELETE' });
   await refreshMe();
-  location.hash = '#/';
+  navigate('/');
 }
 
 // ---------- views ----------
@@ -119,7 +141,7 @@ async function logout() {
 const HERO_IMAGE = '/img/hero.jpg';
 
 async function catalogView() {
-  const page = Math.max(1, Number.parseInt(hashParams().get('page'), 10) || 1);
+  const page = Math.max(1, Number.parseInt(pageParams().get('page'), 10) || 1);
   const { courses, pagination } = await api(`/courses?page=${page}&perPage=${COURSES_PER_PAGE}`);
   const nodes = [];
 
@@ -130,14 +152,14 @@ async function catalogView() {
           h('p', { class: 'eyebrow' }, me.streak.practicedToday ? 'Nice work today — keep going' : 'Today’s reps'),
           h('h2', {}, me.resume.courseTitle),
           h('p', { class: 'muted' }, `Next up: ${me.resume.nextUnitTitle}`)),
-        h('a', { class: 'btn big', href: `#/course/${me.resume.courseId}/${me.resume.nextUnitId}` }, 'Continue')),
+        h('a', { class: 'btn big', href: `/course/${me.resume.courseId}/${me.resume.nextUnitId}` }, 'Continue')),
     );
   } else if (!me.user) {
     nodes.push(
       h('section', { class: `hero${HERO_IMAGE ? ' has-picture' : ''}`, style: HERO_IMAGE ? `--hero-image: url("${HERO_IMAGE}")` : null },
         h('h1', {}, 'Get your reps in.'),
         h('p', { class: 'lead' }, 'Short, structured courses for deliberate practice. Pick a course, run the drills, and pick up where you left off tomorrow.'),
-        h('a', { class: 'btn big', href: '#/register' }, 'Create a free account')),
+        h('a', { class: 'btn big', href: '/register' }, 'Create a free account')),
     );
   }
 
@@ -152,7 +174,7 @@ async function catalogView() {
   let seq = 0;
   async function update() {
     const q = input.value.trim();
-    history.replaceState(null, '', q ? `#/?q=${encodeURIComponent(q)}` : page > 1 ? `#/?page=${page}` : '#/');
+    history.replaceState(null, '', q ? `/?q=${encodeURIComponent(q)}` : page > 1 ? `/?page=${page}` : '/');
     const mine = ++seq;
     if (!q) return fill(body, ...catalogGroups(courses, pagination));
     try {
@@ -182,7 +204,7 @@ async function catalogView() {
       // Enter opens the top result.
       e.preventDefault();
       const first = body.querySelector('a.card, a.result');
-      if (first) location.hash = first.getAttribute('href');
+      if (first) navigate(first.getAttribute('href'));
     } }, input, h('kbd', { class: 'search-kbd', 'aria-hidden': 'true', title: 'Press / to search' }, '/')),
     body,
   );
@@ -211,21 +233,21 @@ function catalogGroups(courses, pagination) {
     nodes.push(courseGrid(g.courses));
   }
   if (pagination && pagination.page > pagination.totalPages) {
-    nodes.push(h('p', { class: 'muted' }, 'That page is past the end. ', h('a', { href: '#/' }, 'Back to page 1')));
+    nodes.push(h('p', { class: 'muted' }, 'That page is past the end. ', h('a', { href: '/' }, 'Back to page 1')));
   }
   // Page changes go through the URL, so Back returns to the previous page.
-  nodes.push(pager(pagination, (n) => { location.hash = n > 1 ? `#/?page=${n}` : '#/'; }, 'Course pages'));
+  nodes.push(pager(pagination, (n) => { navigate(n > 1 ? `/?page=${n}` : '/'); }, 'Course pages'));
   return nodes;
 }
 
 // ---------- search ----------
-function hashParams() {
-  const i = location.hash.indexOf('?');
-  return new URLSearchParams(i === -1 ? '' : location.hash.slice(i + 1));
+function pageParams() {
+  return new URLSearchParams(location.search);
+
 }
 
 function searchQueryFromHash() {
-  return hashParams().get('q') || '';
+  return pageParams().get('q') || '';
 }
 
 // ---------- paging ----------
@@ -334,7 +356,7 @@ function resultGroup(type, group, query, terms) {
 }
 
 function lessonResult(l, terms) {
-  return h('a', { class: 'result', href: `#/course/${encodeURIComponent(l.courseId)}/${encodeURIComponent(l.unitId)}` },
+  return h('a', { class: 'result', href: `/course/${encodeURIComponent(l.courseId)}/${encodeURIComponent(l.unitId)}` },
     categoryIcon(l.courseCategory, 'corner'),
     h('div', { class: 'result-meta' }, h('span', { class: 'tag subtle' }, TYPE_LABEL[l.type] || 'Lesson'), h('span', {}, l.courseTitle)),
     h('strong', { class: 'result-title' }, hl(l.title, terms)),
@@ -350,7 +372,7 @@ function packResult(p, terms) {
     h('div', { class: 'pack-code' }, h('code', {}, p.code), h('button', { type: 'button', class: 'btn small copy-code', 'data-code': p.code, 'aria-label': `Copy code ${p.code}` }, 'Copy')),
     h('p', { class: 'result-used muted' }, 'Used in ', p.usedIn.flatMap((u, i) => [
       i ? ', ' : null,
-      h('a', { href: `#/course/${encodeURIComponent(u.courseId)}/${encodeURIComponent(u.unitId)}` }, `${u.courseTitle}: ${u.unitTitle}`),
+      h('a', { href: `/course/${encodeURIComponent(u.courseId)}/${encodeURIComponent(u.unitId)}` }, `${u.courseTitle}: ${u.unitTitle}`),
     ])));
 }
 
@@ -393,7 +415,7 @@ function courseGrid(courses, terms = []) {
   return (
     h('div', { class: 'grid' },
       courses.map((c) =>
-        h('a', { class: `card${c.cover ? ' has-cover' : ''}`, href: `#/course/${c.id}` },
+        h('a', { class: `card${c.cover ? ' has-cover' : ''}`, href: `/course/${c.id}` },
           c.cover ? coverMedia(c.cover, 'card-cover') : null,
           categoryIcon(c.category, 'corner'),
           h('div', { class: 'card-meta' },
@@ -423,7 +445,7 @@ function authView(mode) {
       await refreshMe();
       const back = sessionStorage.getItem('rlreps_after_login');
       sessionStorage.removeItem('rlreps_after_login');
-      location.hash = back || '#/';
+      navigate(back || '/');
     } catch (err) {
       error.textContent = err.message;
     }
@@ -434,11 +456,11 @@ function authView(mode) {
       h('input', { name: 'email', type: 'email', autocomplete: 'email', required: true, maxlength: 254 }),
       h('span', { class: 'hint' }, 'Only used to reset your password if you forget it.')),
     h('label', {}, 'Password', h('input', { name: 'password', type: 'password', autocomplete: isLogin ? 'current-password' : 'new-password', required: true, minlength: isLogin ? null : 8 })),
-    isLogin ? h('a', { class: 'forgot-link', href: '#/forgot-password' }, 'Forgot password?') : null,
+    isLogin ? h('a', { class: 'forgot-link', href: '/forgot-password' }, 'Forgot password?') : null,
     error,
     h('button', { class: 'btn big', type: 'submit' }, isLogin ? 'Log in' : 'Sign up'),
     h('p', { class: 'muted' }, isLogin ? 'New here? ' : 'Already have an account? ',
-      h('a', { href: isLogin ? '#/register' : '#/login' }, isLogin ? 'Create an account' : 'Log in')),
+      h('a', { href: isLogin ? '/register' : '/login' }, isLogin ? 'Create an account' : 'Log in')),
   );
   render(form);
   form.querySelector('input').focus();
@@ -490,34 +512,34 @@ function forgotView() {
       h('h1', {}, 'Check your email'),
       h('p', {}, r.message),
       h('p', { class: 'muted' }, 'Nothing there? Check your spam folder, or make sure you used the email on your account.'),
-      h('a', { class: 'btn ghost', href: '#/login' }, 'Back to log in'));
+      h('a', { class: 'btn ghost', href: '/login' }, 'Back to log in'));
   },
   h('h1', {}, 'Forgot your password?'),
   h('p', { class: 'muted' }, 'Enter your email or username and we’ll email you a link to choose a new password.'),
   h('label', {}, 'Email or username', h('input', { name: 'account', required: true, autocomplete: 'username', value: prefill || null })),
   h('button', { class: 'btn big', type: 'submit' }, 'Email me a reset link'),
-  h('p', { class: 'muted' }, 'Remembered it? ', h('a', { href: '#/login' }, 'Log in')));
+  h('p', { class: 'muted' }, 'Remembered it? ', h('a', { href: '/login' }, 'Log in')));
   done.classList.add('auth');
   render(form, done);
   form.querySelector('input').focus();
 }
 
 function resetView() {
-  const token = hashParams().get('token');
+  const token = pageParams().get('token');
   // Keep the one-time token out of the address bar and browser history.
-  history.replaceState(null, '', '#/reset-password');
+  history.replaceState(null, '', '/reset-password');
   if (!token) {
     return render(h('div', { class: 'auth' },
       h('h1', {}, 'This link is incomplete'),
       h('p', { class: 'muted' }, 'Open the link from your email again, or ask for a new one.'),
-      h('a', { class: 'btn', href: '#/forgot-password' }, 'Get a new link')));
+      h('a', { class: 'btn', href: '/forgot-password' }, 'Get a new link')));
   }
   const form = accountForm({ class: 'auth' }, async (fd) => {
     sameNewPasswords(fd);
     await api('/password-resets/confirm', { method: 'POST', body: { token, password: fd.get('newPassword') } });
     await refreshMe();
     sessionStorage.setItem('rlreps_flash', 'Password changed. You’re logged in, and logged out everywhere else.');
-    location.hash = '#/account';
+    navigate('/account');
   },
   h('h1', {}, 'Choose a new password'),
   h('label', {}, 'New password', passwordInput('newPassword', 'new-password', { minlength: 8 })),
@@ -528,13 +550,13 @@ function resetView() {
 }
 
 function addEmailView() {
-  const back = location.hash && !/^#\/?$/.test(location.hash) ? location.hash : '#/';
+  const back = here();
   const form = accountForm({ class: 'auth' }, async (fd) => {
     const r = await api('/users/me', { method: 'PATCH', body: { email: fd.get('email'), currentPassword: fd.get('currentPassword') } });
     me.user.email = r.email;
     // Go where they were headed (or home); force a re-route even if the hash is unchanged.
-    if (location.hash === back) route();
-    else location.hash = back;
+    if (here() === back) route();
+    else navigate(back);
   },
   h('h1', {}, 'Add your email to continue'),
   h('p', {}, `Hi ${me.user.username}! Every RL Reps account now needs an email, so you can reset your password if you ever forget it.`),
@@ -543,15 +565,15 @@ function addEmailView() {
   h('label', {}, 'Your password', passwordInput('currentPassword', 'current-password'),
     h('span', { class: 'hint' }, 'To confirm it’s really you.')),
   h('button', { class: 'btn big', type: 'submit' }, 'Save and continue'),
-  h('p', { class: 'muted' }, 'Not you? ', h('a', { href: '#/', onclick: (e) => { e.preventDefault(); logout(); } }, 'Log out')));
+  h('p', { class: 'muted' }, 'Not you? ', h('a', { href: '/', onclick: (e) => { e.preventDefault(); logout(); } }, 'Log out')));
   render(form);
   form.querySelector('input').focus();
 }
 
 async function accountView() {
   if (!me.user) {
-    sessionStorage.setItem('rlreps_after_login', '#/account');
-    location.hash = '#/login';
+    sessionStorage.setItem('rlreps_after_login', '/account');
+    navigate('/login');
     return;
   }
   const flash = sessionStorage.getItem('rlreps_flash');
@@ -588,7 +610,7 @@ async function accountView() {
     h('p', { class: 'muted' }, me.user.email
       ? 'We can email a reset link to your account email.'
       : 'Add an email above first, so we have somewhere to send the reset link.'),
-    h('a', { class: 'btn ghost', href: '#/forgot-password' }, 'Email me a reset link'));
+    h('a', { class: 'btn ghost', href: '/forgot-password' }, 'Email me a reset link'));
 
   render(
     h('div', { class: 'settings' },
@@ -601,11 +623,12 @@ async function accountView() {
 async function courseView(id) {
   const c = await api(`/courses/${encodeURIComponent(id)}`);
   const next = c.units.find((u) => !u.completedAt) || c.units[0];
+  setPage(c.title, c.summary);
   const started = c.completedCount > 0;
   const finished = c.completedCount === c.unitCount;
 
   render(
-    h('a', { href: '#/', class: 'back' }, '← All courses'),
+    h('a', { href: '/', class: 'back' }, '← All courses'),
     c.cover ? h('img', { class: 'course-banner', src: c.cover.src, alt: c.cover.alt }) : null,
     h('section', { class: 'course-head' },
       h('div', { class: 'card-meta' },
@@ -617,8 +640,8 @@ async function courseView(id) {
       h('p', { class: 'lead' }, c.summary),
       c.description ? h('div', { class: 'prose', html: c.description }) : null,
       me.user ? h('div', { class: 'course-progress' }, progressBar(c.completedCount, c.unitCount), h('span', { class: 'muted' }, `${c.completedCount} of ${c.unitCount} complete`)) : null,
-      h('a', { class: 'btn big', href: `#/course/${c.id}/${next.id}` }, finished ? 'Run it again' : started ? 'Continue' : 'Start course'),
-      !me.user ? h('p', { class: 'muted small' }, h('a', { href: '#/login', onclick: () => sessionStorage.setItem('rlreps_after_login', location.hash) }, 'Log in'), ' to save your progress.') : null,
+      h('a', { class: 'btn big', href: `/course/${c.id}/${next.id}` }, finished ? 'Run it again' : started ? 'Continue' : 'Start course'),
+      !me.user ? h('p', { class: 'muted small' }, h('a', { href: '/login', onclick: () => sessionStorage.setItem('rlreps_after_login', here()) }, 'Log in'), ' to save your progress.') : null,
     ),
     h('h2', { class: 'section-title' }, 'Lessons'),
     h('ol', { class: 'unit-grid' },
@@ -626,7 +649,7 @@ async function courseView(id) {
         const isNext = !finished && u === next;
         const facts = [u.minutes ? `~${u.minutes} min` : null, u.reps ? `${u.reps} reps` : null].filter(Boolean).join(' · ');
         return h('li', { class: [u.completedAt ? 'done' : '', isNext ? 'next' : ''].join(' ').trim() },
-          h('a', { class: `unit-card${u.cover ? ' has-cover' : ''}`, href: `#/course/${c.id}/${u.id}` },
+          h('a', { class: `unit-card${u.cover ? ' has-cover' : ''}`, href: `/course/${c.id}/${u.id}` },
             u.cover ? coverMedia(u.cover, 'unit-cover') : null,
             h('div', { class: 'unit-card-top' },
               h('span', { class: 'unit-num' }, `Lesson ${i + 1}`),
@@ -656,6 +679,7 @@ async function unitView(courseId, unitId) {
   if (index === -1) throw new Error('That unit doesn’t exist.');
   const u = c.units[index];
   const prev = c.units[index - 1];
+  setPage(`${u.title} · ${c.title}`, unitBlurb(u.html) || c.summary);
   const next = c.units[index + 1];
   const status = h('p', { class: 'muted small', role: 'status' });
 
@@ -678,14 +702,14 @@ async function unitView(courseId, unitId) {
 
   async function complete(goNext) {
     if (!me.user) {
-      sessionStorage.setItem('rlreps_after_login', location.hash);
-      location.hash = '#/login';
+      sessionStorage.setItem('rlreps_after_login', here());
+      navigate('/login');
       return;
     }
     try {
       await api(progressPath(courseId, unitId), { method: 'PUT' });
       await refreshMe();
-      location.hash = goNext && next ? `#/course/${courseId}/${next.id}` : `#/course/${courseId}`;
+      navigate(goNext && next ? `/course/${courseId}/${next.id}` : `/course/${courseId}`);
     } catch (err) {
       status.textContent = err.message;
     }
@@ -707,11 +731,11 @@ async function unitView(courseId, unitId) {
   render(
     h('div', { class: 'player' },
       h('aside', { class: 'player-side' },
-        h('a', { href: `#/course/${c.id}`, class: 'back' }, `← ${c.title}`),
+        h('a', { href: `/course/${c.id}`, class: 'back' }, `← ${c.title}`),
         me.user ? progressBar(c.completedCount, c.unitCount) : null,
         h('ol', { class: 'mini-units' },
           c.units.map((x) => h('li', { class: [x.id === u.id ? 'current' : '', x.completedAt ? 'done' : ''].join(' ') },
-            h('a', { href: `#/course/${c.id}/${x.id}` }, h('span', { class: 'check' }, x.completedAt ? '✓' : ''), x.title))))),
+            h('a', { href: `/course/${c.id}/${x.id}` }, h('span', { class: 'check' }, x.completedAt ? '✓' : ''), x.title))))),
       h('article', { class: 'player-main' },
         h('p', { class: 'eyebrow' }, `Unit ${index + 1} of ${c.units.length} · ${TYPE_LABEL[u.type]}${u.minutes ? ` · ~${u.minutes} min` : ''}`),
         h('h1', {}, u.title),
@@ -719,12 +743,12 @@ async function unitView(courseId, unitId) {
         h('div', { class: 'prose', html: u.html }),
         repBox,
         h('div', { class: 'player-actions' },
-          prev ? h('a', { class: 'btn ghost', href: `#/course/${c.id}/${prev.id}` }, '← Previous') : h('span'),
+          prev ? h('a', { class: 'btn ghost', href: `/course/${c.id}/${prev.id}` }, '← Previous') : h('span'),
           u.completedAt
             ? h('div', { class: 'done-row' },
                 h('span', { class: 'done-label' }, '✓ Completed'),
                 h('button', { class: 'linkish', onclick: undo }, 'Mark incomplete'),
-                next ? h('a', { class: 'btn', href: `#/course/${c.id}/${next.id}` }, 'Next →') : h('a', { class: 'btn', href: '#/' }, 'Back to courses'))
+                next ? h('a', { class: 'btn', href: `/course/${c.id}/${next.id}` }, 'Next →') : h('a', { class: 'btn', href: '/' }, 'Back to courses'))
             : h('button', { class: 'btn big', onclick: () => complete(true) },
                 me.user ? (next ? 'Complete & next →' : 'Complete course ✓') : 'Log in to save progress')),
         status)),
@@ -744,7 +768,7 @@ function advertiseView() {
     fill(done,
       h('h2', {}, 'Message sent'),
       h('p', {}, r.message),
-      h('a', { class: 'btn ghost', href: '#/' }, 'Back to the courses'));
+      h('a', { class: 'btn ghost', href: '/' }, 'Back to the courses'));
   },
   h('h2', {}, 'Get in touch'),
   field('Your name', h('input', { name: 'name', required: true, maxlength: 100, autocomplete: 'name' })),
@@ -770,9 +794,11 @@ function advertiseView() {
 }
 
 // ---------- router ----------
+const PAGE_TITLES = { login: 'Log in', register: 'Sign up', account: 'Account settings', 'forgot-password': 'Forgot password', 'reset-password': 'Choose a new password', advertise: 'Advertise on RL Reps', course: 'Course' };
 async function route() {
-  const parts = location.hash.replace(/^#\/?/, '').split('?')[0].split('/').filter(Boolean).map(decodeURIComponent);
+  const parts = location.pathname.split('/').filter(Boolean).map(decodeURIComponent);
   document.body.classList.toggle('on-advertise', parts[0] === 'advertise');
+  setPage(PAGE_TITLES[parts[0]] || null);
   try {
     // Every account needs an email (for password resets). Accounts made before
     // emails were required must add one before using the site.
@@ -879,7 +905,7 @@ function setupChat() {
       for (const m of line.matchAll(LESSON_REF)) {
         p.append(line.slice(last, m.index));
         const l = byRef[`${m[1]}/${m[2]}`];
-        p.append(h('a', { href: `#/course/${m[1]}/${m[2]}`, class: 'chat-lesson', onclick: () => { if (innerWidth < 600) toggle(false); } },
+        p.append(h('a', { href: `/course/${m[1]}/${m[2]}`, class: 'chat-lesson', onclick: () => { if (innerWidth < 600) toggle(false); } },
           l ? `${l.title}` : 'this lesson'));
         last = m.index + m[0].length;
       }
@@ -970,7 +996,7 @@ function setupAd() {
           card.classList.remove('shown');
           setTimeout(() => card.remove(), 300);
         } }, '×'),
-      h('a', { class: 'ad-link', href: '#/advertise' },
+      h('a', { class: 'ad-link', href: '/advertise' },
         h('p', { class: 'ad-title' }, 'Put your ads here'),
         h('p', { class: 'ad-text' }, 'Reach Rocket League players who are putting in the reps.'),
         h('span', { class: 'ad-cta' }, 'Advertise with us →')));
@@ -979,7 +1005,19 @@ function setupAd() {
   }, AD_DELAY_MS);
 }
 
-window.addEventListener('hashchange', route);
+// Old #/ addresses (bookmarks, shared links) become the new ones.
+if (location.hash.startsWith('#/')) history.replaceState(null, '', location.hash.slice(1) || '/');
+
+// Links to pages of the site change the page here, without reloading.
+document.addEventListener('click', (e) => {
+  if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+  const a = e.target.closest('a[href]');
+  if (!a || a.target || a.hasAttribute('download') || a.origin !== location.origin) return;
+  if (/^\/(api|media)(\/|$)/.test(a.pathname) || /\.\w+$/.test(a.pathname)) return;
+  e.preventDefault();
+  navigate(a.pathname + a.search);
+});
+window.addEventListener('popstate', route);
 refreshMe().then(route, errorView);
 setupChat();
 setupAd();

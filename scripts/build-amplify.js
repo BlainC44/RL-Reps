@@ -8,11 +8,17 @@
 //
 // Course pictures keep the same addresses as on the old server:
 // /media/<course>/<path inside the course folder>.
+//
+// Every page gets a ready-made file (lib/pages.js): /course/flip-resets is
+// course/flip-resets.html, which Amplify serves at the address without ".html".
+// index.html is the homepage, and also what Amplify's "/<*> → /index.html" rewrite
+// sends for any other address; the app then draws the right page.
 
 const fs = require('node:fs');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 const { loadCourses } = require('../lib/courses');
+const { pageFor, renderPage, sitePaths, sitemapXml, robotsTxt } = require('../lib/pages');
 
 const ROOT = path.join(__dirname, '..');
 const DIST = path.join(ROOT, 'dist');
@@ -38,12 +44,22 @@ function buildSite() {
   fs.rmSync(out, { recursive: true, force: true });
   const pages = copyDir(path.join(ROOT, 'public'), out);
   // Loading the courses also checks them (a missing picture or bad pack code stops the build).
-  const { list } = loadCourses(path.join(ROOT, 'courses'));
+  const courses = loadCourses(path.join(ROOT, 'courses'));
+  const { list } = courses;
+  const template = fs.readFileSync(path.join(ROOT, 'public', 'index.html'), 'utf8');
+  const paths = [...sitePaths(courses), '/login', '/register', '/account', '/forgot-password', '/reset-password'];
+  for (const p of paths) {
+    const file = path.join(out, p === '/' ? 'index.html' : `${p.slice(1)}.html`);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, renderPage(template, pageFor(p, courses)));
+  }
+  fs.writeFileSync(path.join(out, 'sitemap.xml'), sitemapXml(courses));
+  fs.writeFileSync(path.join(out, 'robots.txt'), robotsTxt());
   let media = 0;
   for (const c of list) {
     media += copyDir(path.join(ROOT, 'courses', c.id), path.join(out, 'media', c.id), (f) => MEDIA_EXT.has(path.extname(f).toLowerCase()));
   }
-  console.log(`site: ${pages} page files + ${media} course pictures from ${list.length} courses → dist/site/`);
+  console.log(`site: ${pages} files + ${paths.length} ready-made pages + ${media} course pictures from ${list.length} courses → dist/site/`);
 }
 
 function buildApi() {

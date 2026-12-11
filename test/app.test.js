@@ -102,14 +102,15 @@ test('training pack blocks render copyable codes and reject typos', () => {
 });
 
 test('lesson links stay on the site and point at real lessons', () => {
-  const html = renderMarkdown('See [Backboard Defense](#/course/backboard-defense/why-the-backboard), not [this](#/x" onclick="y).');
-  assert.match(html, /<a href="#\/course\/backboard-defense\/why-the-backboard">Backboard Defense<\/a>/);
+  const html = renderMarkdown('See [Backboard Defense](/course/backboard-defense/why-the-backboard), [old form](#/course/demos), not [this](#/x" onclick="y).');
+  assert.match(html, /<a href="\/course\/backboard-defense\/why-the-backboard">Backboard Defense<\/a>/);
+  assert.match(html, /<a href="\/course\/demos">old form<\/a>/);
   assert.doesNotMatch(html, /onclick="/);
   const { loadCourses } = require('../lib/courses');
   const { byId } = loadCourses(path.join(__dirname, '..', 'courses'));
   for (const c of Object.values(byId)) {
     for (const u of c.units) {
-      for (const [, cid, uid] of u.html.matchAll(/href="#\/course\/([a-z0-9-]+)(?:\/([a-z0-9-]+))?"/g)) {
+      for (const [, cid, uid] of u.html.matchAll(/href="\/course\/([a-z0-9-]+)(?:\/([a-z0-9-]+))?"/g)) {
         assert.ok(byId[cid], `${c.id}/${u.id} links to a missing course ${cid}`);
         if (uid) assert.ok(byId[cid].units.some((x) => x.id === uid), `${c.id}/${u.id} links to a missing lesson ${cid}/${uid}`);
       }
@@ -252,6 +253,45 @@ test('full repetition loop: register → browse → complete → resume', async 
     // Undo completion.
     r = await call('POST', '/api/progress', { courseId: course.id, unitId: u1.id, completed: false });
     assert.equal(r.body.completedCount, 0);
+  } finally {
+    server.close();
+  }
+});
+
+test('every course and lesson has its own address, title and description', async () => {
+  const { server, base } = await startServer();
+  try {
+    let res = await fetch(`${base}/course/flip-resets/get-the-reset`);
+    assert.equal(res.status, 200);
+    let html = await res.text();
+    assert.match(html, /<title>Get the reset · Flip Resets \| RL Reps<\/title>/);
+    assert.match(html, /<link rel="canonical" href="https:\/\/rlreps\.net\/course\/flip-resets\/get-the-reset">/);
+    assert.match(html, /<meta name="description" content="[^"]{20,}">/);
+    assert.match(html, /<main id="app"[^>]*><div class="player">[\s\S]*<h1>Get the reset<\/h1>/);
+    assert.doesNotMatch(html, /<iframe/); // players are added by the app, not the ready-made page
+
+    html = await (await fetch(`${base}/course/flip-resets`)).text();
+    assert.match(html, /<title>Flip Resets \| RL Reps<\/title>/);
+    assert.match(html, /href="\/course\/flip-resets\/get-the-reset"/);
+
+    html = await (await fetch(`${base}/`)).text();
+    assert.match(html, /href="\/course\/aerial-foundations"/);
+
+    html = await (await fetch(`${base}/login`)).text();
+    assert.match(html, /<meta name="robots" content="noindex">/);
+
+    res = await fetch(`${base}/course/nope`);
+    assert.equal(res.status, 404);
+    assert.match(await res.text(), /<script src="\/app.js">/); // the app still loads
+
+    res = await fetch(`${base}/sitemap.xml`);
+    const xml = await res.text();
+    assert.match(xml, /<loc>https:\/\/rlreps\.net\/course\/flip-resets\/get-the-reset<\/loc>/);
+    assert.doesNotMatch(xml, /login/);
+    assert.match(await (await fetch(`${base}/robots.txt`)).text(), /Sitemap: https:\/\/rlreps\.net\/sitemap\.xml/);
+
+    res = await fetch(`${base}/missing.js`);
+    assert.equal(res.status, 404);
   } finally {
     server.close();
   }

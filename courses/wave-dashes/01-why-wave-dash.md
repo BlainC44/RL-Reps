@@ -2,7 +2,7 @@
 
 A **wave dash** is a dodge timed right as your wheels touch the ground, so the car skids forward with extra speed instead of flipping. It costs no boost.
 
-New to it? Learn the basic one first in [Recovery & Movement: The wavedash](#/course/recovery-and-movement/wavedash). This course takes it into games.
+New to it? Learn the basic one first in [Recovery & Movement: The wavedash](/course/recovery-and-movement/wavedash). This course takes it into games.
 
 ![Three panels: wave dash when you land to keep your speed, off the wall to come down fast, and into a shot to hit it harder.](media/wave-dash-explained.svg)
 

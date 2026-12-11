@@ -16,4 +16,4 @@ A **read** is knowing where the ball will go after it hits a wall, before it get
 
 Three drills, in order: **follow your shot** off their backboard, **the double tap**, then **wall bounces** on the side walls and in your own half. Each has a real gameplay video, a "what to press" clip, a step-by-step picture and training packs.
 
-Defending balls that hit *your* backboard has its own course: [Backboard Defense](#/course/backboard-defense/why-the-backboard). Its [Reading the rebound](#/course/backboard-defense/reading-the-rebound) lesson is a good warm-up for this one.
+Defending balls that hit *your* backboard has its own course: [Backboard Defense](/course/backboard-defense/why-the-backboard). Its [Reading the rebound](/course/backboard-defense/reading-the-rebound) lesson is a good warm-up for this one.
