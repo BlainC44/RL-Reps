@@ -2041,6 +2041,729 @@ const AIR_INPUTS = {
     ] },
 };
 
+// ---------- five more courses: backboard reads, pinches, flip resets, wave dashes, demos ----------
+
+// A red opponent car (view from above) and a demo burst.
+const DEFS_TOP_RED = `<defs><g id="tcarRed">
+  <rect x="-13" y="-22" width="26" height="44" rx="6" fill="#ef4444" stroke="#991b1b" stroke-width="1.5"/>
+  <path d="M-10,-10 L10,-10 L8,-2 L-8,-2 Z" fill="${C.glass}"/>
+  <rect x="-9" y="6" width="18" height="8" rx="2" fill="#991b1b"/>
+</g></defs>`;
+const NEW_DEFS = ALL_DEFS + DEFS_TOP_RED;
+function burst(x, y, r = 30) {
+  const pts = [];
+  for (let i = 0; i < 16; i++) {
+    const rr = i % 2 ? r * 0.45 : r;
+    const a = (i * Math.PI) / 8;
+    pts.push(`${r2(x + rr * Math.cos(a))},${r2(y + rr * Math.sin(a))}`);
+  }
+  return `<polygon points="${pts.join(' ')}" fill="#ffd166" stroke="${C.accent}" stroke-width="2.5"/>`;
+}
+// Supersonic trail behind a top-down car at (x, y) turned by a degrees.
+function trail(x, y, a, len = 70) {
+  return `<g transform="translate(${x} ${y}) rotate(${a})"><path d="M-7,22 L-4,${22 + len} M7,22 L4,${22 + len}" stroke="${C.accent}" stroke-width="5" stroke-linecap="round" opacity=".75"/><path d="M0,22 L0,${22 + len * 0.7}" stroke="#ffd166" stroke-width="3" stroke-linecap="round" opacity=".8"/></g>`;
+}
+const tCar = (x, y, a = 0, op = 1, id = 'tcar') => `<g opacity="${op}" transform="translate(${x} ${y}) rotate(${a})"><use href="#${id}"/></g>`;
+const sideCar = (x, y, a = 0, op = 1, flame = false) => `<g opacity="${op}" transform="translate(${x} ${y}) rotate(${a})">${flame ? '<use href="#flame"/>' : ''}<use href="#car"/></g>`;
+const sideBall = (x, y, op = 1) => `<g opacity="${op}" transform="translate(${x} ${y})"><use href="#ball"/></g>`;
+const dashed = (pts, color = C.ball, op = 0.6) => `<polyline points="${pts.map((p) => p.join(',')).join(' ')}" fill="none" stroke="${color}" stroke-width="2" stroke-dasharray="3 7" opacity="${op}"/>`;
+
+// Static top-down picture with numbered moments and a step list underneath.
+function topSteps(m) {
+  const sceneH = 320;
+  const H = sceneH + 16 + m.labels.length * 22;
+  const parts = [topField(sceneH)];
+  if (m.goal) parts.push(topGoal());
+  parts.push(m.body);
+  m.badges.forEach(([x, y], i) => parts.push(badge(x, y, i + 1)));
+  parts.push(`<rect x="0" y="${sceneH}" width="${W}" height="${H - sceneH}" fill="${C.bg}"/>`);
+  m.labels.forEach((l, i) => {
+    const y = sceneH + 22 + i * 22;
+    parts.push(`<circle cx="26" cy="${y - 4}" r="9" fill="${C.accent}"/><text x="26" y="${y}" font-size="11" font-weight="800" text-anchor="middle" fill="#14161c">${i + 1}</text><text x="44" y="${y}" font-size="14" fill="${C.text}">${esc(l)}</text>`);
+  });
+  parts.push(note(W - 12, H - 8, 'View from above · simplified illustration', 'end', C.muted, 11, 400));
+  return svgDoc(W, H, NEW_DEFS, parts.join('\n'), `${m.title}: step by step`);
+}
+
+// --- overview diagrams (read-first units) ---
+function backboardReadsExplained() {
+  const H = 300;
+  const parts = [ground(H), backboardDecor(),
+    dashed([[150, 214], [300, 150], [450, 104], [582, 70]], C.ball, 0.8),
+    dashed([[582, 70], [520, 104], [470, 150], [440, 210]], C.accent, 0.9),
+    sideBall(150, 214),
+    `<g transform="translate(582 70)"><circle r="22" fill="none" stroke="${C.accent}" stroke-width="2.5" stroke-dasharray="4 4"/></g>`,
+    `<path d="M560,52 L590,40 M560,88 L590,100" stroke="${C.muted}" stroke-width="1.5"/>`,
+    sideCar(330, CAR_Y, 0, 0.9),
+    `<ellipse cx="440" cy="206" rx="46" ry="24" fill="${C.good}" opacity=".14" stroke="${C.good}" stroke-dasharray="4 4"/>`,
+    badge(548, 36, 1), badge(530, 132, 2), badge(388, 206, 3),
+    badge(30, 82, 1), note(46, 86, 'Angle in = angle out: it comes back like a mirror', 'start', C.text, 13, 600),
+    badge(30, 108, 2), note(46, 112, 'It comes off slower and lower than it went in', 'start', C.text, 13, 600),
+    badge(30, 134, 3), note(46, 138, 'Be where it drops: that is your next touch', 'start', C.good, 13, 700),
+    note(20, 26, 'Reading the backboard', 'start', C.text, 15, 800),
+    note(20, 46, 'Watch the ball hit the wall, then go.', 'start', C.muted, 12, 400),
+    note(W - 12, H - 10, 'Side view · simplified illustration', 'end', C.muted, 11, 400),
+  ];
+  return svgDoc(W, H, DEFS_SIDE, parts.join('\n'), 'How the ball comes off the backboard');
+}
+
+function pinchExplained() {
+  const H = 300;
+  const parts = [ground(H), wallDecor(),
+    dashed([[582, 214], [540, 160], [480, 110], [420, 80]], C.good, 0.9),
+    sideCar(533, CAR_Y, 0, 1, true),
+    `<path d="M460,232 h-34 M462,244 h-46 M460,256 h-30" stroke="${C.text}" stroke-width="3" stroke-linecap="round" opacity=".6"/>`,
+    sideBall(582, BALL_Y),
+    `<path d="M566,226 l-10,-12 M574,222 l-4,-16 M592,222 l4,-16" stroke="#ffd166" stroke-width="3" stroke-linecap="round"/>`,
+    badge(268, 178, 1), note(284, 182, 'Ball trapped between', 'start', C.text, 13, 700), note(284, 200, 'your car and the wall (or floor)', 'start', C.text, 13, 500),
+    badge(210, 118, 2), note(226, 122, 'Squeezed: it fires off fast', 'start', C.good, 13, 700),
+    badge(46, 236, 3), note(62, 240, 'Arrive at full speed, nose first', 'start', C.text, 13, 600),
+    note(20, 26, 'What a pinch is', 'start', C.text, 15, 800),
+    note(20, 46, 'Two surfaces squeeze the ball at once.', 'start', C.muted, 12, 400),
+    note(W - 12, H - 10, 'Side view · simplified illustration', 'end', C.muted, 11, 400),
+  ];
+  return svgDoc(W, H, DEFS_SIDE, parts.join('\n'), 'What a pinch is');
+}
+
+function flipResetExplained() {
+  const H = 300;
+  const cx = 290;
+  const cy = 176;
+  const parts = [ground(H),
+    dashed([[110, CAR_Y], [170, 220], [230, 196], [cx, cy]], C.muted, 0.8),
+    sideCar(cx, cy, 180, 1, false),
+    sideBall(cx + 2, cy - 34),
+    `<circle cx="${cx - 23}" cy="${cy - 14}" r="5" fill="${C.good}"/><circle cx="${cx + 24}" cy="${cy - 14}" r="5" fill="${C.good}"/>`,
+    `<path d="M${cx - 50},${cy - 34} l-14,-6 M${cx + 50},${cy - 34} l14,-6 M${cx - 46},${cy - 50} l-10,-12 M${cx + 46},${cy - 50} l10,-12" stroke="#ffd166" stroke-width="3" stroke-linecap="round"/>`,
+    badge(370, 120, 1), note(386, 116, 'All four wheels touch the ball', 'start', C.text, 13, 700), note(386, 134, '(the car is upside down under it)', 'start', C.muted, 12, 400),
+    badge(370, 170, 2), note(386, 174, 'You get your flip back', 'start', C.good, 13, 700),
+    badge(370, 210, 3), note(386, 214, 'Later: flip into the ball for a shot', 'start', C.text, 13, 600),
+    note(20, 26, 'What a flip reset is', 'start', C.text, 15, 800),
+    note(20, 46, 'Touching the ball with your wheels counts like landing.', 'start', C.muted, 12, 400),
+    note(W - 12, H - 10, 'Side view · simplified illustration', 'end', C.muted, 11, 400),
+  ];
+  return svgDoc(W, H, DEFS_SIDE, parts.join('\n'), 'What a flip reset is');
+}
+
+function waveDashExplained() {
+  const H = 280;
+  const pw = W / 3;
+  const panel = (i, title, sub, inner) => {
+    const px = i * pw;
+    return `<rect x="${px + 6}" y="6" width="${pw - 12}" height="${H - 12}" rx="12" fill="#151923" stroke="#2a2f3b"/>
+      <text x="${px + pw / 2}" y="32" font-size="14" font-weight="700" text-anchor="middle" fill="${C.text}">${esc(title)}</text>
+      <rect x="${px + 7}" y="196" width="${pw - 14}" height="${H - 203 - 40}" fill="${C.turf}"/><line x1="${px + 7}" x2="${px + pw - 7}" y1="196" y2="196" stroke="${C.turfLine}" stroke-width="2"/>
+      <g transform="translate(${px} 0)">${inner}</g>
+      <text x="${px + pw / 2}" y="${H - 20}" font-size="12" font-weight="700" text-anchor="middle" fill="${C.accent}">${esc(sub)}</text>`;
+  };
+  const dust = (x, y) => `<g fill="#6b7280"><circle cx="${x - 10}" cy="${y - 4}" r="6" opacity=".6"/><circle cx="${x}" cy="${y - 8}" r="8" opacity=".5"/><circle cx="${x + 10}" cy="${y - 3}" r="5" opacity=".6"/></g>`;
+  const lines = (x, y) => `<path d="M${x},${y - 18} h-26 M${x + 2},${y - 8} h-34 M${x},${y + 2} h-22" stroke="${C.text}" stroke-width="3" stroke-linecap="round" opacity=".6"/>`;
+  const k = 0.75;
+  const car = (x, y, a, op = 1) => `<g opacity="${op}" transform="translate(${x} ${y}) scale(${k}) rotate(${a})"><use href="#car"/></g>`;
+  const body = [
+    panel(0, 'Landing', 'keep your speed', `${dashed([[40, 70], [80, 120], [100, 170]], C.muted, 0.7)}${car(60, 92, 20, 0.4)}${dust(96, 196)}${car(128, 187, 0)}${lines(90, 187)}`),
+    panel(1, 'Off the wall', 'come down fast', `<rect x="${pw - 34}" y="40" width="27" height="156" fill="#1c2a22"/><line x1="${pw - 34}" x2="${pw - 34}" y1="40" y2="196" stroke="${C.turfLine}" stroke-width="3"/>${car(pw - 46, 90, -90, 0.4)}${dashed([[pw - 50, 110], [pw - 80, 160], [pw - 100, 186]], C.muted, 0.7)}${dust(pw - 90, 196)}${car(pw - 130, 187, 0)}<g transform="translate(${pw - 130} 187) scale(-1 1)">${lines(-28, 0)}</g>`),
+    panel(2, 'Into a shot', 'hit it harder', `${car(54, 187, 0)}${lines(26, 187)}${dust(36, 196)}<g transform="translate(150 178) scale(.8)"><use href="#ball"/></g>${arrowTo(90, 160, 136, 160, C.good)}`),
+  ].join('\n');
+  return svgDoc(W, H, ALL_DEFS, body, 'Where wave dashes help: landing, off the wall, into shots');
+}
+
+function demoExplained() {
+  const H = 336;
+  const parts = [topField(H), `<line x1="320" x2="320" y1="0" y2="${H}" stroke="${C.bg}" stroke-width="6"/>`,
+    note(160, 28, 'Bump', 'middle', C.text, 15, 700), note(160, 46, 'not supersonic', 'middle', C.muted, 12, 400),
+    note(480, 28, 'Demolition', 'middle', C.text, 15, 700), note(480, 46, 'supersonic + front of your car', 'middle', C.muted, 12, 400),
+    tCar(160, 236, 0), `<path d="M160,212 L160,176" stroke="${C.text}" stroke-width="2" stroke-dasharray="4 6" opacity=".5"/>`,
+    tCar(170, 140, 90, 0.4, 'tcarRed'), tCar(240, 112, 120, 1, 'tcarRed'), arrowTo(192, 132, 222, 118),
+    note(160, 318, 'They fly away but stay in the game', 'middle', C.text, 12, 600),
+    trail(480, 236, 0, 36), tCar(480, 236, 0), `<path d="M480,212 L480,176" stroke="${C.text}" stroke-width="2" stroke-dasharray="4 6" opacity=".5"/>`,
+    burst(480, 140, 34), tCar(480, 140, 90, 0.35, 'tcarRed'),
+    note(530, 128, 'out for', 'start', C.accent, 12, 700), note(530, 144, '3 seconds', 'start', C.accent, 12, 700),
+    note(480, 318, 'They respawn back at their goal', 'middle', C.text, 12, 600),
+    note(W - 12, H - 6, 'View from above · simplified', 'end', C.muted, 10, 400),
+  ];
+  return svgDoc(W, H, NEW_DEFS, parts.join('\n'), 'A bump and a demolition');
+}
+
+// --- step pictures: side-view scenes (sceneSteps) ---
+const FIVE_SCENES = {
+  'backboard-reads/follow-your-shot': {
+    title: 'Follow your shot off the backboard',
+    D: 3.4,
+    car: track([
+      [0, { x: 120, y: CAR_Y, a: 0 }],
+      [1.0, { x: 220 }],
+      [1.2, { x: 250, y: 228, a: -15 }, 'out'],
+      [1.6, { x: 280, y: CAR_Y, a: 0 }, 'in'],
+      [2.6, { x: 440 }],
+      [2.9, { x: 462, y: 206, a: -22 }, 'out'],
+    ]),
+    ball: track([
+      [0, { x: 292, y: 212 }],
+      [1.2, {}],
+      [2.0, { x: 582, y: 90 }, 'out'],
+      [2.9, { x: 500, y: 176 }, 'in'],
+      [3.4, { x: 600, y: 150 }, 'out'],
+    ]),
+    ballPath: [1.2, 2.9],
+    boost: [[0.3, 1.0]],
+    steps: [
+      { label: 'Shoot it high at the backboard', from: 0, to: 1.3 },
+      { label: 'Land and watch it hit', from: 1.3, to: 2.0 },
+      { label: 'Drive to where it will drop', from: 2.0, to: 2.6 },
+      { label: 'Jump and meet it', from: 2.6, to: 3.4 },
+    ],
+    frames: [
+      { t: 1.2, label: 'Shoot it high at their backboard', badge: [-30, -44] },
+      { t: 2.0, label: 'Watch it hit, then drive to where it will drop', badge: [-10, -44] },
+      { t: 2.9, label: 'Jump and meet it before the defender does', badge: [-44, -10] },
+    ],
+    inputs: {
+      stick: [[0, { x: 0, y: 0 }], [1.1, {}], [1.15, { y: 0.4 }], [1.3, {}], [1.4, { y: 0 }], [2.7, {}], [2.75, { y: 0.5 }], [2.95, {}], [3.05, { y: 0 }]],
+      buttons: [{ label: 'Throttle', on: [[0, 1.1], [1.6, 2.7]] }, { label: 'Boost', on: [[0.3, 1.0]] }, { label: 'Jump', on: [[1.1, 1.25], [2.7, 2.9]] }],
+      notes: [
+        { from: 0, to: 1.3, text: 'Boost in, jump, hit it high' },
+        { from: 1.3, to: 2.0, text: 'Hands steady: watch it hit' },
+        { from: 2.0, to: 2.7, text: 'Throttle to the drop spot' },
+        { from: 2.7, to: 3.4, text: 'Jump, tilt back a little, hit it' },
+      ],
+    },
+  },
+  'backboard-reads/double-tap': {
+    title: 'The double tap',
+    D: 3.2,
+    car: track([
+      [0, { x: 300, y: CAR_Y, a: 0 }],
+      [0.4, { x: 320, y: 210, a: -45 }, 'out'],
+      [1.4, { x: 400, y: 130, a: -35 }],
+      [1.9, { x: 455, y: 126, a: -20 }],
+      [2.4, { x: 500, y: 135, a: -5 }],
+      [2.8, { x: 530, y: 170, a: 10 }],
+    ]),
+    ball: track([
+      [0, { x: 340, y: 60 }],
+      [1.4, { x: 438, y: 104 }],
+      [1.9, { x: 582, y: 70 }, 'out'],
+      [2.4, { x: 540, y: 122 }],
+      [2.9, { x: 618, y: 226 }, 'in'],
+    ]),
+    ballPath: [1.4, 2.9],
+    boost: [[0.3, 1.4], [1.9, 2.3]],
+    steps: [
+      { label: 'Fast aerial up with the ball', from: 0, to: 1.3 },
+      { label: 'First touch: into the backboard', from: 1.3, to: 1.6 },
+      { label: 'Stay on its path, read the bounce', from: 1.6, to: 2.3 },
+      { label: 'Second touch: down into the net', from: 2.3, to: 3.2 },
+    ],
+    frames: [
+      { t: 0.4, label: 'Fast aerial up toward the ball', showBall: false, badge: [-10, -50] },
+      { t: 1.4, label: 'First touch: push it into the backboard', badge: [-44, 10] },
+      { t: 1.9, label: 'Stay on the ball’s path while it hits the wall', badge: [0, -46] },
+      { t: 2.4, label: 'Second touch: hit it down under the crossbar', badge: [10, 46] },
+    ],
+    inputs: {
+      stick: [[0, { x: 0, y: 0 }], [0.05, { y: 1 }], [0.5, {}], [0.6, { y: 0.3 }], [1.4, {}], [1.5, { y: 0 }], [2.25, {}], [2.35, { y: -0.4 }], [2.5, {}], [2.6, { y: 0 }]],
+      buttons: [{ label: 'Jump', on: [[0, 0.2], [0.3, 0.38]] }, { label: 'Boost', on: [[0.3, 1.4], [1.9, 2.3]] }],
+      notes: [
+        { from: 0, to: 0.6, text: 'Fast aerial: jump, stick back, jump' },
+        { from: 0.6, to: 1.5, text: 'Aim your nose at the ball' },
+        { from: 1.5, to: 2.3, text: 'Short boost: follow the ball’s path' },
+        { from: 2.3, to: 3.2, text: 'Nose down: hit it toward the net' },
+      ],
+    },
+  },
+  'backboard-reads/wall-bounces': {
+    title: 'Reading wall bounces',
+    D: 3.4,
+    decor: wallDecor(),
+    car: track([
+      [0, { x: 300, y: CAR_Y, a: 0 }],
+      [1.5, {}],
+      [2.3, { x: 430 }],
+      [2.6, { x: 452, y: 206, a: -25 }, 'out'],
+    ]),
+    ball: track([
+      [0, { x: 120, y: 180 }],
+      [1.3, { x: 582, y: 70 }, 'out'],
+      [2.6, { x: 492, y: 172 }, 'in'],
+      [3.2, { x: 250, y: 80 }, 'out'],
+    ]),
+    ballPath: [0, 2.6],
+    steps: [
+      { label: 'Watch its speed and height', from: 0, to: 1.3 },
+      { label: 'It bounces back like a mirror', from: 1.3, to: 1.6 },
+      { label: 'Move under where it will drop', from: 1.6, to: 2.4 },
+      { label: 'Jump and hit it back out', from: 2.4, to: 3.4 },
+    ],
+    frames: [
+      { t: 0.8, label: 'Watch how fast and high it flies at the wall', badge: [100, -170] },
+      { t: 1.3, label: 'It comes off at the mirror angle, a bit slower', showBall: true, badge: [256, -136] },
+      { t: 2.2, label: 'Move under where it will drop, don’t chase it', showBall: false, badge: [0, -44] },
+      { t: 2.6, label: 'Jump and hit it back out', badge: [-46, 0] },
+    ],
+    inputs: {
+      stick: [[0, { x: 0, y: 0 }], [2.4, {}], [2.45, { y: 0.5 }], [2.65, {}], [2.75, { y: 0 }]],
+      buttons: [{ label: 'Throttle', on: [[1.6, 2.4]] }, { label: 'Jump', on: [[2.4, 2.6]] }],
+      notes: [
+        { from: 0, to: 1.6, text: 'Don’t move yet: watch it hit' },
+        { from: 1.6, to: 2.4, text: 'Throttle to the drop spot' },
+        { from: 2.4, to: 3.4, text: 'Jump, tilt back, hit it away' },
+      ],
+    },
+  },
+  'pinches/wall-pinch': {
+    title: 'The wall pinch',
+    D: 3,
+    decor: wallDecor(),
+    car: track([
+      [0, { x: 150, y: CAR_Y, a: 0 }],
+      [1.6, { x: 528 }],
+      [1.75, { x: 540 }],
+    ]),
+    ball: track([
+      [0, { x: 330, y: BALL_Y }],
+      [1.6, { x: 570 }],
+      [1.75, { x: 582 }],
+      [2.6, { x: 330, y: 30 }, 'out'],
+    ]),
+    ballPath: [0, 2.6],
+    boost: [[0.2, 1.75]],
+    steps: [
+      { label: 'Ball rolling into the wall', from: 0, to: 1.0 },
+      { label: 'Full speed behind it', from: 1.0, to: 1.6 },
+      { label: 'Hit it as it touches the wall', from: 1.6, to: 1.8 },
+      { label: 'Pinched: it fires off the wall', from: 1.8, to: 3 },
+    ],
+    frames: [
+      { t: 0.5, label: 'Ball rolling into the wall, you right behind it', badge: [0, -44] },
+      { t: 1.3, label: 'Full boost: you need lots of speed', badge: [0, -44] },
+      { t: 1.75, label: 'Hit it with your nose right as it touches the wall', badge: [-30, -50] },
+      { t: 2.3, label: 'Squeezed between you and the wall: it fires out', showBall: true, badge: [-180, -160] },
+    ],
+    inputs: {
+      stick: [[0, { x: 0, y: 0 }], [0.6, { x: 0.15 }], [1.2, { x: 0 }]],
+      buttons: [{ label: 'Throttle', on: [[0, 1.9]] }, { label: 'Boost', on: [[0.2, 1.75]] }],
+      notes: [
+        { from: 0, to: 1.0, text: 'Line up straight behind the ball' },
+        { from: 1.0, to: 1.6, text: 'Full throttle + boost' },
+        { from: 1.6, to: 1.8, text: 'No jump: drive your nose into it' },
+        { from: 1.8, to: 3, text: 'Let go and watch it fly' },
+      ],
+    },
+  },
+  'pinches/ground-pinch': {
+    title: 'The ground pinch',
+    D: 3,
+    decor: '',
+    car: track([
+      [0, { x: 100, y: CAR_Y, a: 0 }],
+      [0.8, { x: 165, y: 175, a: -40 }, 'out'],
+      [1.6, { x: 282, y: 196, a: 25 }],
+      [1.8, { x: 312, y: 224, a: 70 }],
+      [2.1, { x: 340, y: CAR_Y, a: 0 }],
+    ]),
+    ball: track([
+      [0, { x: 205, y: 120 }],
+      [0.8, { x: 215, y: 120 }],
+      [1.6, { x: 330, y: 214 }, 'in'],
+      [1.85, { x: 346, y: BALL_Y }],
+      [2.6, { x: 640, y: 60 }, 'out'],
+    ]),
+    ballPath: [0.8, 2.6],
+    boost: [[0.6, 1.0], [1.4, 1.6]],
+    steps: [
+      { label: 'Pop it up and follow it', from: 0, to: 0.9 },
+      { label: 'Bring it down, car above it', from: 0.9, to: 1.6 },
+      { label: 'Front flip as it meets the floor', from: 1.6, to: 1.9 },
+      { label: 'Pinched: it fires away', from: 1.9, to: 3 },
+    ],
+    frames: [
+      { t: 0.8, label: 'Pop the ball up and follow it into the air', badge: [-40, -20] },
+      { t: 1.6, label: 'Bring it back down with your car above and behind it', badge: [-50, -10] },
+      { t: 1.8, label: 'Front flip into it right as it meets the floor', badge: [40, -40] },
+      { t: 2.4, label: 'Squeezed between your car and the floor: it fires away', showBall: true, badge: [70, 6] },
+    ],
+    inputs: {
+      stick: [[0, { x: 0, y: 0 }], [0.5, {}], [0.55, { y: 1 }], [0.9, {}], [1.0, { y: -0.5 }], [1.6, {}], [1.65, { y: -1 }], [1.9, {}], [2.0, { y: 0 }]],
+      buttons: [{ label: 'Throttle', on: [[0, 0.5]] }, { label: 'Jump', on: [[0.5, 0.7], [1.65, 1.75]] }, { label: 'Boost', on: [[0.6, 1.0], [1.4, 1.6]] }],
+      notes: [
+        { from: 0, to: 0.9, text: 'Jump with the ball, nose up' },
+        { from: 0.9, to: 1.6, text: 'Nose down: ride it back to the floor' },
+        { from: 1.6, to: 1.9, text: 'Boost, then stick forward + jump' },
+        { from: 1.9, to: 3, text: 'Land and follow it' },
+      ],
+    },
+  },
+  'pinches/kuxir-pinch': {
+    title: 'The Kuxir pinch',
+    D: 3.2,
+    decor: wallDecor(),
+    car: track([
+      [0, { x: 400, y: CAR_Y, a: 0 }],
+      [0.9, { x: 560 }],
+      [1.1, { x: ON_WALL_X, y: 220, a: -90 }],
+      [1.9, { y: 140 }],
+      [2.1, { x: 562, y: 120, a: -60 }],
+      [2.25, { x: 574, y: 104, a: -115 }],
+    ]),
+    ball: track([
+      [0, { x: 500, y: BALL_Y }],
+      [0.9, { x: 582, y: 214 }],
+      [1.9, { x: 582, y: 100 }],
+      [2.2, { x: 582, y: 82 }],
+      [3.0, { x: 220, y: 40 }, 'out'],
+    ]),
+    ballPath: [0, 3.0],
+    boost: [[0.2, 0.9], [1.95, 2.2]],
+    steps: [
+      { label: 'Follow the ball onto the wall', from: 0, to: 1.1 },
+      { label: 'Drive up just under it', from: 1.1, to: 1.9 },
+      { label: 'Jump off, turn back to the wall', from: 1.9, to: 2.15 },
+      { label: 'Pinch it: it fires out', from: 2.15, to: 3.2 },
+    ],
+    frames: [
+      { t: 0.6, label: 'Follow the ball onto the wall', badge: [0, -44] },
+      { t: 1.6, label: 'Drive up the wall just under it', showBall: false, badge: [-50, 0] },
+      { t: 2.1, label: 'Jump off, air roll and turn your nose back to the wall', badge: [-80, 40] },
+      { t: 2.25, label: 'Pinch it into the wall: it fires out', badge: [-80, -10] },
+    ],
+    inputs: {
+      stick: [[0, { x: 0, y: 0 }], [1.9, {}], [1.95, { x: -0.8, y: 0.3 }], [2.25, {}], [2.35, { x: 0, y: 0 }]],
+      buttons: [{ label: 'Throttle', on: [[0, 1.95]] }, { label: 'Boost', on: [[0.2, 0.9], [1.95, 2.2]] }, { label: 'Jump', on: [[1.9, 2.0]] }, { label: 'Air roll', on: [[1.95, 2.25]] }],
+      notes: [
+        { from: 0, to: 1.1, text: 'Boost after the ball onto the wall' },
+        { from: 1.1, to: 1.9, text: 'Throttle: stay just under it' },
+        { from: 1.9, to: 2.25, text: 'Jump, air roll back into the wall + boost' },
+        { from: 2.25, to: 3.2, text: 'Let go: the pinch does the work' },
+      ],
+    },
+  },
+  'flip-resets/reset-shots': {
+    title: 'Flip reset shots',
+    D: 3.4,
+    car: track([
+      [0, { x: 160, y: 170, a: -50 }],
+      [1.2, { x: 300, y: 110, a: -120 }],
+      [1.6, { x: 340, y: 100, a: -180 }],
+      [2.3, { x: 430, y: 130, a: -20 }],
+      [2.6, { x: 460, y: 132, a: 30 }],
+    ]),
+    ball: track([
+      [0, { x: 195, y: 125 }],
+      [1.6, { x: 342, y: 64 }],
+      [2.6, { x: 500, y: 122 }, 'in'],
+      [3.2, { x: 620, y: 226 }, 'in'],
+    ]),
+    ballPath: [0, 3.2],
+    boost: [[0.2, 0.5], [0.9, 1.2], [1.9, 2.2]],
+    extras: `<g opacity=".4" transform="translate(560 ${CAR_Y}) scale(-1 1)"><use href="#car"/></g><text x="560" y="${CAR_Y + 34}" font-size="11" text-anchor="middle" fill="${C.ghost}">defender</text>`,
+    steps: [
+      { label: 'Air dribble it toward goal', from: 0, to: 1.0 },
+      { label: 'Turn your wheels into it: reset', from: 1.0, to: 1.7 },
+      { label: 'Look at the defender', from: 1.7, to: 2.4 },
+      { label: 'Flip into the ball: shot', from: 2.4, to: 3.4 },
+    ],
+    frames: [
+      { t: 0, label: 'Air dribble the ball toward their goal', badge: [-40, 10] },
+      { t: 1.6, label: 'Roll so your wheels face it, touch it: reset', badge: [-10, 44] },
+      { t: 2.3, label: 'Look at the defender and pick your moment', showBall: false, badge: [-40, 30] },
+      { t: 2.6, label: 'Flip into the ball: a shot they can’t time', badge: [10, 44] },
+    ],
+    inputs: {
+      stick: [[0, { x: 0, y: 0.3 }], [1.0, {}], [1.1, { y: 1 }], [1.6, {}], [1.7, { y: -0.3 }], [2.4, {}], [2.45, { y: -1 }], [2.65, {}], [2.75, { y: 0 }]],
+      buttons: [{ label: 'Boost', on: [[0.2, 0.5], [0.9, 1.2], [1.9, 2.2]] }, { label: 'Air roll', on: [[1.0, 1.6]] }, { label: 'Jump', on: [[2.45, 2.55]] }],
+      notes: [
+        { from: 0, to: 1.0, text: 'Boost taps: carry the ball' },
+        { from: 1.0, to: 1.7, text: 'Stick back + air roll: wheels to the ball' },
+        { from: 1.7, to: 2.45, text: 'Get your nose back toward the ball' },
+        { from: 2.45, to: 3.4, text: 'Stick forward + jump: flip into it' },
+      ],
+    },
+  },
+  'wave-dashes/wall-dash': {
+    title: 'The wall dash',
+    D: 3,
+    decor: wallDecor(),
+    car: track([
+      [0, { x: 480, y: CAR_Y, a: 0 }],
+      [0.6, { x: 560 }],
+      [0.8, { x: ON_WALL_X, y: 220, a: -90 }],
+      [1.2, { x: 574, y: 168, a: -78 }, 'out'],
+      [1.35, { x: ON_WALL_X, y: 140, a: -90 }],
+      [1.9, { y: 70 }, 'out'],
+      [2.0, { x: 576, y: 58, a: -78 }],
+      [2.15, { x: ON_WALL_X, y: 40, a: -90 }],
+    ]),
+    steps: [
+      { label: 'Drive onto the wall', from: 0, to: 0.9 },
+      { label: 'Small hop off the wall', from: 0.9, to: 1.25 },
+      { label: 'Dodge as your wheels touch', from: 1.25, to: 1.45 },
+      { label: 'Repeat to climb faster', from: 1.45, to: 3 },
+    ],
+    frames: [
+      { t: 0.8, label: 'Drive onto the wall', badge: [-50, 0] },
+      { t: 1.2, label: 'Tiny hop: your wheels leave the wall', badge: [-56, 6] },
+      { t: 1.35, label: 'Dodge forward as your wheels touch the wall', badge: [-50, 0] },
+      { t: 2.15, label: 'Hop and dodge again: each dash adds speed', badge: [-50, 0] },
+    ],
+    inputs: {
+      stick: [[0, { x: 0, y: 0 }], [0.9, {}], [1.0, { y: 0.3 }], [1.25, {}], [1.3, { y: -1 }], [1.45, {}], [1.55, { y: 0 }], [1.9, {}], [1.95, { y: 0.3 }], [2.1, {}], [2.12, { y: -1 }], [2.25, {}], [2.3, { y: 0 }]],
+      buttons: [{ label: 'Throttle', on: [[0, 3]] }, { label: 'Jump', on: [[0.9, 0.97], [1.3, 1.38], [1.9, 1.97], [2.12, 2.2]] }],
+      notes: [
+        { from: 0, to: 0.9, text: 'Throttle onto the wall' },
+        { from: 0.9, to: 1.25, text: 'Tap jump: a tiny hop' },
+        { from: 1.25, to: 1.5, text: 'Stick forward + jump as you land' },
+        { from: 1.5, to: 3, text: 'Keep throttle, hop and dash again' },
+      ],
+    },
+  },
+};
+
+// --- step pictures: side-view strips (sideSteps) ---
+const FIVE_MOVES = {
+  'flip-resets/get-the-reset': {
+    title: 'Getting the reset',
+    D: 3.2,
+    camTop: 100,
+    car: track([
+      [0, { x: 120, y: CAR_Y, a: 0 }],
+      [0.8, { x: 220 }],
+      [1.1, { x: 245, y: 200, a: -60 }, 'out'],
+      [2.0, { x: 330, y: 110, a: -100 }],
+      [2.6, { x: 380, y: 82, a: -170 }],
+      [2.8, { x: 390, y: 80, a: -180 }],
+    ]),
+    ball: track([[0, { x: 392, y: 46 }]]),
+    boost: [[1.1, 2.6]],
+    frames: [
+      { t: 1.1, label: 'Jump and fly up at the ball' },
+      { t: 2.1, label: 'Rotate as you get close' },
+      { t: 2.8, label: 'Wheels touch it: reset!' },
+    ],
+  },
+  'flip-resets/flip-into-the-ball': {
+    title: 'Using the flip',
+    D: 2.4,
+    camTop: 100,
+    car: track([
+      [0, { x: 200, y: 100, a: -175 }],
+      [0.6, { x: 240, y: 112, a: -60 }],
+      [1.2, { x: 285, y: 120, a: -15 }],
+      [1.4, { x: 318, y: 120, a: 25 }],
+      [1.65, { x: 345, y: 124, a: 330 }],
+    ]),
+    ball: track([[0, { x: 205, y: 64 }], [1.45, { x: 360, y: 104 }], [2.2, { x: 640, y: 60 }, 'out']]),
+    frames: [
+      { t: 0, label: 'Reset: wheels on the ball' },
+      { t: 0.9, label: 'Nose back to the ball, wait' },
+      { t: 1.45, label: 'Flip into it' },
+      { t: 1.9, label: 'It flies off hard' },
+    ],
+  },
+  'wave-dashes/land-from-the-air': {
+    title: 'Wave dash when you land',
+    D: 2.4,
+    car: track([
+      [0, { x: 120, y: 80, a: 20 }],
+      [0.8, { x: 200, y: 170, a: 0 }, 'in'],
+      [1.1, { x: 230, y: 228, a: -10 }, 'in'],
+      [1.2, { x: 245, y: CAR_Y, a: 0 }],
+      [2.0, { x: 420 }, 'out'],
+    ]),
+    frames: [
+      { t: 0.5, label: 'Coming down: wheels to the floor' },
+      { t: 1.05, label: 'Nose up a little' },
+      { t: 1.2, label: 'Dodge as the back wheels touch', fx: 'dust' },
+      { t: 1.7, label: 'Skid away with speed', fx: 'speed' },
+    ],
+  },
+  'wave-dashes/wave-dash-shots': {
+    title: 'Wave dash into a shot',
+    D: 2.6,
+    car: track([
+      [0, { x: 80, y: CAR_Y, a: 0 }],
+      [0.6, { x: 160 }],
+      [0.85, { x: 190, y: 226, a: -6 }, 'out'],
+      [1.1, { x: 220, y: 244, a: -10 }, 'in'],
+      [1.2, { x: 235, y: CAR_Y, a: 0 }],
+      [1.75, { x: 370 }],
+      [1.95, { x: 395, y: 236, a: 45 }],
+    ]),
+    ball: track([[0, { x: 434, y: BALL_Y }], [1.95, {}], [2.6, { x: 660, y: 150 }, 'out']]),
+    frames: [
+      { t: 0.85, label: 'Small hop toward the ball' },
+      { t: 1.2, label: 'Wave dash: extra speed', fx: 'dust' },
+      { t: 1.95, label: 'Flip into the ball with it' },
+    ],
+  },
+};
+
+// --- step pictures: top-down (demos) ---
+function hitADemo() {
+  return topSteps({
+    title: 'Hitting a demo',
+    body: [
+      dashed([[140, 300], [220, 200], [292, 112]], C.text, 0.35),
+      dashed([[200, 86], [300, 86], [420, 86]], '#ef4444', 0.5),
+      tCar(140, 296, 38, 0.4),
+      tCar(212, 206, 38, 0.7),
+      trail(284, 118, 38, 60), tCar(284, 118, 38),
+      tCar(200, 86, 90, 0.35, 'tcarRed'), burst(310, 86, 28), tCar(310, 86, 90, 0.5, 'tcarRed'),
+      note(240, 300, 'just under supersonic', 'start', C.muted, 12, 400),
+      note(260, 214, 'boost now', 'start', C.accent, 12, 700),
+      note(350, 124, 'front of your car hits them', 'start', C.good, 12, 700),
+      note(424, 80, 'their path', 'start', '#ef4444', 12, 400),
+    ].join('\n'),
+    badges: [[106, 286], [178, 196], [254, 140]],
+    labels: [
+      'Build speed but stay just under supersonic',
+      'Line up where they are going, then boost',
+      'Hit them with the front of your car while supersonic',
+    ],
+  });
+}
+
+function demoWithAPurpose() {
+  return topSteps({
+    title: 'A demo that helps your team',
+    goal: true,
+    body: [
+      tCar(320, 64, 180, 0.35, 'tcarRed'), burst(320, 64, 26), note(372, 62, 'their keeper', 'start', '#ef4444', 12, 600),
+      tCar(200, 240, 10), `<g transform="translate(206 204)"><use href="#tball"/></g>`, note(150, 280, 'teammate with the ball', 'middle', C.text, 12, 400),
+      arrowTo(210, 188, 300, 52),
+      dashed([[500, 300], [430, 190], [340, 90]], C.text, 0.35),
+      tCar(500, 296, -35, 0.45), trail(420, 180, -35, 50), tCar(420, 180, -35),
+      note(530, 300, 'you', 'start', C.text, 12, 700),
+    ].join('\n'),
+    badges: [[160, 210], [460, 170], [292, 96], [256, 120]],
+    labels: [
+      'Your teammate has the ball, the keeper is in net',
+      'You go at the keeper: supersonic, front first',
+      'Demo: the net is empty for 3 seconds',
+      'Your teammate shoots into the empty net',
+    ],
+  });
+}
+
+function avoidDemos() {
+  return topSteps({
+    title: 'Avoiding a demo',
+    body: [
+      dashed([[320, 30], [320, 250], [320, 300]], '#ef4444', 0.5),
+      trail(320, 100, 180, 50), tCar(320, 100, 180, 1, 'tcarRed'), note(344, 92, 'attacker at supersonic', 'start', '#ef4444', 12, 600),
+      tCar(320, 250, 0, 0.35), note(290, 290, 'where you were', 'end', C.muted, 12, 400),
+      `<path d="M320,236 C320,214 360,206 420,214" fill="none" stroke="${C.good}" stroke-width="3" stroke-dasharray="6 6"/>`,
+      tCar(440, 216, 60), note(470, 190, 'step aside late', 'start', C.good, 12, 700),
+      `<path d="M300,160 a30,30 0 1 0 40,0" fill="none" stroke="${C.text}" stroke-width="2" opacity=".5"/>`,
+    ].join('\n'),
+    badges: [[290, 70], [286, 250], [440, 250]],
+    labels: [
+      'Check your surroundings: who is coming at you?',
+      'Don’t move early: they can still turn',
+      'Last moment: jump, turn or dodge out of their path',
+    ],
+  });
+}
+
+// --- what to press (inputsClip specs) for the strips and top-down pictures ---
+const FIVE_INPUTS = {
+  'flip-resets/get-the-reset': { title: 'Getting the reset', D: 3.2, slow: 1.5,
+    steps: [
+      { label: 'Jump and fly up', from: 0.8, to: 1.6 },
+      { label: 'Roll your wheels to the ball', from: 1.6, to: 2.6 },
+      { label: 'Touch it with all four', from: 2.6, to: 3.2 },
+    ],
+    stick: [[0, { x: 0, y: 0 }], [0.8, {}], [0.85, { y: 1 }], [1.6, {}], [1.7, { x: 0.6, y: 1 }], [2.6, {}], [2.7, { x: 0, y: 0.2 }]],
+    buttons: [{ label: 'Throttle', on: [[0, 0.8]] }, { label: 'Jump', on: [[0.8, 1.0], [1.08, 1.15]] }, { label: 'Boost', on: [[1.1, 2.6]] }, { label: 'Air roll', on: [[1.7, 2.6]] }],
+    notes: [
+      { from: 0.8, to: 1.6, text: 'Fast aerial up at the ball' },
+      { from: 1.6, to: 2.6, text: 'Stick back + air roll: wheels toward it' },
+      { from: 2.6, to: 3.2, text: 'Soft touch: no flip needed' },
+    ] },
+  'flip-resets/flip-into-the-ball': { title: 'Using the flip', D: 2.4, slow: 1.5,
+    steps: [
+      { label: 'Reset: wheels on the ball', from: 0, to: 0.4 },
+      { label: 'Turn your nose back to it', from: 0.4, to: 1.3 },
+      { label: 'Flip into it', from: 1.3, to: 2.4 },
+    ],
+    stick: [[0, { x: 0, y: 0 }], [0.4, {}], [0.5, { y: -0.8 }], [1.2, {}], [1.3, { y: 0 }], [1.35, { y: -1 }], [1.6, {}], [1.7, { y: 0 }]],
+    buttons: [{ label: 'Boost', on: [[0.5, 0.8]] }, { label: 'Jump', on: [[1.35, 1.45]] }],
+    notes: [
+      { from: 0, to: 0.4, text: 'Got it: you have a flip saved' },
+      { from: 0.4, to: 1.3, text: 'Stick forward: nose back to the ball' },
+      { from: 1.3, to: 2.4, text: 'Stick forward + jump: front flip' },
+    ] },
+  'wave-dashes/land-from-the-air': { title: 'Wave dash when you land', D: 2.4, slow: 2,
+    steps: [
+      { label: 'Wheels to the floor', from: 0, to: 0.9 },
+      { label: 'Nose up a little', from: 0.9, to: 1.15 },
+      { label: 'Dodge as you touch', from: 1.15, to: 1.3 },
+      { label: 'Skid away with speed', from: 1.3, to: 2.4 },
+    ],
+    stick: [[0, { x: 0, y: 0 }], [0.3, { y: -0.4 }], [0.8, {}], [0.9, { y: 0.4 }], [1.12, {}], [1.15, { y: -1 }], [1.3, {}], [1.4, { y: 0 }]],
+    buttons: [{ label: 'Throttle', on: [[1.2, 2.4]] }, { label: 'Jump', on: [[1.15, 1.23]] }],
+    notes: [
+      { from: 0, to: 0.9, text: 'Level the car on the way down' },
+      { from: 0.9, to: 1.15, text: 'Pull back a touch: nose up' },
+      { from: 1.15, to: 1.3, text: 'Stick forward + jump right at landing' },
+      { from: 1.3, to: 2.4, text: 'Throttle: drive out of it' },
+    ] },
+  'wave-dashes/wave-dash-shots': { title: 'Wave dash into a shot', D: 2.6, slow: 2,
+    steps: [
+      { label: 'Small hop toward the ball', from: 0.6, to: 1.1 },
+      { label: 'Wave dash', from: 1.1, to: 1.3 },
+      { label: 'Drive in with the speed', from: 1.3, to: 1.85 },
+      { label: 'Flip into the ball', from: 1.85, to: 2.6 },
+    ],
+    stick: [[0, { x: 0, y: 0 }], [0.85, {}], [0.9, { y: 0.4 }], [1.1, {}], [1.12, { y: -1 }], [1.25, {}], [1.35, { y: 0 }], [1.85, {}], [1.88, { y: -1 }], [2.1, {}], [2.2, { y: 0 }]],
+    buttons: [{ label: 'Throttle', on: [[0, 2.0]] }, { label: 'Jump', on: [[0.6, 0.66], [1.12, 1.2], [1.8, 1.86], [1.9, 1.96]] }],
+    notes: [
+      { from: 0.6, to: 1.1, text: 'Tap jump, tilt back a touch' },
+      { from: 1.1, to: 1.3, text: 'Stick forward + jump as you land' },
+      { from: 1.3, to: 1.85, text: 'Throttle: keep that speed' },
+      { from: 1.85, to: 2.6, text: 'Jump and flip into the ball' },
+    ] },
+  'demos/hit-a-demo': { title: 'Hitting a demo', D: 3, slow: 1.5,
+    steps: [
+      { label: 'Build speed, not supersonic', from: 0, to: 1.2 },
+      { label: 'Line up where they are going', from: 1.2, to: 2.0 },
+      { label: 'Boost: supersonic as you hit', from: 2.0, to: 3 },
+    ],
+    stick: [[0, { x: 0, y: 0 }], [1.2, {}], [1.3, { x: 0.35 }], [1.9, {}], [2.0, { x: 0.1 }], [2.6, {}], [2.7, { x: 0 }]],
+    buttons: [{ label: 'Throttle', on: [[0, 3]] }, { label: 'Boost', on: [[0.2, 0.8], [2.0, 2.7]] }],
+    notes: [
+      { from: 0, to: 1.2, text: 'Boost a little, then stop: stay under' },
+      { from: 1.2, to: 2.0, text: 'Steer to where they will be' },
+      { from: 2.0, to: 3, text: 'Hold boost: hit them supersonic' },
+    ] },
+  'demos/demo-with-a-purpose': { title: 'A demo that helps your team', D: 3.2, slow: 1.5,
+    steps: [
+      { label: 'Teammate has the ball', from: 0, to: 0.8 },
+      { label: 'Go at the keeper', from: 0.8, to: 2.2 },
+      { label: 'Demo: empty net', from: 2.2, to: 3.2 },
+    ],
+    stick: [[0, { x: 0, y: 0 }], [0.8, {}], [0.9, { x: -0.5 }], [1.4, {}], [1.5, { x: 0 }]],
+    buttons: [{ label: 'Throttle', on: [[0, 3.2]] }, { label: 'Boost', on: [[0.9, 2.3]] }],
+    notes: [
+      { from: 0, to: 0.8, text: 'Check: is a teammate ready to shoot?' },
+      { from: 0.8, to: 2.2, text: 'Turn to the keeper, boost to supersonic' },
+      { from: 2.2, to: 3.2, text: 'Hit them front first, then rotate out' },
+    ] },
+  'demos/avoid-demos': { title: 'Avoiding a demo', D: 3, slow: 1.5,
+    steps: [
+      { label: 'Check who is coming', from: 0, to: 1.0 },
+      { label: 'Don’t move early', from: 1.0, to: 2.0 },
+      { label: 'Jump or turn at the last moment', from: 2.0, to: 3 },
+    ],
+    stick: [[0, { x: 0, y: 0 }], [2.0, {}], [2.05, { x: 1 }], [2.5, {}], [2.6, { x: 0 }]],
+    buttons: [{ label: 'Throttle', on: [[0, 3]] }, { label: 'Jump', on: [[2.0, 2.2]] }],
+    notes: [
+      { from: 0, to: 1.0, text: 'Look around: where are they?' },
+      { from: 1.0, to: 2.0, text: 'Keep doing your job: no early swerve' },
+      { from: 2.0, to: 3, text: 'Jump (or turn hard) as they arrive' },
+    ] },
+};
+
 // ---------- write files ----------
 function write(rel, svg) {
   const file = path.join(ROOT, rel);
@@ -2107,6 +2830,28 @@ for (const [key, m] of Object.entries(AIR_SCENES)) {
   write(`${course}/media/${name}-inputs-clip.svg`, inputsClip(key, { ...m, ...m.inputs }));
 }
 for (const [key, spec] of Object.entries({ ...DAR_INPUTS, ...PATHING_INPUTS, ...AIR_INPUTS })) {
+  const [course, name] = key.split('/');
+  write(`${course}/media/${name}-inputs-clip.svg`, inputsClip(key, spec));
+}
+// Five more courses: backboard reads, pinches, flip resets, wave dashes, demos.
+write('backboard-reads/media/backboard-reads-explained.svg', backboardReadsExplained());
+write('pinches/media/pinch-explained.svg', pinchExplained());
+write('flip-resets/media/flip-reset-explained.svg', flipResetExplained());
+write('wave-dashes/media/wave-dash-explained.svg', waveDashExplained());
+write('demos/media/demo-explained.svg', demoExplained());
+for (const [key, m] of Object.entries(FIVE_SCENES)) {
+  const [course, name] = key.split('/');
+  write(`${course}/media/${name}-steps.svg`, sceneSteps(m));
+  write(`${course}/media/${name}-inputs-clip.svg`, inputsClip(key, { ...m, ...m.inputs }));
+}
+for (const [key, m] of Object.entries(FIVE_MOVES)) {
+  const [course, name] = key.split('/');
+  write(`${course}/media/${name}-steps.svg`, sideSteps(m));
+}
+write('demos/media/hit-a-demo-steps.svg', hitADemo());
+write('demos/media/demo-with-a-purpose-steps.svg', demoWithAPurpose());
+write('demos/media/avoid-demos-steps.svg', avoidDemos());
+for (const [key, spec] of Object.entries(FIVE_INPUTS)) {
   const [course, name] = key.split('/');
   write(`${course}/media/${name}-inputs-clip.svg`, inputsClip(key, spec));
 }

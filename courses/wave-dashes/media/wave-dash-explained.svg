@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 280" width="640" height="280" role="img">
+<title>Where wave dashes help: landing, off the wall, into shots</title>
+<style>text{font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif}</style>
+
+<defs>
+  <g id="car">
+    <path d="M-38,-2 L-38,-11 Q-38,-15 -34,-15 L-20,-15 L-10,-27 L16,-27 L27,-15 L35,-15 Q39,-15 39,-11 L39,-2 Q39,2 35,2 L-34,2 Q-38,2 -38,-2 Z" fill="#3b82f6" stroke="#1d4ed8" stroke-width="1.5"/>
+    <path d="M-16,-15 L-8,-24 L5,-24 L5,-15 Z" fill="#bfe3ff"/>
+    <path d="M8,-24 L14,-24 L22,-15 L8,-15 Z" fill="#bfe3ff"/>
+    <rect x="34" y="-11" width="5" height="4" rx="1" fill="#ffe08a"/>
+    <rect x="-38" y="-11" width="3" height="4" fill="#ef4444"/>
+    <circle cx="-23" cy="4" r="8" fill="#1f2229" stroke="#4b5563" stroke-width="1.5"/><circle cx="-23" cy="4" r="3" fill="#9ca3af"/>
+    <circle cx="24" cy="4" r="8" fill="#1f2229" stroke="#4b5563" stroke-width="1.5"/><circle cx="24" cy="4" r="3" fill="#9ca3af"/>
+  </g>
+  <g id="flame">
+    <path d="M-38,-13 L-66,-8 L-38,-3 Z" fill="#ff7a1a"/>
+    <path d="M-38,-11 L-54,-8 L-38,-5 Z" fill="#ffd166"/>
+  </g>
+  <g id="ball">
+    <circle r="18" fill="#e5e7eb" stroke="#9ca3af" stroke-width="1.5"/>
+    <path d="M-12,-13 Q0,-4 12,-13 M-17,5 Q0,0 17,5 M-6,17 Q0,8 6,17" fill="none" stroke="#9ca3af" stroke-width="1.5"/>
+  </g>
+</defs>
+<defs>
+  <g id="tcar">
+    <rect x="-13" y="-22" width="26" height="44" rx="6" fill="#3b82f6" stroke="#1d4ed8" stroke-width="1.5"/>
+    <path d="M-10,-10 L10,-10 L8,-2 L-8,-2 Z" fill="#bfe3ff"/>
+    <rect x="-9" y="6" width="18" height="8" rx="2" fill="#1d4ed8"/>
+    <rect x="-12" y="-22" width="6" height="3" fill="#ffe08a"/><rect x="6" y="-22" width="6" height="3" fill="#ffe08a"/>
+  </g>
+  <g id="tball">
+    <circle r="14" fill="#e5e7eb" stroke="#9ca3af" stroke-width="1.5"/>
+    <path d="M-9,-10 Q0,-3 9,-10 M-13,4 Q0,0 13,4" fill="none" stroke="#9ca3af" stroke-width="1.5"/>
+  </g>
+</defs><defs><g id="rcar">
+  <rect x="-36" y="-8" width="72" height="20" rx="7" fill="#3b82f6" stroke="#1d4ed8" stroke-width="1.5"/>
+  <path d="M-24,-8 L-17,-24 L17,-24 L24,-8 Z" fill="#3b82f6" stroke="#1d4ed8" stroke-width="1.5"/>
+  <path d="M-18,-10 L-13,-21 L13,-21 L18,-10 Z" fill="#bfe3ff"/>
+  <rect x="-33" y="-3" width="9" height="5" rx="1.5" fill="#ef4444"/><rect x="24" y="-3" width="9" height="5" rx="1.5" fill="#ef4444"/>
+  <rect x="-35" y="9" width="12" height="9" rx="3" fill="#1f2229"/><rect x="23" y="9" width="12" height="9" rx="3" fill="#1f2229"/>
+</g>
+<marker id="ah2" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0,0 L10,5 L0,10 Z" fill="#ff7a1a"/></marker>
+<marker id="ahg" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0,0 L10,5 L0,10 Z" fill="#3ccf8e"/></marker>
+</defs>
+<rect width="640" height="280" fill="#11141b"/>
+<rect x="6" y="6" width="201.33333333333334" height="268" rx="12" fill="#151923" stroke="#2a2f3b"/>
+      <text x="106.66666666666667" y="32" font-size="14" font-weight="700" text-anchor="middle" fill="#e9ecf2">Landing</text>
+      <rect x="7" y="196" width="199.33333333333334" height="37" fill="#17251c"/><line x1="7" x2="206.33333333333334" y1="196" y2="196" stroke="#2f6b3f" stroke-width="2"/>
+      <g transform="translate(0 0)"><polyline points="40,70 80,120 100,170" fill="none" stroke="#8a93a6" stroke-width="2" stroke-dasharray="3 7" opacity="0.7"/><g opacity="0.4" transform="translate(60 92) scale(0.75) rotate(20)"><use href="#car"/></g><g fill="#6b7280"><circle cx="86" cy="192" r="6" opacity=".6"/><circle cx="96" cy="188" r="8" opacity=".5"/><circle cx="106" cy="193" r="5" opacity=".6"/></g><g opacity="1" transform="translate(128 187) scale(0.75) rotate(0)"><use href="#car"/></g><path d="M90,169 h-26 M92,179 h-34 M90,189 h-22" stroke="#e9ecf2" stroke-width="3" stroke-linecap="round" opacity=".6"/></g>
+      <text x="106.66666666666667" y="260" font-size="12" font-weight="700" text-anchor="middle" fill="#ff7a1a">keep your speed</text>
+<rect x="219.33333333333334" y="6" width="201.33333333333334" height="268" rx="12" fill="#151923" stroke="#2a2f3b"/>
+      <text x="320" y="32" font-size="14" font-weight="700" text-anchor="middle" fill="#e9ecf2">Off the wall</text>
+      <rect x="220.33333333333334" y="196" width="199.33333333333334" height="37" fill="#17251c"/><line x1="220.33333333333334" x2="419.6666666666667" y1="196" y2="196" stroke="#2f6b3f" stroke-width="2"/>
+      <g transform="translate(213.33333333333334 0)"><rect x="179.33333333333334" y="40" width="27" height="156" fill="#1c2a22"/><line x1="179.33333333333334" x2="179.33333333333334" y1="40" y2="196" stroke="#2f6b3f" stroke-width="3"/><g opacity="0.4" transform="translate(167.33333333333334 90) scale(0.75) rotate(-90)"><use href="#car"/></g><polyline points="163.33333333333334,110 133.33333333333334,160 113.33333333333334,186" fill="none" stroke="#8a93a6" stroke-width="2" stroke-dasharray="3 7" opacity="0.7"/><g fill="#6b7280"><circle cx="113.33333333333334" cy="192" r="6" opacity=".6"/><circle cx="123.33333333333334" cy="188" r="8" opacity=".5"/><circle cx="133.33333333333334" cy="193" r="5" opacity=".6"/></g><g opacity="1" transform="translate(83.33333333333334 187) scale(0.75) rotate(0)"><use href="#car"/></g><g transform="translate(83.33333333333334 187) scale(-1 1)"><path d="M-28,-18 h-26 M-26,-8 h-34 M-28,2 h-22" stroke="#e9ecf2" stroke-width="3" stroke-linecap="round" opacity=".6"/></g></g>
+      <text x="320" y="260" font-size="12" font-weight="700" text-anchor="middle" fill="#ff7a1a">come down fast</text>
+<rect x="432.6666666666667" y="6" width="201.33333333333334" height="268" rx="12" fill="#151923" stroke="#2a2f3b"/>
+      <text x="533.3333333333334" y="32" font-size="14" font-weight="700" text-anchor="middle" fill="#e9ecf2">Into a shot</text>
+      <rect x="433.6666666666667" y="196" width="199.33333333333334" height="37" fill="#17251c"/><line x1="433.6666666666667" x2="633" y1="196" y2="196" stroke="#2f6b3f" stroke-width="2"/>
+      <g transform="translate(426.6666666666667 0)"><g opacity="1" transform="translate(54 187) scale(0.75) rotate(0)"><use href="#car"/></g><path d="M26,169 h-26 M28,179 h-34 M26,189 h-22" stroke="#e9ecf2" stroke-width="3" stroke-linecap="round" opacity=".6"/><g fill="#6b7280"><circle cx="26" cy="192" r="6" opacity=".6"/><circle cx="36" cy="188" r="8" opacity=".5"/><circle cx="46" cy="193" r="5" opacity=".6"/></g><g transform="translate(150 178) scale(.8)"><use href="#ball"/></g><path d="M90,160 L136,160" stroke="#3ccf8e" stroke-width="3"  marker-end="url(#ahg)"/></g>
+      <text x="533.3333333333334" y="260" font-size="12" font-weight="700" text-anchor="middle" fill="#ff7a1a">hit it harder</text>
+</svg>

@@ -1,0 +1,44 @@
+{
+  "title": "Flip Resets",
+  "game": "Rocket League",
+  "level": "Advanced",
+  "order": 14,
+  "section": "Advanced",
+  "category": "aerial",
+  "estimatedMinutes": 55,
+  "summary": "Touch the ball with all four wheels to get your flip back in the air, then use it: a shot the defender can’t time.",
+  "description": "Do Aerial Foundations and Air Dribbling first; Free Air Roll helps a lot. Flip resets take many short sessions. Get the touch first, then the shot, then the game version.",
+  "units": [
+    {
+      "id": "what-is-a-flip-reset",
+      "title": "What a flip reset is (read first)",
+      "type": "text",
+      "minutes": 4,
+      "file": "01-what-is-a-flip-reset.md"
+    },
+    {
+      "id": "get-the-reset",
+      "title": "Get the reset",
+      "type": "drill",
+      "reps": 20,
+      "minutes": 15,
+      "file": "02-get-the-reset.md"
+    },
+    {
+      "id": "flip-into-the-ball",
+      "title": "Flip into the ball",
+      "type": "drill",
+      "reps": 20,
+      "minutes": 15,
+      "file": "03-flip-into-the-ball.md"
+    },
+    {
+      "id": "reset-shots",
+      "title": "Flip reset shots",
+      "type": "drill",
+      "reps": 15,
+      "minutes": 15,
+      "file": "04-reset-shots.md"
+    }
+  ]
+}

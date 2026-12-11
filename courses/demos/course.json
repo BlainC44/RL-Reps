@@ -1,0 +1,44 @@
+{
+  "title": "Demos",
+  "game": "Rocket League",
+  "level": "Intermediate",
+  "order": 12,
+  "section": "Intermediate",
+  "category": "offense",
+  "estimatedMinutes": 35,
+  "summary": "Hit a demolition when it helps your team, not just for fun, and stop getting demoed yourself.",
+  "description": "A demo takes a player out for three seconds. This course covers how to land one, when it actually helps, and how to avoid them. Custom Training has no other cars in it, so these drills use Free Play, casual matches and private matches with a friend.",
+  "units": [
+    {
+      "id": "when-to-demo",
+      "title": "How demos work (read first)",
+      "type": "text",
+      "minutes": 4,
+      "file": "01-when-to-demo.md"
+    },
+    {
+      "id": "hit-a-demo",
+      "title": "Hit a demo",
+      "type": "drill",
+      "reps": 15,
+      "minutes": 10,
+      "file": "02-hit-a-demo.md"
+    },
+    {
+      "id": "demo-with-a-purpose",
+      "title": "A demo that helps your team",
+      "type": "drill",
+      "reps": 10,
+      "minutes": 12,
+      "file": "03-demo-with-a-purpose.md"
+    },
+    {
+      "id": "avoid-demos",
+      "title": "Avoid demos",
+      "type": "drill",
+      "reps": 15,
+      "minutes": 10,
+      "file": "04-avoid-demos.md"
+    }
+  ]
+}

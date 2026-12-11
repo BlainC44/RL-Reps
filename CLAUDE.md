@@ -29,6 +29,7 @@ If `CLAUDE.local.md` exists next to this file, read it too: it holds the AWS dep
 - `lib/markdown.js`: small HTML-safe Markdown renderer with three extras:
   - `![caption](media/x.svg)` on its own line → figure. Files named `*-clip.*` get a "looping clip" chip.
   - `![caption](https://www.youtube.com/watch?v=ID&t=56)` → youtube-nocookie embed.
+  - `[text](#/course/<id>/<unit>)` → a link to another lesson on the site (same tab); a test checks the target exists.
   - `:::packs` … `:::` block, one line per pack: `CODE | Name | Creator | Difficulty | Why | featured`. Creator/difficulty may be blank; `featured` = featured by Psyonix. Code must match `XXXX-XXXX-XXXX-XXXX` (hex).
 - `public/`: vanilla JS SPA, hash routes `#/`, `#/login`, `#/register`, `#/course/:id/:unit`. Homepage groups courses by `section`.
   - Look: Material Design 3, hand-written in `style.css` (`--md-sys-*` tokens, dark scheme from #FF7A1A; old names like `--panel`/`--accent` are aliases the API pages use). No UI library. Course pages show lessons as cards (`unit-grid`), next lesson highlighted.
@@ -60,6 +61,13 @@ If `CLAUDE.local.md` exists next to this file, read it too: it holds the AWS dep
 | 7 | Directional Air Roll | Intermediate | aerial | 4 |
 | 8 | Small Pad Pathing | For beginners | boost-recovery | 4 |
 | 9 | Air Dribbling | Advanced (new section) | offense | 5 |
+| 10 | Backboard Reads | Intermediate | offense | 4 |
+| 11 | Wave Dashes | Intermediate | boost-recovery | 4 |
+| 12 | Demos | Intermediate | offense | 4 |
+| 13 | Pinches | Advanced | offense | 4 |
+| 14 | Flip Resets | Advanced | aerial | 4 |
+
+Courses 10–14 were added 2026-12-11. They have no cover picture yet (Blain doesn't want broadcast clips with name tags or goals). Demos and most wave dash drills have no real training packs (Custom Training has no other cars), so those lessons say so instead.
 
 Every `course.json` needs a `"category"` (checked at startup; labels in `CATEGORIES` in `lib/courses.js`). Each category has an original icon (`CATEGORY_ICONS` in `public/app.js`) shown in a colored circle at the top right of course cards, lesson cards and lesson search results:
 - `defense`: goalie glove
@@ -106,7 +114,7 @@ Every label must go through `esc()`, since a raw `&` breaks the SVG. After chang
 
 - `npm start`: dev server on :3000 with auto-restart (`--watch-path`).
 - `npm run serve`: production (what the Procfile runs).
-- `npm test`: 53 tests (`test/dynamo.test.js` reruns the whole app suite on the DynamoDB store against an in-memory fake, `test/fake-dynamo.js`). Covers rendering, that every drill has video + inputs clip + packs, pack-code validation, media/static traversal, the full rep loop, the v1 REST API, that the OpenAPI spec matches it, search, paging, and accounts/password resets.
+- `npm test`: 54 tests (`test/dynamo.test.js` reruns the whole app suite on the DynamoDB store against an in-memory fake, `test/fake-dynamo.js`). Covers rendering, that every drill has video + inputs clip + packs, pack-code validation, media/static traversal, the full rep loop, the v1 REST API, that the OpenAPI spec matches it, search, paging, and accounts/password resets.
 - `npm run media`: rebuild SVGs.
 - `npm run build:amplify`: build `dist/site` and `dist/api.zip` for Amplify + Lambda.
 - `npm run db`: build `data/rl-reps.db`, a SQLite copy of all content, using `node:sqlite`. Add `-- --users data/db.json` to import accounts/progress.

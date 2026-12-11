@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 404" width="640" height="404" role="img">
+<title>The ground pinch: step by step</title>
+<style>text{font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif}</style>
+
+<defs>
+  <g id="car">
+    <path d="M-38,-2 L-38,-11 Q-38,-15 -34,-15 L-20,-15 L-10,-27 L16,-27 L27,-15 L35,-15 Q39,-15 39,-11 L39,-2 Q39,2 35,2 L-34,2 Q-38,2 -38,-2 Z" fill="#3b82f6" stroke="#1d4ed8" stroke-width="1.5"/>
+    <path d="M-16,-15 L-8,-24 L5,-24 L5,-15 Z" fill="#bfe3ff"/>
+    <path d="M8,-24 L14,-24 L22,-15 L8,-15 Z" fill="#bfe3ff"/>
+    <rect x="34" y="-11" width="5" height="4" rx="1" fill="#ffe08a"/>
+    <rect x="-38" y="-11" width="3" height="4" fill="#ef4444"/>
+    <circle cx="-23" cy="4" r="8" fill="#1f2229" stroke="#4b5563" stroke-width="1.5"/><circle cx="-23" cy="4" r="3" fill="#9ca3af"/>
+    <circle cx="24" cy="4" r="8" fill="#1f2229" stroke="#4b5563" stroke-width="1.5"/><circle cx="24" cy="4" r="3" fill="#9ca3af"/>
+  </g>
+  <g id="flame">
+    <path d="M-38,-13 L-66,-8 L-38,-3 Z" fill="#ff7a1a"/>
+    <path d="M-38,-11 L-54,-8 L-38,-5 Z" fill="#ffd166"/>
+  </g>
+  <g id="ball">
+    <circle r="18" fill="#e5e7eb" stroke="#9ca3af" stroke-width="1.5"/>
+    <path d="M-12,-13 Q0,-4 12,-13 M-17,5 Q0,0 17,5 M-6,17 Q0,8 6,17" fill="none" stroke="#9ca3af" stroke-width="1.5"/>
+  </g>
+</defs>
+<rect width="640" height="404" fill="#11141b"/>
+<rect x="0" y="262" width="640" height="38" fill="#17251c"/><line x1="0" x2="640" y1="262" y2="262" stroke="#2f6b3f" stroke-width="2"/>
+
+<polyline points="215,120 215.16,120.13 215.65,120.53 216.46,121.19 217.59,122.12 219.04,123.3 220.82,124.76 222.92,126.48 225.35,128.46 228.1,130.71 231.17,133.22 234.57,135.99 238.29,139.04 242.33,142.34 246.7,145.91 251.39,149.74 256.4,153.84 261.74,158.2 267.4,162.83 273.38,167.72 279.69,172.88 286.32,178.29 293.27,183.98 300.55,189.93 308.15,196.14 316.07,202.62 324.32,209.36 330.64,215.2 332.56,218.8 334.48,222.4 336.4,226 338.32,229.6 340.24,233.2 342.16,236.8 344.08,240.4 346,244 369.05,229.57 391.16,215.74 412.33,202.49 432.55,189.83 451.84,177.76 470.19,166.28 487.59,155.39 504.05,145.08 519.58,135.37 534.16,126.24 547.8,117.7 560.5,109.75 572.26,102.39 583.08,95.62 592.96,89.44 601.9,83.85 609.89,78.84 616.95,74.43 623.07,70.6 628.24,67.36 632.47,64.71 635.77,62.65 638.12,61.18 639.53,60.29 640,60" fill="none" stroke="#e5e7eb" stroke-width="2" stroke-dasharray="3 7" opacity=".55"/>
+<g opacity="0.59" transform="translate(215 120)"><use href="#ball"/></g>
+<g opacity="0.59" transform="translate(165 175) rotate(-40) scale(1 1)"><use href="#flame"/><use href="#car"/></g>
+<circle cx="125" cy="155" r="12" fill="#ff7a1a"/><text x="125" y="159.5" font-size="13" font-weight="800" text-anchor="middle" fill="#14161c">1</text>
+<g opacity="0.73" transform="translate(330 214)"><use href="#ball"/></g>
+<g opacity="0.73" transform="translate(282 196) rotate(25) scale(1 1)"><use href="#car"/></g>
+<circle cx="232" cy="186" r="12" fill="#ff7a1a"/><text x="232" y="190.5" font-size="13" font-weight="800" text-anchor="middle" fill="#14161c">2</text>
+<g opacity="0.86" transform="translate(342.8 238)"><use href="#ball"/></g>
+<g opacity="0.86" transform="translate(312 224) rotate(70) scale(1 1)"><use href="#car"/></g>
+<circle cx="352" cy="184" r="12" fill="#ff7a1a"/><text x="352" y="188.5" font-size="13" font-weight="800" text-anchor="middle" fill="#14161c">3</text>
+<g opacity="1.00" transform="translate(619.09 73.08)"><use href="#ball"/></g>
+<g opacity="1.00" transform="translate(340 250) rotate(0) scale(1 1)"><use href="#car"/></g>
+<circle cx="410" cy="256" r="12" fill="#ff7a1a"/><text x="410" y="260.5" font-size="13" font-weight="800" text-anchor="middle" fill="#14161c">4</text>
+<rect x="0" y="300" width="640" height="104" fill="#11141b"/>
+<circle cx="26" cy="318" r="9" fill="#ff7a1a"/><text x="26" y="322" font-size="11" font-weight="800" text-anchor="middle" fill="#14161c">1</text><text x="44" y="322" font-size="14" fill="#e9ecf2">Pop the ball up and follow it into the air</text>
+<circle cx="26" cy="340" r="9" fill="#ff7a1a"/><text x="26" y="344" font-size="11" font-weight="800" text-anchor="middle" fill="#14161c">2</text><text x="44" y="344" font-size="14" fill="#e9ecf2">Bring it back down with your car above and behind it</text>
+<circle cx="26" cy="362" r="9" fill="#ff7a1a"/><text x="26" y="366" font-size="11" font-weight="800" text-anchor="middle" fill="#14161c">3</text><text x="44" y="366" font-size="14" fill="#e9ecf2">Front flip into it right as it meets the floor</text>
+<circle cx="26" cy="384" r="9" fill="#ff7a1a"/><text x="26" y="388" font-size="11" font-weight="800" text-anchor="middle" fill="#14161c">4</text><text x="44" y="388" font-size="14" fill="#e9ecf2">Squeezed between your car and the floor: it fires away</text>
+<text x="628" y="396" font-size="11" text-anchor="end" fill="#8a93a6">Side view · simplified illustration</text>
+</svg>

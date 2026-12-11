@@ -101,6 +101,22 @@ test('training pack blocks render copyable codes and reject typos', () => {
   assert.throws(() => renderMarkdown(':::packs\nABCD-1234 | Bad\n:::'), /Invalid training pack code/);
 });
 
+test('lesson links stay on the site and point at real lessons', () => {
+  const html = renderMarkdown('See [Backboard Defense](#/course/backboard-defense/why-the-backboard), not [this](#/x" onclick="y).');
+  assert.match(html, /<a href="#\/course\/backboard-defense\/why-the-backboard">Backboard Defense<\/a>/);
+  assert.doesNotMatch(html, /onclick="/);
+  const { loadCourses } = require('../lib/courses');
+  const { byId } = loadCourses(path.join(__dirname, '..', 'courses'));
+  for (const c of Object.values(byId)) {
+    for (const u of c.units) {
+      for (const [, cid, uid] of u.html.matchAll(/href="#\/course\/([a-z0-9-]+)(?:\/([a-z0-9-]+))?"/g)) {
+        assert.ok(byId[cid], `${c.id}/${u.id} links to a missing course ${cid}`);
+        if (uid) assert.ok(byId[cid].units.some((x) => x.id === uid), `${c.id}/${u.id} links to a missing lesson ${cid}/${uid}`);
+      }
+    }
+  }
+});
+
 test('every drill has training packs or explains why not', async () => {
   const { loadCourses } = require('../lib/courses');
   const { list } = loadCourses(require('node:path').join(__dirname, '..', 'courses'));

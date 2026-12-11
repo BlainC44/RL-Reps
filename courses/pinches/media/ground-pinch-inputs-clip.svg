@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 300" width="640" height="300" role="img">
+<title>The ground pinch: what to press (animated)</title>
+<style>text{font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif}</style>
+
+<rect width="640" height="300" fill="#11141b"/>
+<text x="318" y="22" font-size="13" font-weight="700" fill="#e9ecf2">Buttons</text>
+
+    <circle cx="150" cy="132" r="74" fill="#1b1f29" stroke="#2f3646" stroke-width="2"/>
+    <circle cx="150" cy="132" r="50" fill="none" stroke="#2a2f3b" stroke-dasharray="3 6"/>
+    <line x1="84" x2="216" y1="132" y2="132" stroke="#2a2f3b"/>
+    <line x1="150" x2="150" y1="66" y2="198" stroke="#2a2f3b"/>
+    <text x="150" y="50" font-size="12" text-anchor="middle" fill="#8a93a6">forward · nose down</text>
+    <text x="150" y="224" font-size="12" text-anchor="middle" fill="#8a93a6">back · nose up</text>
+    <text x="68" y="136" font-size="12" text-anchor="end" fill="#8a93a6">left</text>
+    <text x="232" y="136" font-size="12" fill="#8a93a6">right</text>
+    <g><animateTransform attributeName="transform" type="translate" dur="4.5s" repeatCount="indefinite" keyTimes="0.0000;0.0088;0.0177;0.0265;0.0354;0.0442;0.0531;0.0619;0.0708;0.0796;0.0885;0.0973;0.1062;0.1150;0.1239;0.1327;0.1416;0.1504;0.1593;0.1681;0.1770;0.1858;0.1947;0.2035;0.2124;0.2212;0.2301;0.2389;0.2478;0.2566;0.2655;0.2743;0.2832;0.2920;0.3009;0.3097;0.3186;0.3274;0.3363;0.3451;0.3540;0.3628;0.3717;0.3805;0.3894;0.3982;0.4071;0.4159;0.4248;0.4336;0.4425;0.4513;0.4602;0.4690;0.4779;0.4867;0.4956;0.5044;0.5133;0.5221;0.5310;0.5398;0.5487;0.5575;0.5664;0.5752;0.5841;0.5929;0.6018;0.6106;0.6195;0.6283;0.6372;0.6460;0.6549;0.6637;0.6726;0.6814;0.6903;0.6991;0.7080;0.7168;0.7257;0.7345;0.7434;0.7522;0.7611;0.7699;0.7788;0.7876;0.7965;0.8053;0.8142;0.8230;0.8319;0.8407;0.8496;0.8584;0.8673;0.8761;0.8850;0.8938;0.9027;0.9115;0.9204;0.9292;0.9381;0.9469;0.9558;0.9646;0.9735;0.9823;0.9912;1.0000" values="150 132;150 132;150 132;150 132;150 132;150 132;150 132;150 132;150 132;150 132;150 132;150 132;150 132;150 132;150 132;150 132;150 132;150 132;150 132;150 136.42;150 162.97;150 182;150 182;150 182;150 182;150 182;150 182;150 182;150 182;150 182;150 182;150 182;150 182;150 182;150 180.01;150 160.1;150 140.19;150 120.27;150 107;150 107;150 107;150 107;150 107;150 107;150 107;150 107;150 107;150 107;150 107;150 107;150 107;150 107;150 107;150 107;150 107;150 107;150 107;150 107;150 107;150 107;150 107;150 97.27;150 83.99;150 82;150 82;150 82;150 82;150 82;150 82;150 82;150 82;150 82;150 87.75;150 101.03;150 114.3;150 127.58;150 132;150 132;150 132;150 132;150 132;150 132;150 132;150 132;150 132;150 132;150 132;150 132;150 132;150 132;150 132;150 132;150 132;150 132;150 132;150 132;150 132;150 132;150 132;150 132;150 132;150 132;150 132;150 132;150 132;150 132;150 132;150 132;150 132;150 132;150 132;150 132;150 132;150 132"/>
+      <circle r="30" fill="#0b0d12" opacity=".5" cy="3"/>
+      <circle r="28" fill="#3a4152" stroke="#ff7a1a" stroke-width="3"/>
+      <circle r="18" fill="#2b313f"/>
+    </g>
+    <text x="150" y="22" font-size="13" font-weight="700" text-anchor="middle" fill="#e9ecf2">Left stick</text>
+<g opacity="1"><animate attributeName="opacity" dur="4.5s" repeatCount="indefinite" calcMode="discrete" keyTimes="0.0000;0.3000" values="1;0"/><text x="150" y="280" font-size="13" font-weight="600" text-anchor="middle" fill="#ff7a1a">Jump with the ball, nose up</text></g><g opacity="0"><animate attributeName="opacity" dur="4.5s" repeatCount="indefinite" calcMode="discrete" keyTimes="0.0000;0.3000;0.5333" values="0;1;0"/><text x="150" y="280" font-size="13" font-weight="600" text-anchor="middle" fill="#ff7a1a">Nose down: ride it back to the floor</text></g><g opacity="0"><animate attributeName="opacity" dur="4.5s" repeatCount="indefinite" calcMode="discrete" keyTimes="0.0000;0.5333;0.6333" values="0;1;0"/><text x="150" y="280" font-size="13" font-weight="600" text-anchor="middle" fill="#ff7a1a">Boost, then stick forward + jump</text></g><g opacity="0"><animate attributeName="opacity" dur="4.5s" repeatCount="indefinite" calcMode="discrete" keyTimes="0.0000;0.6333" values="0;1"/><text x="150" y="280" font-size="13" font-weight="600" text-anchor="middle" fill="#ff7a1a">Land and follow it</text></g>
+<g opacity="0"><animate attributeName="opacity" dur="4.5s" repeatCount="indefinite" calcMode="discrete" keyTimes="0.0000;0.1667" values="0;1"/><rect x="318" y="40" width="148" height="30" rx="15" fill="#1b1f29" stroke="#2f3646"/>
+        <text x="392" y="60" font-size="13" font-weight="600" text-anchor="middle" fill="#8a93a6">Throttle</text></g>
+        <g opacity="1"><animate attributeName="opacity" dur="4.5s" repeatCount="indefinite" calcMode="discrete" keyTimes="0.0000;0.1667" values="1;0"/><rect x="318" y="40" width="148" height="30" rx="15" fill="#3ccf8e"/>
+        <text x="392" y="60" font-size="13" font-weight="800" text-anchor="middle" fill="#14161c">Throttle — held</text></g><g opacity="1"><animate attributeName="opacity" dur="4.5s" repeatCount="indefinite" calcMode="discrete" keyTimes="0.0000;0.1667;0.2333;0.5500;0.5833" values="1;0;1;0;1"/><rect x="476" y="40" width="148" height="30" rx="15" fill="#1b1f29" stroke="#2f3646"/>
+        <text x="550" y="60" font-size="13" font-weight="600" text-anchor="middle" fill="#8a93a6">Jump</text></g>
+        <g opacity="0"><animate attributeName="opacity" dur="4.5s" repeatCount="indefinite" calcMode="discrete" keyTimes="0.0000;0.1667;0.2333;0.5500;0.5833" values="0;1;0;1;0"/><rect x="476" y="40" width="148" height="30" rx="15" fill="#38bdf8"/>
+        <text x="550" y="60" font-size="13" font-weight="800" text-anchor="middle" fill="#14161c">Jump — held</text></g><g opacity="1"><animate attributeName="opacity" dur="4.5s" repeatCount="indefinite" calcMode="discrete" keyTimes="0.0000;0.2000;0.3333;0.4667;0.5333" values="1;0;1;0;1"/><rect x="318" y="80" width="148" height="30" rx="15" fill="#1b1f29" stroke="#2f3646"/>
+        <text x="392" y="100" font-size="13" font-weight="600" text-anchor="middle" fill="#8a93a6">Boost</text></g>
+        <g opacity="0"><animate attributeName="opacity" dur="4.5s" repeatCount="indefinite" calcMode="discrete" keyTimes="0.0000;0.2000;0.3333;0.4667;0.5333" values="0;1;0;1;0"/><rect x="318" y="80" width="148" height="30" rx="15" fill="#ff7a1a"/>
+        <text x="392" y="100" font-size="13" font-weight="800" text-anchor="middle" fill="#14161c">Boost — held</text></g>
+<g opacity="0"><animate attributeName="opacity" dur="4.5s" repeatCount="indefinite" calcMode="discrete" keyTimes="0.0000;0.3000" values="0;0.45"/><circle cx="326" cy="144" r="10" fill="#2a2f3b"/>
+        <text x="326" y="148" font-size="12" font-weight="700" text-anchor="middle" fill="#e9ecf2">1</text>
+        <text x="344" y="149" font-size="14" font-weight="500" fill="#8a93a6">Pop it up and follow it</text></g>
+      <g opacity="1"><animate attributeName="opacity" dur="4.5s" repeatCount="indefinite" calcMode="discrete" keyTimes="0.0000;0.3000" values="1;0"/><circle cx="326" cy="144" r="10" fill="#ff7a1a"/>
+        <text x="326" y="148" font-size="12" font-weight="700" text-anchor="middle" fill="#14161c">1</text>
+        <text x="344" y="149" font-size="14" font-weight="700" fill="#e9ecf2">Pop it up and follow it</text></g>
+<g opacity="0.45"><animate attributeName="opacity" dur="4.5s" repeatCount="indefinite" calcMode="discrete" keyTimes="0.0000;0.3000;0.5333" values="0.45;0;0.45"/><circle cx="326" cy="168" r="10" fill="#2a2f3b"/>
+        <text x="326" y="172" font-size="12" font-weight="700" text-anchor="middle" fill="#e9ecf2">2</text>
+        <text x="344" y="173" font-size="14" font-weight="500" fill="#8a93a6">Bring it down, car above it</text></g>
+      <g opacity="0"><animate attributeName="opacity" dur="4.5s" repeatCount="indefinite" calcMode="discrete" keyTimes="0.0000;0.3000;0.5333" values="0;1;0"/><circle cx="326" cy="168" r="10" fill="#ff7a1a"/>
+        <text x="326" y="172" font-size="12" font-weight="700" text-anchor="middle" fill="#14161c">2</text>
+        <text x="344" y="173" font-size="14" font-weight="700" fill="#e9ecf2">Bring it down, car above it</text></g>
+<g opacity="0.45"><animate attributeName="opacity" dur="4.5s" repeatCount="indefinite" calcMode="discrete" keyTimes="0.0000;0.5333;0.6333" values="0.45;0;0.45"/><circle cx="326" cy="192" r="10" fill="#2a2f3b"/>
+        <text x="326" y="196" font-size="12" font-weight="700" text-anchor="middle" fill="#e9ecf2">3</text>
+        <text x="344" y="197" font-size="14" font-weight="500" fill="#8a93a6">Front flip as it meets the floor</text></g>
+      <g opacity="0"><animate attributeName="opacity" dur="4.5s" repeatCount="indefinite" calcMode="discrete" keyTimes="0.0000;0.5333;0.6333" values="0;1;0"/><circle cx="326" cy="192" r="10" fill="#ff7a1a"/>
+        <text x="326" y="196" font-size="12" font-weight="700" text-anchor="middle" fill="#14161c">3</text>
+        <text x="344" y="197" font-size="14" font-weight="700" fill="#e9ecf2">Front flip as it meets the floor</text></g>
+<g opacity="0.45"><animate attributeName="opacity" dur="4.5s" repeatCount="indefinite" calcMode="discrete" keyTimes="0.0000;0.6333" values="0.45;0"/><circle cx="326" cy="216" r="10" fill="#2a2f3b"/>
+        <text x="326" y="220" font-size="12" font-weight="700" text-anchor="middle" fill="#e9ecf2">4</text>
+        <text x="344" y="221" font-size="14" font-weight="500" fill="#8a93a6">Pinched: it fires away</text></g>
+      <g opacity="0"><animate attributeName="opacity" dur="4.5s" repeatCount="indefinite" calcMode="discrete" keyTimes="0.0000;0.6333" values="0;1"/><circle cx="326" cy="216" r="10" fill="#ff7a1a"/>
+        <text x="326" y="220" font-size="12" font-weight="700" text-anchor="middle" fill="#14161c">4</text>
+        <text x="344" y="221" font-size="14" font-weight="700" fill="#e9ecf2">Pinched: it fires away</text></g>
+<text x="628" y="290" font-size="11" text-anchor="end" fill="#8a93a6">Default controls · shown at 67% speed</text>
+</svg>

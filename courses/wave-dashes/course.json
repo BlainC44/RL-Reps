@@ -1,0 +1,44 @@
+{
+  "title": "Wave Dashes",
+  "game": "Rocket League",
+  "level": "Intermediate",
+  "order": 11,
+  "section": "Intermediate",
+  "category": "boost-recovery",
+  "estimatedMinutes": 40,
+  "summary": "Turn every landing into speed: wave dash out of aerials, into shots, and up the wall without spending boost.",
+  "description": "The basic wave dash is in Recovery & Movement. This course takes it into real situations: landing from the air, driving into a shot, and the wall dash.",
+  "units": [
+    {
+      "id": "why-wave-dash",
+      "title": "Why wave dash (read first)",
+      "type": "text",
+      "minutes": 3,
+      "file": "01-why-wave-dash.md"
+    },
+    {
+      "id": "land-from-the-air",
+      "title": "Wave dash when you land",
+      "type": "drill",
+      "reps": 20,
+      "minutes": 10,
+      "file": "02-land-from-the-air.md"
+    },
+    {
+      "id": "wave-dash-shots",
+      "title": "Wave dash into a shot",
+      "type": "drill",
+      "reps": 20,
+      "minutes": 12,
+      "file": "03-wave-dash-shots.md"
+    },
+    {
+      "id": "wall-dash",
+      "title": "The wall dash",
+      "type": "drill",
+      "reps": 20,
+      "minutes": 12,
+      "file": "04-wall-dash.md"
+    }
+  ]
+}

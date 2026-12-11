@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 300" width="640" height="300" role="img">
+<title>What a flip reset is</title>
+<style>text{font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif}</style>
+
+<defs>
+  <g id="car">
+    <path d="M-38,-2 L-38,-11 Q-38,-15 -34,-15 L-20,-15 L-10,-27 L16,-27 L27,-15 L35,-15 Q39,-15 39,-11 L39,-2 Q39,2 35,2 L-34,2 Q-38,2 -38,-2 Z" fill="#3b82f6" stroke="#1d4ed8" stroke-width="1.5"/>
+    <path d="M-16,-15 L-8,-24 L5,-24 L5,-15 Z" fill="#bfe3ff"/>
+    <path d="M8,-24 L14,-24 L22,-15 L8,-15 Z" fill="#bfe3ff"/>
+    <rect x="34" y="-11" width="5" height="4" rx="1" fill="#ffe08a"/>
+    <rect x="-38" y="-11" width="3" height="4" fill="#ef4444"/>
+    <circle cx="-23" cy="4" r="8" fill="#1f2229" stroke="#4b5563" stroke-width="1.5"/><circle cx="-23" cy="4" r="3" fill="#9ca3af"/>
+    <circle cx="24" cy="4" r="8" fill="#1f2229" stroke="#4b5563" stroke-width="1.5"/><circle cx="24" cy="4" r="3" fill="#9ca3af"/>
+  </g>
+  <g id="flame">
+    <path d="M-38,-13 L-66,-8 L-38,-3 Z" fill="#ff7a1a"/>
+    <path d="M-38,-11 L-54,-8 L-38,-5 Z" fill="#ffd166"/>
+  </g>
+  <g id="ball">
+    <circle r="18" fill="#e5e7eb" stroke="#9ca3af" stroke-width="1.5"/>
+    <path d="M-12,-13 Q0,-4 12,-13 M-17,5 Q0,0 17,5 M-6,17 Q0,8 6,17" fill="none" stroke="#9ca3af" stroke-width="1.5"/>
+  </g>
+</defs>
+<rect width="640" height="300" fill="#11141b"/>
+<rect x="0" y="262" width="640" height="38" fill="#17251c"/><line x1="0" x2="640" y1="262" y2="262" stroke="#2f6b3f" stroke-width="2"/>
+<polyline points="110,250 170,220 230,196 290,176" fill="none" stroke="#8a93a6" stroke-width="2" stroke-dasharray="3 7" opacity="0.8"/>
+<g opacity="1" transform="translate(290 176) rotate(180)"><use href="#car"/></g>
+<g opacity="1" transform="translate(292 142)"><use href="#ball"/></g>
+<circle cx="267" cy="162" r="5" fill="#3ccf8e"/><circle cx="314" cy="162" r="5" fill="#3ccf8e"/>
+<path d="M240,142 l-14,-6 M340,142 l14,-6 M244,126 l-10,-12 M336,126 l10,-12" stroke="#ffd166" stroke-width="3" stroke-linecap="round"/>
+<circle cx="370" cy="120" r="11" fill="#ff7a1a"/><text x="370" y="124.5" font-size="12" font-weight="800" text-anchor="middle" fill="#14161c">1</text>
+<text x="386" y="116" font-size="13" font-weight="700" text-anchor="start" fill="#e9ecf2">All four wheels touch the ball</text>
+<text x="386" y="134" font-size="12" font-weight="400" text-anchor="start" fill="#8a93a6">(the car is upside down under it)</text>
+<circle cx="370" cy="170" r="11" fill="#ff7a1a"/><text x="370" y="174.5" font-size="12" font-weight="800" text-anchor="middle" fill="#14161c">2</text>
+<text x="386" y="174" font-size="13" font-weight="700" text-anchor="start" fill="#3ccf8e">You get your flip back</text>
+<circle cx="370" cy="210" r="11" fill="#ff7a1a"/><text x="370" y="214.5" font-size="12" font-weight="800" text-anchor="middle" fill="#14161c">3</text>
+<text x="386" y="214" font-size="13" font-weight="600" text-anchor="start" fill="#e9ecf2">Later: flip into the ball for a shot</text>
+<text x="20" y="26" font-size="15" font-weight="800" text-anchor="start" fill="#e9ecf2">What a flip reset is</text>
+<text x="20" y="46" font-size="12" font-weight="400" text-anchor="start" fill="#8a93a6">Touching the ball with your wheels counts like landing.</text>
+<text x="628" y="290" font-size="11" font-weight="400" text-anchor="end" fill="#8a93a6">Side view · simplified illustration</text>
+</svg>

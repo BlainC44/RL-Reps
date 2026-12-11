@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 300" width="640" height="300" role="img">
+<title>Wave dash when you land: what to press (animated)</title>
+<style>text{font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif}</style>
+
+<rect width="640" height="300" fill="#11141b"/>
+<text x="318" y="22" font-size="13" font-weight="700" fill="#e9ecf2">Buttons</text>
+
+    <circle cx="150" cy="132" r="74" fill="#1b1f29" stroke="#2f3646" stroke-width="2"/>
+    <circle cx="150" cy="132" r="50" fill="none" stroke="#2a2f3b" stroke-dasharray="3 6"/>
+    <line x1="84" x2="216" y1="132" y2="132" stroke="#2a2f3b"/>
+    <line x1="150" x2="150" y1="66" y2="198" stroke="#2a2f3b"/>
+    <text x="150" y="50" font-size="12" text-anchor="middle" fill="#8a93a6">forward · nose down</text>
+    <text x="150" y="224" font-size="12" text-anchor="middle" fill="#8a93a6">back · nose up</text>
+    <text x="68" y="136" font-size="12" text-anchor="end" fill="#8a93a6">left</text>
+    <text x="232" y="136" font-size="12" fill="#8a93a6">right</text>
+    <g><animateTransform attributeName="transform" type="translate" dur="4.8s" repeatCount="indefinite" keyTimes="0.0000;0.0083;0.0167;0.0250;0.0333;0.0417;0.0500;0.0583;0.0667;0.0750;0.0833;0.0917;0.1000;0.1083;0.1167;0.1250;0.1333;0.1417;0.1500;0.1583;0.1667;0.1750;0.1833;0.1917;0.2000;0.2083;0.2167;0.2250;0.2333;0.2417;0.2500;0.2583;0.2667;0.2750;0.2833;0.2917;0.3000;0.3083;0.3167;0.3250;0.3333;0.3417;0.3500;0.3583;0.3667;0.3750;0.3833;0.3917;0.4000;0.4083;0.4167;0.4250;0.4333;0.4417;0.4500;0.4583;0.4667;0.4750;0.4833;0.4917;0.5000;0.5083;0.5167;0.5250;0.5333;0.5417;0.5500;0.5583;0.5667;0.5750;0.5833;0.5917;0.6000;0.6083;0.6167;0.6250;0.6333;0.6417;0.6500;0.6583;0.6667;0.6750;0.6833;0.6917;0.7000;0.7083;0.7167;0.7250;0.7333;0.7417;0.7500;0.7583;0.7667;0.7750;0.7833;0.7917;0.8000;0.8083;0.8167;0.8250;0.8333;0.8417;0.8500;0.8583;0.8667;0.8750;0.8833;0.8917;0.9000;0.9083;0.9167;0.9250;0.9333;0.9417;0.9500;0.9583;0.9667;0.9750;0.9833;0.9917;1.0000" values="150 132;150 130.67;150 129.33;150 128;150 126.67;150 125.33;150 124;150 122.67;150 121.33;150 120;150 118.67;150 117.33;150 116;150 114.67;150 113.33;150 112;150 112;150 112;150 112;150 112;150 112;150 112;150 112;150 112;150 112;150 112;150 112;150 112;150 112;150 112;150 112;150 112;150 112;150 112;150 112;150 112;150 112;150 112;150 112;150 112;150 112;150 120;150 128;150 136;150 144;150 152;150 152;150 152;150 152;150 152;150 152;150 152;150 152;150 152;150 152;150 152;150 152;150 105.33;150 82;150 82;150 82;150 82;150 82;150 82;150 82;150 82;150 92;150 102;150 112;150 122;150 132;150 132;150 132;150 132;150 132;150 132;150 132;150 132;150 132;150 132;150 132;150 132;150 132;150 132;150 132;150 132;150 132;150 132;150 132;150 132;150 132;150 132;150 132;150 132;150 132;150 132;150 132;150 132;150 132;150 132;150 132;150 132;150 132;150 132;150 132;150 132;150 132;150 132;150 132;150 132;150 132;150 132;150 132;150 132;150 132;150 132;150 132;150 132;150 132;150 132;150 132"/>
+      <circle r="30" fill="#0b0d12" opacity=".5" cy="3"/>
+      <circle r="28" fill="#3a4152" stroke="#ff7a1a" stroke-width="3"/>
+      <circle r="18" fill="#2b313f"/>
+    </g>
+    <text x="150" y="22" font-size="13" font-weight="700" text-anchor="middle" fill="#e9ecf2">Left stick</text>
+<g opacity="1"><animate attributeName="opacity" dur="4.8s" repeatCount="indefinite" calcMode="discrete" keyTimes="0.0000;0.3750" values="1;0"/><text x="150" y="280" font-size="13" font-weight="600" text-anchor="middle" fill="#ff7a1a">Level the car on the way down</text></g><g opacity="0"><animate attributeName="opacity" dur="4.8s" repeatCount="indefinite" calcMode="discrete" keyTimes="0.0000;0.3750;0.4792" values="0;1;0"/><text x="150" y="280" font-size="13" font-weight="600" text-anchor="middle" fill="#ff7a1a">Pull back a touch: nose up</text></g><g opacity="0"><animate attributeName="opacity" dur="4.8s" repeatCount="indefinite" calcMode="discrete" keyTimes="0.0000;0.4792;0.5417" values="0;1;0"/><text x="150" y="280" font-size="13" font-weight="600" text-anchor="middle" fill="#ff7a1a">Stick forward + jump right at landing</text></g><g opacity="0"><animate attributeName="opacity" dur="4.8s" repeatCount="indefinite" calcMode="discrete" keyTimes="0.0000;0.5417" values="0;1"/><text x="150" y="280" font-size="13" font-weight="600" text-anchor="middle" fill="#ff7a1a">Throttle: drive out of it</text></g>
+<g opacity="1"><animate attributeName="opacity" dur="4.8s" repeatCount="indefinite" calcMode="discrete" keyTimes="0.0000;0.5000" values="1;0"/><rect x="318" y="40" width="148" height="30" rx="15" fill="#1b1f29" stroke="#2f3646"/>
+        <text x="392" y="60" font-size="13" font-weight="600" text-anchor="middle" fill="#8a93a6">Throttle</text></g>
+        <g opacity="0"><animate attributeName="opacity" dur="4.8s" repeatCount="indefinite" calcMode="discrete" keyTimes="0.0000;0.5000" values="0;1"/><rect x="318" y="40" width="148" height="30" rx="15" fill="#3ccf8e"/>
+        <text x="392" y="60" font-size="13" font-weight="800" text-anchor="middle" fill="#14161c">Throttle — held</text></g><g opacity="1"><animate attributeName="opacity" dur="4.8s" repeatCount="indefinite" calcMode="discrete" keyTimes="0.0000;0.4792;0.5125" values="1;0;1"/><rect x="476" y="40" width="148" height="30" rx="15" fill="#1b1f29" stroke="#2f3646"/>
+        <text x="550" y="60" font-size="13" font-weight="600" text-anchor="middle" fill="#8a93a6">Jump</text></g>
+        <g opacity="0"><animate attributeName="opacity" dur="4.8s" repeatCount="indefinite" calcMode="discrete" keyTimes="0.0000;0.4792;0.5125" values="0;1;0"/><rect x="476" y="40" width="148" height="30" rx="15" fill="#38bdf8"/>
+        <text x="550" y="60" font-size="13" font-weight="800" text-anchor="middle" fill="#14161c">Jump — held</text></g>
+<g opacity="0"><animate attributeName="opacity" dur="4.8s" repeatCount="indefinite" calcMode="discrete" keyTimes="0.0000;0.3750" values="0;0.45"/><circle cx="326" cy="104" r="10" fill="#2a2f3b"/>
+        <text x="326" y="108" font-size="12" font-weight="700" text-anchor="middle" fill="#e9ecf2">1</text>
+        <text x="344" y="109" font-size="14" font-weight="500" fill="#8a93a6">Wheels to the floor</text></g>
+      <g opacity="1"><animate attributeName="opacity" dur="4.8s" repeatCount="indefinite" calcMode="discrete" keyTimes="0.0000;0.3750" values="1;0"/><circle cx="326" cy="104" r="10" fill="#ff7a1a"/>
+        <text x="326" y="108" font-size="12" font-weight="700" text-anchor="middle" fill="#14161c">1</text>
+        <text x="344" y="109" font-size="14" font-weight="700" fill="#e9ecf2">Wheels to the floor</text></g>
+<g opacity="0.45"><animate attributeName="opacity" dur="4.8s" repeatCount="indefinite" calcMode="discrete" keyTimes="0.0000;0.3750;0.4792" values="0.45;0;0.45"/><circle cx="326" cy="128" r="10" fill="#2a2f3b"/>
+        <text x="326" y="132" font-size="12" font-weight="700" text-anchor="middle" fill="#e9ecf2">2</text>
+        <text x="344" y="133" font-size="14" font-weight="500" fill="#8a93a6">Nose up a little</text></g>
+      <g opacity="0"><animate attributeName="opacity" dur="4.8s" repeatCount="indefinite" calcMode="discrete" keyTimes="0.0000;0.3750;0.4792" values="0;1;0"/><circle cx="326" cy="128" r="10" fill="#ff7a1a"/>
+        <text x="326" y="132" font-size="12" font-weight="700" text-anchor="middle" fill="#14161c">2</text>
+        <text x="344" y="133" font-size="14" font-weight="700" fill="#e9ecf2">Nose up a little</text></g>
+<g opacity="0.45"><animate attributeName="opacity" dur="4.8s" repeatCount="indefinite" calcMode="discrete" keyTimes="0.0000;0.4792;0.5417" values="0.45;0;0.45"/><circle cx="326" cy="152" r="10" fill="#2a2f3b"/>
+        <text x="326" y="156" font-size="12" font-weight="700" text-anchor="middle" fill="#e9ecf2">3</text>
+        <text x="344" y="157" font-size="14" font-weight="500" fill="#8a93a6">Dodge as you touch</text></g>
+      <g opacity="0"><animate attributeName="opacity" dur="4.8s" repeatCount="indefinite" calcMode="discrete" keyTimes="0.0000;0.4792;0.5417" values="0;1;0"/><circle cx="326" cy="152" r="10" fill="#ff7a1a"/>
+        <text x="326" y="156" font-size="12" font-weight="700" text-anchor="middle" fill="#14161c">3</text>
+        <text x="344" y="157" font-size="14" font-weight="700" fill="#e9ecf2">Dodge as you touch</text></g>
+<g opacity="0.45"><animate attributeName="opacity" dur="4.8s" repeatCount="indefinite" calcMode="discrete" keyTimes="0.0000;0.5417" values="0.45;0"/><circle cx="326" cy="176" r="10" fill="#2a2f3b"/>
+        <text x="326" y="180" font-size="12" font-weight="700" text-anchor="middle" fill="#e9ecf2">4</text>
+        <text x="344" y="181" font-size="14" font-weight="500" fill="#8a93a6">Skid away with speed</text></g>
+      <g opacity="0"><animate attributeName="opacity" dur="4.8s" repeatCount="indefinite" calcMode="discrete" keyTimes="0.0000;0.5417" values="0;1"/><circle cx="326" cy="176" r="10" fill="#ff7a1a"/>
+        <text x="326" y="180" font-size="12" font-weight="700" text-anchor="middle" fill="#14161c">4</text>
+        <text x="344" y="181" font-size="14" font-weight="700" fill="#e9ecf2">Skid away with speed</text></g>
+<text x="628" y="290" font-size="11" text-anchor="end" fill="#8a93a6">Default controls · shown at half speed</text>
+</svg>

@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 404" width="640" height="404" role="img">
+<title>The wall pinch: step by step</title>
+<style>text{font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif}</style>
+
+<defs>
+  <g id="car">
+    <path d="M-38,-2 L-38,-11 Q-38,-15 -34,-15 L-20,-15 L-10,-27 L16,-27 L27,-15 L35,-15 Q39,-15 39,-11 L39,-2 Q39,2 35,2 L-34,2 Q-38,2 -38,-2 Z" fill="#3b82f6" stroke="#1d4ed8" stroke-width="1.5"/>
+    <path d="M-16,-15 L-8,-24 L5,-24 L5,-15 Z" fill="#bfe3ff"/>
+    <path d="M8,-24 L14,-24 L22,-15 L8,-15 Z" fill="#bfe3ff"/>
+    <rect x="34" y="-11" width="5" height="4" rx="1" fill="#ffe08a"/>
+    <rect x="-38" y="-11" width="3" height="4" fill="#ef4444"/>
+    <circle cx="-23" cy="4" r="8" fill="#1f2229" stroke="#4b5563" stroke-width="1.5"/><circle cx="-23" cy="4" r="3" fill="#9ca3af"/>
+    <circle cx="24" cy="4" r="8" fill="#1f2229" stroke="#4b5563" stroke-width="1.5"/><circle cx="24" cy="4" r="3" fill="#9ca3af"/>
+  </g>
+  <g id="flame">
+    <path d="M-38,-13 L-66,-8 L-38,-3 Z" fill="#ff7a1a"/>
+    <path d="M-38,-11 L-54,-8 L-38,-5 Z" fill="#ffd166"/>
+  </g>
+  <g id="ball">
+    <circle r="18" fill="#e5e7eb" stroke="#9ca3af" stroke-width="1.5"/>
+    <path d="M-12,-13 Q0,-4 12,-13 M-17,5 Q0,0 17,5 M-6,17 Q0,8 6,17" fill="none" stroke="#9ca3af" stroke-width="1.5"/>
+  </g>
+</defs>
+<rect width="640" height="404" fill="#11141b"/>
+<rect x="0" y="262" width="640" height="38" fill="#17251c"/><line x1="0" x2="640" y1="262" y2="262" stroke="#2f6b3f" stroke-width="2"/>
+<rect x="600" y="0" width="40" height="262" fill="#1c2a22"/>
+    <line x1="600" x2="600" y1="0" y2="262" stroke="#2f6b3f" stroke-width="3"/>
+    <text transform="translate(622 131) rotate(-90)" font-size="12" font-weight="700" text-anchor="middle" fill="#8a93a6" letter-spacing="2">WALL</text>
+<polyline points="330,244 336.5,244 343,244 349.5,244 356,244 362.5,244 369,244 375.5,244 382,244 388.5,244 395,244 401.5,244 408,244 414.5,244 421,244 427.5,244 434,244 440.5,244 447,244 453.5,244 460,244 466.5,244 473,244 479.5,244 486,244 492.5,244 499,244 505.5,244 512,244 518.5,244 525,244 531.5,244 538,244 544.5,244 551,244 557.5,244 564,244 570.27,244 573.73,244 577.2,244 580.67,244 566.44,230.78 542.2,210.2 519.28,190.74 497.67,172.38 477.36,155.14 458.37,139.01 440.69,124 424.31,110.09 409.25,97.3 395.49,85.62 383.05,75.05 371.92,65.6 362.09,57.25 353.58,50.02 346.37,43.9 340.48,38.9 335.89,35.01 332.62,32.22 330.65,30.56 330,30" fill="none" stroke="#e5e7eb" stroke-width="2" stroke-dasharray="3 7" opacity=".55"/>
+<g opacity="0.59" transform="translate(405 244)"><use href="#ball"/></g>
+<g opacity="0.59" transform="translate(268.13 250) rotate(0) scale(1 1)"><use href="#flame"/><use href="#car"/></g>
+<circle cx="268.13" cy="206" r="12" fill="#ff7a1a"/><text x="268.13" y="210.5" font-size="13" font-weight="800" text-anchor="middle" fill="#14161c">1</text>
+<g opacity="0.73" transform="translate(525 244)"><use href="#ball"/></g>
+<g opacity="0.73" transform="translate(457.13 250) rotate(0) scale(1 1)"><use href="#flame"/><use href="#car"/></g>
+<circle cx="457.13" cy="206" r="12" fill="#ff7a1a"/><text x="457.13" y="210.5" font-size="13" font-weight="800" text-anchor="middle" fill="#14161c">2</text>
+<g opacity="0.86" transform="translate(582 244)"><use href="#ball"/></g>
+<g opacity="0.86" transform="translate(540 250) rotate(0) scale(1 1)"><use href="#car"/></g>
+<circle cx="510" cy="200" r="12" fill="#ff7a1a"/><text x="510" y="204.5" font-size="13" font-weight="800" text-anchor="middle" fill="#14161c">3</text>
+<g opacity="1.00" transform="translate(361.39 56.66)"><use href="#ball"/></g>
+<g opacity="1.00" transform="translate(540 250) rotate(0) scale(1 1)"><use href="#car"/></g>
+<circle cx="360" cy="90" r="12" fill="#ff7a1a"/><text x="360" y="94.5" font-size="13" font-weight="800" text-anchor="middle" fill="#14161c">4</text>
+<rect x="0" y="300" width="640" height="104" fill="#11141b"/>
+<circle cx="26" cy="318" r="9" fill="#ff7a1a"/><text x="26" y="322" font-size="11" font-weight="800" text-anchor="middle" fill="#14161c">1</text><text x="44" y="322" font-size="14" fill="#e9ecf2">Ball rolling into the wall, you right behind it</text>
+<circle cx="26" cy="340" r="9" fill="#ff7a1a"/><text x="26" y="344" font-size="11" font-weight="800" text-anchor="middle" fill="#14161c">2</text><text x="44" y="344" font-size="14" fill="#e9ecf2">Full boost: you need lots of speed</text>
+<circle cx="26" cy="362" r="9" fill="#ff7a1a"/><text x="26" y="366" font-size="11" font-weight="800" text-anchor="middle" fill="#14161c">3</text><text x="44" y="366" font-size="14" fill="#e9ecf2">Hit it with your nose right as it touches the wall</text>
+<circle cx="26" cy="384" r="9" fill="#ff7a1a"/><text x="26" y="388" font-size="11" font-weight="800" text-anchor="middle" fill="#14161c">4</text><text x="44" y="388" font-size="14" fill="#e9ecf2">Squeezed between you and the wall: it fires out</text>
+<text x="628" y="396" font-size="11" text-anchor="end" fill="#8a93a6">Side view · simplified illustration</text>
+</svg>

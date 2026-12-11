@@ -1,0 +1,44 @@
+{
+  "title": "Pinches",
+  "game": "Rocket League",
+  "level": "Advanced",
+  "order": 13,
+  "section": "Advanced",
+  "category": "offense",
+  "estimatedMinutes": 50,
+  "summary": "Squeeze the ball between your car and the wall or floor for the fastest shots in the game: wall pinch, ground pinch and Kuxir pinch.",
+  "description": "A pinch sends the ball much faster than a normal hit, but the timing is tight. Start with the wall pinch, which needs no aerial. The ground pinch and Kuxir pinch need solid car control in the air (Aerial Foundations and Free Air Roll).",
+  "units": [
+    {
+      "id": "what-is-a-pinch",
+      "title": "What a pinch is (read first)",
+      "type": "text",
+      "minutes": 4,
+      "file": "01-what-is-a-pinch.md"
+    },
+    {
+      "id": "wall-pinch",
+      "title": "The wall pinch",
+      "type": "drill",
+      "reps": 20,
+      "minutes": 12,
+      "file": "02-wall-pinch.md"
+    },
+    {
+      "id": "ground-pinch",
+      "title": "The ground pinch",
+      "type": "drill",
+      "reps": 20,
+      "minutes": 15,
+      "file": "03-ground-pinch.md"
+    },
+    {
+      "id": "kuxir-pinch",
+      "title": "The Kuxir pinch",
+      "type": "drill",
+      "reps": 20,
+      "minutes": 15,
+      "file": "04-kuxir-pinch.md"
+    }
+  ]
+}

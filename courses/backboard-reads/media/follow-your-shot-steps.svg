@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 382" width="640" height="382" role="img">
+<title>Follow your shot off the backboard: step by step</title>
+<style>text{font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif}</style>
+
+<defs>
+  <g id="car">
+    <path d="M-38,-2 L-38,-11 Q-38,-15 -34,-15 L-20,-15 L-10,-27 L16,-27 L27,-15 L35,-15 Q39,-15 39,-11 L39,-2 Q39,2 35,2 L-34,2 Q-38,2 -38,-2 Z" fill="#3b82f6" stroke="#1d4ed8" stroke-width="1.5"/>
+    <path d="M-16,-15 L-8,-24 L5,-24 L5,-15 Z" fill="#bfe3ff"/>
+    <path d="M8,-24 L14,-24 L22,-15 L8,-15 Z" fill="#bfe3ff"/>
+    <rect x="34" y="-11" width="5" height="4" rx="1" fill="#ffe08a"/>
+    <rect x="-38" y="-11" width="3" height="4" fill="#ef4444"/>
+    <circle cx="-23" cy="4" r="8" fill="#1f2229" stroke="#4b5563" stroke-width="1.5"/><circle cx="-23" cy="4" r="3" fill="#9ca3af"/>
+    <circle cx="24" cy="4" r="8" fill="#1f2229" stroke="#4b5563" stroke-width="1.5"/><circle cx="24" cy="4" r="3" fill="#9ca3af"/>
+  </g>
+  <g id="flame">
+    <path d="M-38,-13 L-66,-8 L-38,-3 Z" fill="#ff7a1a"/>
+    <path d="M-38,-11 L-54,-8 L-38,-5 Z" fill="#ffd166"/>
+  </g>
+  <g id="ball">
+    <circle r="18" fill="#e5e7eb" stroke="#9ca3af" stroke-width="1.5"/>
+    <path d="M-12,-13 Q0,-4 12,-13 M-17,5 Q0,0 17,5 M-6,17 Q0,8 6,17" fill="none" stroke="#9ca3af" stroke-width="1.5"/>
+  </g>
+</defs>
+<rect width="640" height="382" fill="#11141b"/>
+<rect x="0" y="262" width="640" height="38" fill="#17251c"/><line x1="0" x2="640" y1="262" y2="262" stroke="#2f6b3f" stroke-width="2"/>
+<rect x="600" y="0" width="40" height="192" fill="#1c2a22"/>
+    <line x1="600" x2="600" y1="0" y2="192" stroke="#2f6b3f" stroke-width="3"/>
+    <rect x="600" y="192" width="40" height="70" fill="#0b0f16"/><line x1="600" x2="640" y1="202" y2="202" stroke="#2a3140" stroke-width="1"/><line x1="600" x2="640" y1="214" y2="214" stroke="#2a3140" stroke-width="1"/><line x1="600" x2="640" y1="226" y2="226" stroke="#2a3140" stroke-width="1"/><line x1="600" x2="640" y1="238" y2="238" stroke="#2a3140" stroke-width="1"/><line x1="600" x2="640" y1="250" y2="250" stroke="#2a3140" stroke-width="1"/><line x1="610" x2="610" y1="192" y2="262" stroke="#2a3140" stroke-width="1"/><line x1="622" x2="622" y1="192" y2="262" stroke="#2a3140" stroke-width="1"/><line x1="634" x2="634" y1="192" y2="262" stroke="#2a3140" stroke-width="1"/>
+    <line x1="600" x2="640" y1="192" y2="192" stroke="#e9ecf2" stroke-width="4"/>
+    <text transform="translate(624 96) rotate(-90)" font-size="12" font-weight="700" text-anchor="middle" fill="#8a93a6" letter-spacing="2">BACKBOARD</text>
+    <text x="620" y="252" font-size="10" font-weight="700" text-anchor="middle" fill="#8a93a6">GOAL</text>
+<polyline points="292,212 312.18,203.51 331.63,195.33 350.35,187.45 368.35,179.88 385.61,172.62 402.15,165.66 417.97,159.01 433.05,152.66 447.41,146.62 461.04,140.89 473.94,135.46 486.12,130.34 497.57,125.52 508.29,121.01 518.28,116.81 527.54,112.91 536.08,109.32 543.89,106.03 550.97,103.05 557.33,100.38 562.96,98.01 567.86,95.95 572.03,94.19 575.47,92.75 578.19,91.6 580.18,90.76 581.44,90.23 581.98,90.01 581.95,90.05 581.75,90.27 581.38,90.65 580.85,91.21 580.16,91.93 579.3,92.83 578.28,93.9 577.1,95.14 575.76,96.55 574.25,98.13 572.58,99.88 570.75,101.8 568.76,103.89 566.6,106.15 564.28,108.58 561.8,111.18 559.16,113.96 556.35,116.9 553.38,120.01 550.25,123.3 546.96,126.75 543.5,130.38 539.88,134.17 536.1,138.14 532.16,142.27 528.05,146.58 523.78,151.06 519.35,155.7 514.76,160.52 510,165.51 505.08,170.67 500,176" fill="none" stroke="#e5e7eb" stroke-width="2" stroke-dasharray="3 7" opacity=".55"/>
+<g opacity="0.63" transform="translate(292 212)"><use href="#ball"/></g>
+<g opacity="0.63" transform="translate(250 228) rotate(-15) scale(1 1)"><use href="#car"/></g>
+<circle cx="220" cy="184" r="12" fill="#ff7a1a"/><text x="220" y="188.5" font-size="13" font-weight="800" text-anchor="middle" fill="#14161c">1</text>
+<g opacity="0.82" transform="translate(582 90)"><use href="#ball"/></g>
+<g opacity="0.82" transform="translate(344 250) rotate(0) scale(1 1)"><use href="#car"/></g>
+<circle cx="334" cy="206" r="12" fill="#ff7a1a"/><text x="334" y="210.5" font-size="13" font-weight="800" text-anchor="middle" fill="#14161c">2</text>
+<g opacity="1.00" transform="translate(500 176)"><use href="#ball"/></g>
+<g opacity="1.00" transform="translate(462 206) rotate(-22) scale(1 1)"><use href="#car"/></g>
+<circle cx="418" cy="196" r="12" fill="#ff7a1a"/><text x="418" y="200.5" font-size="13" font-weight="800" text-anchor="middle" fill="#14161c">3</text>
+<rect x="0" y="300" width="640" height="82" fill="#11141b"/>
+<circle cx="26" cy="318" r="9" fill="#ff7a1a"/><text x="26" y="322" font-size="11" font-weight="800" text-anchor="middle" fill="#14161c">1</text><text x="44" y="322" font-size="14" fill="#e9ecf2">Shoot it high at their backboard</text>
+<circle cx="26" cy="340" r="9" fill="#ff7a1a"/><text x="26" y="344" font-size="11" font-weight="800" text-anchor="middle" fill="#14161c">2</text><text x="44" y="344" font-size="14" fill="#e9ecf2">Watch it hit, then drive to where it will drop</text>
+<circle cx="26" cy="362" r="9" fill="#ff7a1a"/><text x="26" y="366" font-size="11" font-weight="800" text-anchor="middle" fill="#14161c">3</text><text x="44" y="366" font-size="14" fill="#e9ecf2">Jump and meet it before the defender does</text>
+<text x="628" y="374" font-size="11" text-anchor="end" fill="#8a93a6">Side view · simplified illustration</text>
+</svg>

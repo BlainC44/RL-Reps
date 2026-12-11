@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 300" width="640" height="300" role="img">
+<title>What a pinch is</title>
+<style>text{font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif}</style>
+
+<defs>
+  <g id="car">
+    <path d="M-38,-2 L-38,-11 Q-38,-15 -34,-15 L-20,-15 L-10,-27 L16,-27 L27,-15 L35,-15 Q39,-15 39,-11 L39,-2 Q39,2 35,2 L-34,2 Q-38,2 -38,-2 Z" fill="#3b82f6" stroke="#1d4ed8" stroke-width="1.5"/>
+    <path d="M-16,-15 L-8,-24 L5,-24 L5,-15 Z" fill="#bfe3ff"/>
+    <path d="M8,-24 L14,-24 L22,-15 L8,-15 Z" fill="#bfe3ff"/>
+    <rect x="34" y="-11" width="5" height="4" rx="1" fill="#ffe08a"/>
+    <rect x="-38" y="-11" width="3" height="4" fill="#ef4444"/>
+    <circle cx="-23" cy="4" r="8" fill="#1f2229" stroke="#4b5563" stroke-width="1.5"/><circle cx="-23" cy="4" r="3" fill="#9ca3af"/>
+    <circle cx="24" cy="4" r="8" fill="#1f2229" stroke="#4b5563" stroke-width="1.5"/><circle cx="24" cy="4" r="3" fill="#9ca3af"/>
+  </g>
+  <g id="flame">
+    <path d="M-38,-13 L-66,-8 L-38,-3 Z" fill="#ff7a1a"/>
+    <path d="M-38,-11 L-54,-8 L-38,-5 Z" fill="#ffd166"/>
+  </g>
+  <g id="ball">
+    <circle r="18" fill="#e5e7eb" stroke="#9ca3af" stroke-width="1.5"/>
+    <path d="M-12,-13 Q0,-4 12,-13 M-17,5 Q0,0 17,5 M-6,17 Q0,8 6,17" fill="none" stroke="#9ca3af" stroke-width="1.5"/>
+  </g>
+</defs>
+<rect width="640" height="300" fill="#11141b"/>
+<rect x="0" y="262" width="640" height="38" fill="#17251c"/><line x1="0" x2="640" y1="262" y2="262" stroke="#2f6b3f" stroke-width="2"/>
+<rect x="600" y="0" width="40" height="262" fill="#1c2a22"/>
+    <line x1="600" x2="600" y1="0" y2="262" stroke="#2f6b3f" stroke-width="3"/>
+    <text transform="translate(622 131) rotate(-90)" font-size="12" font-weight="700" text-anchor="middle" fill="#8a93a6" letter-spacing="2">WALL</text>
+<polyline points="582,214 540,160 480,110 420,80" fill="none" stroke="#3ccf8e" stroke-width="2" stroke-dasharray="3 7" opacity="0.9"/>
+<g opacity="1" transform="translate(533 250) rotate(0)"><use href="#flame"/><use href="#car"/></g>
+<path d="M460,232 h-34 M462,244 h-46 M460,256 h-30" stroke="#e9ecf2" stroke-width="3" stroke-linecap="round" opacity=".6"/>
+<g opacity="1" transform="translate(582 244)"><use href="#ball"/></g>
+<path d="M566,226 l-10,-12 M574,222 l-4,-16 M592,222 l4,-16" stroke="#ffd166" stroke-width="3" stroke-linecap="round"/>
+<circle cx="268" cy="178" r="11" fill="#ff7a1a"/><text x="268" y="182.5" font-size="12" font-weight="800" text-anchor="middle" fill="#14161c">1</text>
+<text x="284" y="182" font-size="13" font-weight="700" text-anchor="start" fill="#e9ecf2">Ball trapped between</text>
+<text x="284" y="200" font-size="13" font-weight="500" text-anchor="start" fill="#e9ecf2">your car and the wall (or floor)</text>
+<circle cx="210" cy="118" r="11" fill="#ff7a1a"/><text x="210" y="122.5" font-size="12" font-weight="800" text-anchor="middle" fill="#14161c">2</text>
+<text x="226" y="122" font-size="13" font-weight="700" text-anchor="start" fill="#3ccf8e">Squeezed: it fires off fast</text>
+<circle cx="46" cy="236" r="11" fill="#ff7a1a"/><text x="46" y="240.5" font-size="12" font-weight="800" text-anchor="middle" fill="#14161c">3</text>
+<text x="62" y="240" font-size="13" font-weight="600" text-anchor="start" fill="#e9ecf2">Arrive at full speed, nose first</text>
+<text x="20" y="26" font-size="15" font-weight="800" text-anchor="start" fill="#e9ecf2">What a pinch is</text>
+<text x="20" y="46" font-size="12" font-weight="400" text-anchor="start" fill="#8a93a6">Two surfaces squeeze the ball at once.</text>
+<text x="628" y="290" font-size="11" font-weight="400" text-anchor="end" fill="#8a93a6">Side view · simplified illustration</text>
+</svg>

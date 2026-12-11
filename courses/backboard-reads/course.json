@@ -1,0 +1,44 @@
+{
+  "title": "Backboard Reads",
+  "game": "Rocket League",
+  "level": "Intermediate",
+  "order": 10,
+  "section": "Intermediate",
+  "category": "offense",
+  "estimatedMinutes": 45,
+  "summary": "Read the ball off the backboard and the walls: follow your own shot, hit the double tap, and meet wall bounces before anyone else.",
+  "description": "Backboard Defense covers your own backboard when the other team attacks it. This course is about reading bounces anywhere: following your shot off their backboard, the double tap, and balls coming off the side walls. Aerial Foundations first; a fast aerial helps for the double tap.",
+  "units": [
+    {
+      "id": "how-the-backboard-bounces",
+      "title": "How the ball comes off the wall (read first)",
+      "type": "text",
+      "minutes": 4,
+      "file": "01-how-the-backboard-bounces.md"
+    },
+    {
+      "id": "follow-your-shot",
+      "title": "Follow your shot",
+      "type": "drill",
+      "reps": 15,
+      "minutes": 12,
+      "file": "02-follow-your-shot.md"
+    },
+    {
+      "id": "double-tap",
+      "title": "The double tap",
+      "type": "drill",
+      "reps": 20,
+      "minutes": 15,
+      "file": "03-double-tap.md"
+    },
+    {
+      "id": "wall-bounces",
+      "title": "Read wall bounces",
+      "type": "drill",
+      "reps": 15,
+      "minutes": 12,
+      "file": "04-wall-bounces.md"
+    }
+  ]
+}
