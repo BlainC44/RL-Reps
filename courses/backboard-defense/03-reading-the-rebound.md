@@ -17,6 +17,8 @@ Defend a backboard ball **from in front of your net**: watch it hit the wall, re
 
 > Reading every bounce is a core skill in Rocket League, not just on the backboard. The more reps you do here, the better your reads off walls and the floor get too.
 
+Want to go deeper? The [Backboard Reads](/course/backboard-reads/how-your-backboard-bounces) course covers reading from the post, meeting the ball at the wall before a double tap, and corner and crossbar bounces.
+
 # Common mistakes
 
 - **Jumping before the ball hits the wall** and ending up underneath the rebound.

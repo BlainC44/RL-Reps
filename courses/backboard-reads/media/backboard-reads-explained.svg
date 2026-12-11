@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 300" width="640" height="300" role="img">
-<title>How the ball comes off the backboard</title>
+<title>How the ball comes off your own backboard</title>
 <style>text{font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif}</style>
 
 <defs>
@@ -29,23 +29,23 @@
     <line x1="600" x2="640" y1="192" y2="192" stroke="#e9ecf2" stroke-width="4"/>
     <text transform="translate(624 96) rotate(-90)" font-size="12" font-weight="700" text-anchor="middle" fill="#8a93a6" letter-spacing="2">BACKBOARD</text>
     <text x="620" y="252" font-size="10" font-weight="700" text-anchor="middle" fill="#8a93a6">GOAL</text>
-<polyline points="150,214 300,150 450,104 582,70" fill="none" stroke="#e5e7eb" stroke-width="2" stroke-dasharray="3 7" opacity="0.8"/>
-<polyline points="582,70 520,104 470,150 440,210" fill="none" stroke="#ff7a1a" stroke-width="2" stroke-dasharray="3 7" opacity="0.9"/>
-<g opacity="1" transform="translate(150 214)"><use href="#ball"/></g>
-<g transform="translate(582 70)"><circle r="22" fill="none" stroke="#ff7a1a" stroke-width="2.5" stroke-dasharray="4 4"/></g>
-<path d="M560,52 L590,40 M560,88 L590,100" stroke="#8a93a6" stroke-width="1.5"/>
-<g opacity="0.9" transform="translate(330 250) rotate(0)"><use href="#car"/></g>
-<ellipse cx="440" cy="206" rx="46" ry="24" fill="#3ccf8e" opacity=".14" stroke="#3ccf8e" stroke-dasharray="4 4"/>
-<circle cx="548" cy="36" r="11" fill="#ff7a1a"/><text x="548" y="40.5" font-size="12" font-weight="800" text-anchor="middle" fill="#14161c">1</text>
-<circle cx="530" cy="132" r="11" fill="#ff7a1a"/><text x="530" y="136.5" font-size="12" font-weight="800" text-anchor="middle" fill="#14161c">2</text>
-<circle cx="388" cy="206" r="11" fill="#ff7a1a"/><text x="388" y="210.5" font-size="12" font-weight="800" text-anchor="middle" fill="#14161c">3</text>
+<polyline points="210,250 400,160 582,54" fill="none" stroke="#e5e7eb" stroke-width="2" stroke-dasharray="3 7" opacity="0.7"/>
+<polyline points="582,54 470,120 380,236" fill="none" stroke="#ff7a1a" stroke-width="2" stroke-dasharray="3 7" opacity="0.95"/>
+<polyline points="330,232 470,190 582,150" fill="none" stroke="#e5e7eb" stroke-width="2" stroke-dasharray="3 7" opacity="0.7"/>
+<polyline points="582,150 556,196 544,244" fill="none" stroke="#3ccf8e" stroke-width="2" stroke-dasharray="3 7" opacity="0.95"/>
+<g opacity="1" transform="translate(582 54)"><use href="#ball"/></g>
+<g opacity="1" transform="translate(582 150)"><use href="#ball"/></g>
+<circle cx="582" cy="194" r="20" fill="none" stroke="#e9ecf2" stroke-width="2" stroke-dasharray="4 4"/><text x="582" y="200" font-size="16" font-weight="800" text-anchor="middle" fill="#e9ecf2">?</text>
+<circle cx="548" cy="30" r="11" fill="#ff7a1a"/><text x="548" y="34.5" font-size="12" font-weight="800" text-anchor="middle" fill="#14161c">1</text>
+<circle cx="530" cy="130" r="11" fill="#ff7a1a"/><text x="530" y="134.5" font-size="12" font-weight="800" text-anchor="middle" fill="#14161c">2</text>
+<circle cx="546" cy="222" r="11" fill="#ff7a1a"/><text x="546" y="226.5" font-size="12" font-weight="800" text-anchor="middle" fill="#14161c">3</text>
 <circle cx="30" cy="82" r="11" fill="#ff7a1a"/><text x="30" y="86.5" font-size="12" font-weight="800" text-anchor="middle" fill="#14161c">1</text>
-<text x="46" y="86" font-size="13" font-weight="600" text-anchor="start" fill="#e9ecf2">Angle in = angle out: it comes back like a mirror</text>
+<text x="46" y="86" font-size="13" font-weight="700" text-anchor="start" fill="#ff7a1a">High and fast: it comes back far out</text>
 <circle cx="30" cy="108" r="11" fill="#ff7a1a"/><text x="30" y="112.5" font-size="12" font-weight="800" text-anchor="middle" fill="#14161c">2</text>
-<text x="46" y="112" font-size="13" font-weight="600" text-anchor="start" fill="#e9ecf2">It comes off slower and lower than it went in</text>
+<text x="46" y="112" font-size="13" font-weight="700" text-anchor="start" fill="#3ccf8e">Soft and low: it drops close to the wall</text>
 <circle cx="30" cy="134" r="11" fill="#ff7a1a"/><text x="30" y="138.5" font-size="12" font-weight="800" text-anchor="middle" fill="#14161c">3</text>
-<text x="46" y="138" font-size="13" font-weight="700" text-anchor="start" fill="#3ccf8e">Be where it drops: that is your next touch</text>
-<text x="20" y="26" font-size="15" font-weight="800" text-anchor="start" fill="#e9ecf2">Reading the backboard</text>
-<text x="20" y="46" font-size="12" font-weight="400" text-anchor="start" fill="#8a93a6">Watch the ball hit the wall, then go.</text>
+<text x="46" y="138" font-size="13" font-weight="600" text-anchor="start" fill="#e9ecf2">Near the crossbar: drop or kick out? Wait and see</text>
+<text x="20" y="26" font-size="15" font-weight="800" text-anchor="start" fill="#e9ecf2">Reading your own backboard</text>
+<text x="20" y="46" font-size="12" font-weight="400" text-anchor="start" fill="#8a93a6">Same rules as anywhere: watch it hit, then go.</text>
 <text x="628" y="290" font-size="11" font-weight="400" text-anchor="end" fill="#8a93a6">Side view · simplified illustration</text>
 </svg>

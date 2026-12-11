@@ -62,14 +62,15 @@ If `CLAUDE.local.md` exists next to this file, read it too: it holds the AWS dep
 | 6 | Shooting with Free Air Roll | Intermediate | offense | 4 |
 | 7 | Directional Air Roll | Intermediate | aerial | 4 |
 | 8 | Small Pad Pathing | For beginners | boost-recovery | 4 |
-| 9 | Air Dribbling | Advanced (new section) | offense | 5 |
-| 10 | Backboard Reads | Intermediate | offense | 4 |
+| 9 | Backboard Reads | Intermediate | defense | 4 |
+| 10 | Double Taps | Intermediate | offense | 4 |
 | 11 | Wave Dashes | Intermediate | boost-recovery | 4 |
 | 12 | Demos | Intermediate | offense | 4 |
-| 13 | Pinches | Advanced | offense | 4 |
-| 14 | Flip Resets | Advanced | aerial | 4 |
+| 13 | Air Dribbling | Advanced | offense | 5 |
+| 14 | Pinches | Advanced | offense | 4 |
+| 15 | Flip Resets | Advanced | aerial | 4 |
 
-Courses 10–14 were added 2026-12-11. They have no cover picture yet (Blain doesn't want broadcast clips with name tags or goals). Demos and most wave dash drills have no real training packs (Custom Training has no other cars), so those lessons say so instead.
+Courses 9–15 minus Air Dribbling were added 2026-12-11. Backboard Reads is the defensive read off your own backboard (from the post, meeting it at the wall, corner/crossbar bounces) and goes deeper than Backboard Defense's "Reading the rebound"; the attacking side (follow your shot, double tap, wall bounces) is Double Taps. Orders keep all Intermediate courses on homepage page 1. Demos and most wave dash drills have no real training packs (Custom Training has no other cars), so those lessons say so instead.
 
 Every `course.json` needs a `"category"` (checked at startup; labels in `CATEGORIES` in `lib/courses.js`). Each category has an original icon (`CATEGORY_ICONS` in `public/app.js`) shown in a colored circle at the top right of course cards, lesson cards and lesson search results:
 - `defense`: goalie glove
@@ -102,7 +103,8 @@ Game pictures (real Rocket League images; Blain's Epic license via Car Soccar As
 - Homepage hero: `HERO_IMAGE` in `public/app.js` (`public/img/hero.jpg`). Empty = no picture.
 - Current pictures (2026-12-10): frames from the RLCS 2026 Worlds Grand Final highlights (YouTube `45seiWKhDWA`), cropped to drop the broadcast overlay, 1600×900. All 9 courses + hero have one. Blain may replace them with his own replay-viewer shots (HUD hidden, clean cars, sleek competitive look).
 - Moving covers (2026-12-11): optional `"coverClip": "media/cover-clip.mp4"` in `course.json` (also on a unit; .mp4/.webm, must exist). Course and lesson cards play it muted and looping while on screen (`coverMedia` in `public/app.js`), with the picture as poster; reduce-motion keeps the still. The course banner stays a still.
-  - All 9 courses have one: 2.5–3.6 s cuts of the same RLCS 2026 Grand Final video, cropped to the middle 1280×720 (x 320, y 200) to drop the scoreboard, player cams and boost meter, then 800×450, 30 fps, no audio, ~0.4–0.8 MB. Tools and source times are in Claude's memory (video-tools).
+  - The 6 newer courses (Backboard Reads, Double Taps, Pinches, Flip Resets, Wave Dashes, Demos) use 2.5–4 s Free Play moments from the YouTube tutorials their lessons embed (no name tags, no goals); the footer credits the creators.
+  - The first 9 courses: 2.5–3.6 s cuts of the same RLCS 2026 Grand Final video, cropped to the middle 1280×720 (x 320, y 200) to drop the scoreboard, player cams and boost meter, then 800×450, 30 fps, no audio, ~0.4–0.8 MB. Tools and source times are in Claude's memory (video-tools).
 
 `npm run media` runs `scripts/build-media.js`, which generates original animated SVGs:
 - side-view comic strips

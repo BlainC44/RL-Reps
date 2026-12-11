@@ -2041,7 +2041,7 @@ const AIR_INPUTS = {
     ] },
 };
 
-// ---------- five more courses: backboard reads, pinches, flip resets, wave dashes, demos ----------
+// ---------- five more courses: double taps, pinches, flip resets, wave dashes, demos ----------
 
 // A red opponent car (view from above) and a demo burst.
 const DEFS_TOP_RED = `<defs><g id="tcarRed">
@@ -2187,7 +2187,7 @@ function demoExplained() {
 
 // --- step pictures: side-view scenes (sceneSteps) ---
 const FIVE_SCENES = {
-  'backboard-reads/follow-your-shot': {
+  'double-taps/follow-your-shot': {
     title: 'Follow your shot off the backboard',
     D: 3.4,
     car: track([
@@ -2229,7 +2229,7 @@ const FIVE_SCENES = {
       ],
     },
   },
-  'backboard-reads/double-tap': {
+  'double-taps/double-tap': {
     title: 'The double tap',
     D: 3.2,
     car: track([
@@ -2272,7 +2272,7 @@ const FIVE_SCENES = {
       ],
     },
   },
-  'backboard-reads/wall-bounces': {
+  'double-taps/wall-bounces': {
     title: 'Reading wall bounces',
     D: 3.4,
     decor: wallDecor(),
@@ -2833,8 +2833,8 @@ for (const [key, spec] of Object.entries({ ...DAR_INPUTS, ...PATHING_INPUTS, ...
   const [course, name] = key.split('/');
   write(`${course}/media/${name}-inputs-clip.svg`, inputsClip(key, spec));
 }
-// Five more courses: backboard reads, pinches, flip resets, wave dashes, demos.
-write('backboard-reads/media/backboard-reads-explained.svg', backboardReadsExplained());
+// Five more courses: double taps, pinches, flip resets, wave dashes, demos.
+write('double-taps/media/double-taps-explained.svg', backboardReadsExplained());
 write('pinches/media/pinch-explained.svg', pinchExplained());
 write('flip-resets/media/flip-reset-explained.svg', flipResetExplained());
 write('wave-dashes/media/wave-dash-explained.svg', waveDashExplained());
@@ -2852,6 +2852,165 @@ write('demos/media/hit-a-demo-steps.svg', hitADemo());
 write('demos/media/demo-with-a-purpose-steps.svg', demoWithAPurpose());
 write('demos/media/avoid-demos-steps.svg', avoidDemos());
 for (const [key, spec] of Object.entries(FIVE_INPUTS)) {
+  const [course, name] = key.split('/');
+  write(`${course}/media/${name}-inputs-clip.svg`, inputsClip(key, spec));
+}
+// ---------- backboard reads (defense): reading the ball off your own backboard ----------
+function backboardDefReadsExplained() {
+  const H = 300;
+  const parts = [ground(H), backboardDecor(),
+    dashed([[210, 250], [400, 160], [582, 54]], C.ball, 0.7),
+    dashed([[582, 54], [470, 120], [380, 236]], C.accent, 0.95),
+    dashed([[330, 232], [470, 190], [582, 150]], C.ball, 0.7),
+    dashed([[582, 150], [556, 196], [544, 244]], C.good, 0.95),
+    sideBall(582, 54), sideBall(582, 150),
+    `<circle cx="582" cy="194" r="20" fill="none" stroke="${C.text}" stroke-width="2" stroke-dasharray="4 4"/><text x="582" y="200" font-size="16" font-weight="800" text-anchor="middle" fill="${C.text}">?</text>`,
+    badge(548, 30, 1), badge(530, 130, 2), badge(546, 222, 3),
+    badge(30, 82, 1), note(46, 86, 'High and fast: it comes back far out', 'start', C.accent, 13, 700),
+    badge(30, 108, 2), note(46, 112, 'Soft and low: it drops close to the wall', 'start', C.good, 13, 700),
+    badge(30, 134, 3), note(46, 138, 'Near the crossbar: drop or kick out? Wait and see', 'start', C.text, 13, 600),
+    note(20, 26, 'Reading your own backboard', 'start', C.text, 15, 800),
+    note(20, 46, 'Same rules as anywhere: watch it hit, then go.', 'start', C.muted, 12, 400),
+    note(W - 12, H - 10, 'Side view · simplified illustration', 'end', C.muted, 11, 400),
+  ];
+  return svgDoc(W, H, DEFS_SIDE, parts.join('\n'), 'How the ball comes off your own backboard');
+}
+
+const BB_READS_SCENES = {
+  'backboard-reads/meet-it-at-the-backboard': {
+    title: 'Meet it at the backboard',
+    D: 3.2,
+    car: track([
+      [0, { x: 360, y: CAR_Y, a: 0 }],
+      [0.9, { x: 500 }],
+      [1.1, { x: 518, y: 226, a: -40 }, 'out'],
+      [1.9, { x: 548, y: 124, a: -70 }],
+      [2.5, { x: 500, y: 190, a: 10 }],
+    ]),
+    ball: track([
+      [0, { x: 110, y: 210 }],
+      [1.9, { x: 582, y: 98 }, 'out'],
+      [2.7, { x: 380, y: 34 }, 'out'],
+    ]),
+    ballPath: [0, 2.7],
+    boost: [[1.1, 1.9]],
+    steps: [
+      { label: 'Face your backboard', from: 0, to: 0.9 },
+      { label: 'Go up early', from: 0.9, to: 1.85 },
+      { label: 'Touch it at the wall', from: 1.85, to: 2.2 },
+      { label: 'Clear to the side', from: 2.2, to: 3.2 },
+    ],
+    extras: `<g opacity=".35" transform="translate(210 130) rotate(-25)"><use href="#car"/></g>${note(210, 96, 'attacker waiting for the rebound', 'middle', C.ghost, 11, 400)}`,
+    frames: [
+      { t: 0.3, label: 'The ball is heading for your backboard: face it', badge: [0, -44] },
+      { t: 1.1, label: 'Jump and boost up now. Don’t wait for the bounce', showBall: false, badge: [-50, 10] },
+      { t: 1.9, label: 'Touch it right as it hits the wall', badge: [-50, -6] },
+      { t: 2.5, label: 'Send it to the side, away from the attacker', showBall: false, badge: [-48, -24] },
+    ],
+    inputs: {
+      stick: [[0, { x: 0, y: 0 }], [0.9, {}], [0.95, { y: 0.8 }], [1.3, {}], [1.4, { y: 0.2 }], [1.85, {}], [1.9, { x: 0.6, y: 0 }], [2.2, {}], [2.3, { x: 0 }]],
+      buttons: [{ label: 'Throttle', on: [[0, 0.9]] }, { label: 'Jump', on: [[0.9, 1.05], [1.12, 1.18]] }, { label: 'Boost', on: [[1.1, 1.9]] }],
+      notes: [
+        { from: 0, to: 0.9, text: 'Drive at your backboard' },
+        { from: 0.9, to: 1.9, text: 'Jump, stick back, boost: go up early' },
+        { from: 1.9, to: 2.3, text: 'Stick to the side: touch it toward a corner' },
+        { from: 2.3, to: 3.2, text: 'Land and get back to net' },
+      ],
+    },
+  },
+};
+
+// Top-down: goal at the top. The end wall (the backboard, seen from above) is the line at y 38.
+function endWall() {
+  return `<path d="M0,150 Q0,38 90,38 L230,38 M410,38 L550,38 Q${W},38 ${W},150" fill="none" stroke="${C.text}" stroke-width="3"/>`;
+}
+function readFromThePost() {
+  const body = [endWall(),
+    dashed([[320, 300], [326, 120], [330, 42]], C.ball, 0.6),
+    dashed([[312, 42], [306, 110], [300, 176]], C.accent, 0.9),
+    `<g transform="translate(330 42)"><use href="#tball"/></g>`,
+    tCar(320, 104, 0, 0.35),
+    `<circle cx="320" cy="104" r="30" fill="none" stroke="#ef4444" stroke-width="2.5" stroke-dasharray="5 4"/>`,
+    note(360, 96, 'Right under it: you can’t see the angle', 'start', C.muted, 12, 400),
+    `<path d="M306,124 Q250,140 252,78" fill="none" stroke="${C.text}" stroke-width="2.5" stroke-dasharray="5 6" opacity=".7"/>`,
+    tCar(252, 70, 90),
+    `<path d="M276,70 L300,120" stroke="${C.good}" stroke-width="2" stroke-dasharray="2 5"/>`,
+    note(200, 120, 'side-on view', 'middle', C.good, 12, 700),
+    `<ellipse cx="300" cy="182" rx="34" ry="18" fill="${C.good}" opacity=".16" stroke="${C.good}" stroke-dasharray="4 4"/>`,
+    tCar(300, 238, 0, 0.9), arrowTo(300, 214, 300, 204),
+  ].join('\n');
+  return topSteps({ title: 'Read it from the post', goal: true, body,
+    badges: [[352, 132], [262, 140], [226, 50], [338, 238]],
+    labels: [
+      'The ball is boomed at your backboard and you’re right under it',
+      'Swoop around to one of the posts',
+      'Watch the bounce side-on, from about 90 degrees',
+      'Wait for the bounce, then go to where it drops',
+    ] });
+}
+function cornerReads() {
+  const body = [endWall(),
+    dashed([[300, 300], [140, 160], [26, 70]], C.ball, 0.6),
+    dashed([[26, 70], [130, 100], [236, 120]], C.accent, 0.9),
+    `<g transform="translate(26 70)"><use href="#tball"/></g>`,
+    tCar(300, 66, 180, 0.35),
+    `<path d="M292,84 Q270,110 262,118" fill="none" stroke="${C.text}" stroke-width="2.5" stroke-dasharray="5 6" opacity=".7"/>`,
+    tCar(258, 128, 250),
+    `<g transform="translate(236 120)"><use href="#tball"/></g>`,
+    arrowTo(226, 134, 140, 250),
+    note(130, 272, 'clear it outwards', 'middle', C.good, 12, 700),
+    `<path d="M200,128 L470,128" stroke="#ef4444" stroke-width="2" stroke-dasharray="6 6" opacity=".6"/>`,
+    note(480, 132, 'not across the goal', 'start', '#ef4444', 12, 700),
+  ].join('\n');
+  return topSteps({ title: 'Corner reads', goal: true, body,
+    badges: [[70, 46], [336, 66], [292, 150], [110, 214]],
+    labels: [
+      'The ball is headed into your back corner',
+      'Don’t chase it into the corner: wait near the post',
+      'It bounces back inwards: meet it in front of the post',
+      'Clear it outwards, to the side, never across the goal',
+    ] });
+}
+const BB_READS_INPUTS = {
+  'backboard-reads/read-from-the-post': { title: 'Reading from the post', D: 3.4, slow: 1.5,
+    steps: [
+      { label: 'Swoop to the post', from: 0, to: 1.2 },
+      { label: 'Wait and watch the bounce', from: 1.2, to: 2.2 },
+      { label: 'Go to the drop spot', from: 2.2, to: 3.4 },
+    ],
+    stick: [[0, { x: 0, y: 0 }], [0.1, { x: -0.8 }], [0.9, {}], [1.0, { x: 0 }], [2.2, {}], [2.3, { x: 0.5 }], [2.6, {}], [2.7, { x: 0 }], [3.0, {}], [3.05, { y: 0.4 }], [3.25, {}], [3.3, { y: 0 }]],
+    buttons: [{ label: 'Throttle', on: [[0, 1.2], [2.2, 3.0]] }, { label: 'Jump', on: [[3.0, 3.2]] }],
+    notes: [
+      { from: 0, to: 1.2, text: 'Steer out to a post, not under the ball' },
+      { from: 1.2, to: 2.2, text: 'Hands still: watch it hit the wall' },
+      { from: 2.2, to: 3.0, text: 'Throttle to where it will drop' },
+      { from: 3.0, to: 3.4, text: 'Then jump and clear it' },
+    ] },
+  'backboard-reads/corner-and-crossbar-reads': { title: 'Corner and crossbar reads', D: 3.6, slow: 1.5,
+    steps: [
+      { label: 'Hold near the post', from: 0, to: 1.4 },
+      { label: 'Wait until you know', from: 1.4, to: 2.4 },
+      { label: 'Meet it, clear it outwards', from: 2.4, to: 3.6 },
+    ],
+    stick: [[0, { x: 0, y: 0 }], [2.4, {}], [2.5, { x: -0.6 }], [2.8, {}], [2.9, { x: 0, y: 0.4 }], [3.1, {}], [3.15, { x: -1, y: 0 }], [3.4, {}], [3.45, { x: 0 }]],
+    buttons: [{ label: 'Throttle', on: [[0, 0.4], [2.4, 2.9]] }, { label: 'Jump', on: [[2.9, 3.05], [3.15, 3.25]] }],
+    notes: [
+      { from: 0, to: 1.4, text: 'Stay near the post, don’t chase it' },
+      { from: 1.4, to: 2.4, text: 'Don’t jump yet: watch which way it goes' },
+      { from: 2.4, to: 2.9, text: 'Throttle to meet it' },
+      { from: 2.9, to: 3.6, text: 'Jump, then flip toward the side wall' },
+    ] },
+};
+// Backboard reads (defense).
+write('backboard-reads/media/backboard-reads-explained.svg', backboardDefReadsExplained());
+write('backboard-reads/media/read-from-the-post-steps.svg', readFromThePost());
+write('backboard-reads/media/corner-and-crossbar-reads-steps.svg', cornerReads());
+for (const [key, m] of Object.entries(BB_READS_SCENES)) {
+  const [course, name] = key.split('/');
+  write(`${course}/media/${name}-steps.svg`, sceneSteps(m));
+  write(`${course}/media/${name}-inputs-clip.svg`, inputsClip(key, { ...m, ...m.inputs }));
+}
+for (const [key, spec] of Object.entries(BB_READS_INPUTS)) {
   const [course, name] = key.split('/');
   write(`${course}/media/${name}-inputs-clip.svg`, inputsClip(key, spec));
 }
