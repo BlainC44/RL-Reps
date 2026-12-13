@@ -136,6 +136,7 @@ Every label must go through `esc()`, since a raw `&` breaks the SVG. After chang
   - Careful: the live stack runs an **older template** than `infra/rl-reps.json` (checked 2026-12-11): no `AnthropicApiKey`/`AdsInbox` parameters or env vars, Timeout 15, theblaincollege.com parameter defaults. Its only later change is `QuestionBotPolicy`, added by a change set from the live template. Before uploading the repo template, make a change set and check it doesn't touch `ApiFunction`'s env or replace `ApiUrl`.
 - **Deploy = `npm test`, commit, `git push origin main`.** Amplify runs the tests, rebuilds the site and uploads the API to Lambda (service role `rl-reps-amplify-build`, env `API_FUNCTION_NAME`). No zips. Check the build in the Amplify console and the live site afterwards.
 - DNS: Route 53 A/AAAA aliases for the apex and www point at Amplify's CloudFront `d3iqzjyjd7ddj8.cloudfront.net` (Amplify domain status: Available).
+- Google Search Console (2026-12-13): Domain property `rlreps.net` on Blain's Google account, verified by a `google-site-verification=…` TXT record at the apex of hosted zone `Z02543291NMGCWNS2HBZL`. **Don't delete that TXT record** (verification would be lost). Sitemap `https://rlreps.net/sitemap.xml` submitted the same day.
 - Old setup (Elastic Beanstalk `Rl-reps-env` + CloudFront `E4W2DKO8186T1`) was **deleted on 2026-12-04**. Its accounts are in DynamoDB backup `rl-reps-accounts-from-old-server-2026-12-04`.
 
 ## Status (2026-12-04)
