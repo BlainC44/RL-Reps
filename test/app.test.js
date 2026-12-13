@@ -258,27 +258,54 @@ test('full repetition loop: register → browse → complete → resume', async 
   }
 });
 
+// The JSON-LD blocks of a page, by @type. Each must parse and name schema.org.
+function ldOf(html) {
+  const out = {};
+  for (const [, json] of html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)) {
+    const data = JSON.parse(json);
+    assert.equal(data['@context'], 'https://schema.org');
+    out[data['@type']] = data;
+  }
+  return out;
+}
+
 test('every course and lesson has its own address, title and description', async () => {
   const { server, base } = await startServer();
   try {
     let res = await fetch(`${base}/course/flip-resets/get-the-reset`);
     assert.equal(res.status, 200);
     let html = await res.text();
-    assert.match(html, /<title>Get the reset · Flip Resets \| RL Reps<\/title>/);
+    assert.match(html, /<title>Get the reset · Rocket League Flip Resets \| RL Reps<\/title>/);
     assert.match(html, /<link rel="canonical" href="https:\/\/rlreps\.net\/course\/flip-resets\/get-the-reset">/);
     assert.match(html, /<meta name="description" content="[^"]{20,}">/);
     assert.match(html, /<main id="app"[^>]*><div class="player">[\s\S]*<h1>Get the reset<\/h1>/);
     assert.doesNotMatch(html, /<iframe/); // players are added by the app, not the ready-made page
+    const lesson = ldOf(html);
+    assert.equal(lesson.LearningResource.isPartOf.url, 'https://rlreps.net/course/flip-resets');
+    assert.equal(lesson.BreadcrumbList.itemListElement.length, 3);
 
     html = await (await fetch(`${base}/course/flip-resets`)).text();
-    assert.match(html, /<title>Flip Resets \| RL Reps<\/title>/);
+    assert.match(html, /<title>Rocket League Flip Resets: Free Training Course \| RL Reps<\/title>/);
     assert.match(html, /href="\/course\/flip-resets\/get-the-reset"/);
+    const course = ldOf(html);
+    assert.equal(course.Course.name, 'Rocket League Flip Resets');
+    assert.equal(course.Course.provider.name, 'RL Reps');
+    assert.equal(course.Course.offers.price, 0);
+    assert.match(course.Course.hasCourseInstance.courseWorkload, /^PT\d+M$/);
+    assert.equal(course.Course.syllabusSections.length, 4);
+    assert.deepEqual(course.BreadcrumbList.itemListElement.map((x) => x.item), ['https://rlreps.net/', 'https://rlreps.net/course/flip-resets']);
 
     html = await (await fetch(`${base}/`)).text();
     assert.match(html, /href="\/course\/aerial-foundations"/);
+    const home = ldOf(html);
+    assert.equal(home.WebSite.name, 'RL Reps');
+    assert.ok(home.ItemList.itemListElement.length >= 14);
+    assert.match(html, /<link rel="preload" as="image" href="\/img\/hero.jpg"/);
+    assert.match(html, /<meta property="og:image" content="https:\/\/rlreps\.net\/img\/hero\.jpg">/);
 
     html = await (await fetch(`${base}/login`)).text();
     assert.match(html, /<meta name="robots" content="noindex">/);
+    assert.doesNotMatch(html, /application\/ld\+json/);
 
     res = await fetch(`${base}/course/nope`);
     assert.equal(res.status, 404);

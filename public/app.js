@@ -66,8 +66,11 @@ function navigate(to) {
 // The tab title and description for this page (the server sends the same ones
 // for the first page, see lib/pages.js).
 const SITE_DESCRIPTION = 'Free, short Rocket League training courses: aerials, recoveries, shooting, defense and more. Run the drills, track your reps, and pick up where you left off tomorrow.';
+// Same titles as the ready-made pages (courseTitle/lessonTitle in lib/pages.js).
+const courseTitle = (c) => `Rocket League ${c.title}: Free Training Course`;
+const lessonTitle = (c, u) => `${u.title} · Rocket League ${c.title}`;
 function setPage(title, description) {
-  document.title = title ? `${title} | RL Reps` : 'RL Reps: Rocket League training courses';
+  document.title = title ? `${title} | RL Reps` : 'RL Reps: Free Rocket League Training Courses';
   document.querySelector('meta[name="description"]')?.setAttribute('content', description || SITE_DESCRIPTION);
   document.querySelector('link[rel="canonical"]')?.setAttribute('href', location.origin + location.pathname);
 }
@@ -158,7 +161,7 @@ async function catalogView() {
     nodes.push(
       h('section', { class: `hero${HERO_IMAGE ? ' has-picture' : ''}`, style: HERO_IMAGE ? `--hero-image: url("${HERO_IMAGE}")` : null },
         h('h1', {}, 'Get your reps in.'),
-        h('p', { class: 'lead' }, 'Short, structured courses for deliberate practice. Pick a course, run the drills, and pick up where you left off tomorrow.'),
+        h('p', { class: 'lead' }, 'Short, structured Rocket League courses for deliberate practice. Pick a course, run the drills, and pick up where you left off tomorrow.'),
         h('a', { class: 'btn big', href: '/register' }, 'Create a free account')),
     );
   }
@@ -623,7 +626,7 @@ async function accountView() {
 async function courseView(id) {
   const c = await api(`/courses/${encodeURIComponent(id)}`);
   const next = c.units.find((u) => !u.completedAt) || c.units[0];
-  setPage(c.title, c.summary);
+  setPage(courseTitle(c), c.summary);
   const started = c.completedCount > 0;
   const finished = c.completedCount === c.unitCount;
 
@@ -679,7 +682,7 @@ async function unitView(courseId, unitId) {
   if (index === -1) throw new Error('That unit doesn’t exist.');
   const u = c.units[index];
   const prev = c.units[index - 1];
-  setPage(`${u.title} · ${c.title}`, unitBlurb(u.html) || c.summary);
+  setPage(lessonTitle(c, u), unitBlurb(u.html) || c.summary);
   const next = c.units[index + 1];
   const status = h('p', { class: 'muted small', role: 'status' });
 
