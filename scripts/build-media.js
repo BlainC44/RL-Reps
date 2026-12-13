@@ -3014,6 +3014,218 @@ for (const [key, spec] of Object.entries(BB_READS_INPUTS)) {
   const [course, name] = key.split('/');
   write(`${course}/media/${name}-inputs-clip.svg`, inputsClip(key, spec));
 }
+// ---------- Flicks ----------
+function flicksExplained() {
+  const H = 300;
+  const cx = 250;
+  const parts = [ground(H),
+    `<ellipse cx="${cx + 12}" cy="${CAR_Y - 44}" rx="34" ry="26" fill="${C.good}" opacity=".14" stroke="${C.good}" stroke-dasharray="4 4"/>`,
+    sideCar(cx, CAR_Y), sideBall(cx + 12, CAR_Y - 45),
+    `<path d="M${cx - 90},236 h-34 M${cx - 88},248 h-46" stroke="${C.text}" stroke-width="3" stroke-linecap="round" opacity=".5"/>`,
+    sideCar(470, 214, 40, 0.45),
+    dashed([[486, 176], [540, 130], [610, 96]], C.accent, 0.9),
+    sideBall(610, 96),
+    badge(cx + 58, 186, 1), badge(124, 222, 2), badge(424, 170, 3), badge(560, 74, 4),
+    badge(30, 82, 1), note(46, 86, 'Sweet spot: just in front of your roof', 'start', C.good, 13, 700),
+    badge(30, 108, 2), note(46, 112, 'Same speed as the ball, so it sits still', 'start', C.text, 13, 600),
+    badge(30, 134, 3), note(46, 138, 'Tap jump and lean toward where it should go', 'start', C.text, 13, 600),
+    badge(30, 160, 4), note(46, 164, 'Flip: the car throws it', 'start', C.accent, 13, 700),
+    note(20, 26, 'How a flick works', 'start', C.text, 15, 800),
+    note(20, 46, 'Ball on your car, then a dodge launches it.', 'start', C.muted, 12, 400),
+    note(W - 12, H - 10, 'Side view · simplified illustration', 'end', C.muted, 11, 400),
+  ];
+  return svgDoc(W, H, DEFS_SIDE, parts.join('\n'), 'How a flick works');
+}
+
+const FLICK_SCENES = {
+  'flicks/first-flicks': {
+    title: 'The front flick',
+    decor: '',
+    D: 3.0,
+    car: track([
+      [0, { x: 100, y: CAR_Y, a: 0 }],
+      [1.2, { x: 260 }],
+      [1.4, { x: 300, y: 220, a: 0 }, 'out'],
+      [1.7, { x: 390, y: 212, a: 70 }],
+      [2.0, { x: 440, y: 226, a: 220 }],
+      [2.4, { x: 480, y: CAR_Y, a: 360 }, 'in'],
+      [3.0, { x: 540 }],
+    ]),
+    ball: track([
+      [0, { x: 112, y: CAR_Y - 45 }],
+      [1.2, { x: 272 }],
+      [1.4, { x: 312, y: 175 }, 'out'],
+      [1.7, { x: 431, y: 197 }],
+      [2.6, { x: 616, y: 110 }, 'out'],
+    ]),
+    ballPath: [1.4, 2.6],
+    steps: [
+      { label: 'Dribble at the ball’s speed', from: 0, to: 1.25 },
+      { label: 'Tap jump', from: 1.25, to: 1.45 },
+      { label: 'Front flip into it', from: 1.45, to: 1.9 },
+      { label: 'It flies forward', from: 1.9, to: 3.0 },
+    ],
+    frames: [
+      { t: 0.4, label: 'Ball just in front of your roof, same speed as you', badge: [-58, -16] },
+      { t: 1.4, label: 'Tap jump: the ball lifts with you', badge: [-56, 6] },
+      { t: 1.7, label: 'Front flip: your car throws the ball forward', showBall: false, badge: [-4, -50] },
+      { t: 3.0, label: 'It goes low and fast. Land and follow it' },
+    ],
+    inputs: {
+      stick: [[0, { x: 0, y: 0 }], [1.43, {}], [1.46, { y: -1 }], [1.75, {}], [1.8, { y: 0 }]],
+      buttons: [{ label: 'Throttle', on: [[0, 1.3], [2.4, 3.0]] }, { label: 'Jump', on: [[1.25, 1.31], [1.46, 1.53]] }],
+      notes: [
+        { from: 0, to: 1.25, text: 'Throttle only: match the ball’s speed' },
+        { from: 1.25, to: 1.45, text: 'Tap jump: short, don’t hold it' },
+        { from: 1.45, to: 1.9, text: 'Stick forward + jump: front flip' },
+        { from: 1.9, to: 3.0, text: 'Land and follow your shot' },
+      ],
+    },
+  },
+  'flicks/musty-flick': {
+    title: 'The musty flick',
+    decor: '',
+    D: 3.4,
+    car: track([
+      [0, { x: 90, y: CAR_Y, a: 0 }],
+      [1.1, { x: 230 }],
+      [1.4, { x: 260, y: 196, a: -10 }, 'out'],
+      [1.9, { x: 360, y: 160, a: -125 }],
+      [2.3, { x: 470, y: 168, a: -290 }],
+      [2.8, { x: 530, y: 220, a: -360 }, 'in'],
+      [3.1, { x: 560, y: CAR_Y }, 'in'],
+    ]),
+    ball: track([
+      [0, { x: 110, y: CAR_Y - 42 }],
+      [1.1, { x: 250 }],
+      [1.4, { x: 306, y: 170 }, 'out'],
+      [1.9, { x: 396, y: 210 }],
+      [2.3, { x: 488, y: 214 }],
+      [3.2, { x: 618, y: 70 }, 'out'],
+    ]),
+    ballPath: [1.4, 3.2],
+    steps: [
+      { label: 'Ball on the front of the car', from: 0, to: 1.1 },
+      { label: 'Hold jump', from: 1.1, to: 1.4 },
+      { label: 'Tilt back, tail at the ball', from: 1.4, to: 2.0 },
+      { label: 'Backflip: nose flicks it', from: 2.0, to: 3.4 },
+    ],
+    frames: [
+      { t: 0.5, label: 'Dribble with the ball on the front of the car', badge: [-58, -14] },
+      { t: 1.4, label: 'Hold jump: rise to about the ball’s height', badge: [-50, -10] },
+      { t: 1.9, label: 'Tilt back past straight up: tail points at the ball', badge: [-10, -56] },
+      { t: 2.3, label: 'Backflip: the ball rolls up your roof and your nose flicks it', showBall: false, badge: [10, -52] },
+    ],
+    inputs: {
+      stick: [[0, { x: 0, y: 0 }], [1.4, {}], [1.45, { y: 1 }], [1.9, {}], [1.95, { y: 0 }], [2.0, {}], [2.03, { y: 1 }], [2.3, {}], [2.35, { y: 0 }]],
+      buttons: [{ label: 'Throttle', on: [[0, 1.1]] }, { label: 'Jump', on: [[1.1, 1.4], [2.03, 2.1]] }],
+      notes: [
+        { from: 0, to: 1.1, text: 'Ball on the front, same speed as you' },
+        { from: 1.1, to: 1.4, text: 'Hold jump, so you rise with it' },
+        { from: 1.4, to: 2.0, text: 'Stick back: tilt past straight up' },
+        { from: 2.0, to: 3.4, text: 'Stick back + jump: backflip' },
+      ],
+    },
+  },
+};
+
+function fortyFiveFlick() {
+  const body = [topGoal(),
+    dashed([[320, 314], [320, 250]], C.text, 0.4),
+    tCar(320, 282), `<g transform="translate(312 268)"><use href="#tball"/></g>`,
+    `<path d="M320,236 L320,214" stroke="${C.text}" stroke-width="2" stroke-dasharray="4 5" opacity=".6"/>`,
+    tCar(320, 186, -45),
+    `<g transform="translate(306 168)"><use href="#tball"/></g>`,
+    `<path d="M346,160 A36,36 0 0 0 318,148" fill="none" stroke="${C.text}" stroke-width="2.5" marker-end="url(#ah2)"/>`,
+    note(352, 156, 'turn 45°', 'start', C.text, 12, 700),
+    `<path d="M282,196 Q262,180 274,160" fill="none" stroke="${C.accent}" stroke-width="2.5" marker-end="url(#ah2)"/>`,
+    note(268, 214, 'back-diagonal flip', 'end', C.accent, 12, 700),
+    arrowTo(306, 148, 318, 52),
+    note(334, 100, 'fast, with a bit of an angle', 'start', C.good, 12, 700),
+  ].join('\n');
+  return topSteps({ title: 'The 45-degree flick', body,
+    badges: [[352, 282], [386, 186], [246, 176], [300, 96]],
+    labels: [
+      'Dribble with the ball forward on the hood, a little to one side',
+      'Jump, then turn your nose 45° toward the ball’s side',
+      'Lean (air roll) into the ball, then flip back-diagonally into it',
+      'The flip throws the ball with lots of power',
+    ] });
+}
+
+const FLICK_INPUTS = {
+  'flicks/45-degree-flick': { title: 'The 45-degree flick', D: 2.6, slow: 2,
+    steps: [
+      { label: 'Dribble, ball on the hood', from: 0, to: 1.0 },
+      { label: 'Jump, then turn 45°', from: 1.0, to: 1.35 },
+      { label: 'Lean in', from: 1.35, to: 1.5 },
+      { label: 'Back-diagonal flip', from: 1.5, to: 2.6 },
+    ],
+    stick: [[0, { x: 0, y: 0 }], [1.08, {}], [1.12, { x: -0.7 }], [1.35, {}], [1.38, { x: 0 }], [1.5, {}], [1.53, { x: -0.7, y: 0.7 }], [1.8, {}], [1.85, { x: 0, y: 0 }]],
+    buttons: [{ label: 'Throttle', on: [[0, 1.0]] }, { label: 'Jump', on: [[1.0, 1.06], [1.53, 1.6]] }, { label: 'Air roll left', on: [[1.3, 1.5]] }],
+    notes: [
+      { from: 0, to: 1.0, text: 'Ball forward on the hood, a bit to the left' },
+      { from: 1.0, to: 1.35, text: 'Tap jump, then stick left: turn 45°' },
+      { from: 1.35, to: 1.5, text: 'A touch of air roll left: lean into it' },
+      { from: 1.5, to: 2.6, text: 'Stick back-left + jump: flip into it' },
+    ] },
+};
+
+// The flick list as a ladder: easiest at the bottom.
+function flickLadder() {
+  const tiers = [
+    ['Expert', '#ff9a9a', '#3a1d22', ['Breezi', 'Seba', '180 dash', 'Hurricane', 'Tornado', 'Double dash', 'Dragon']],
+    ['Advanced', '#ffb77a', '#3a2614', ['Musty', 'Mawkzy', 'No flick', 'JZR', 'Classy']],
+    ['Intermediate', '#8fd0ff', '#14283a', ['45-degree', '90-degree', '180 backflip']],
+    ['Beginner', '#9be29b', '#16301b', ['Front', 'Diagonal', 'Back', 'Side']],
+  ];
+  const top = 58;
+  const right = W - 30;
+  // Lay out the chips first, wrapping onto a new line when a row is full.
+  const rows = tiers.map(([, , , flicks]) => {
+    const chips = [];
+    let x = 136;
+    let line = 0;
+    for (const f of flicks) {
+      const w = Math.max(44, f.length * 7.4 + 22);
+      if (x + w > right) { x = 136; line++; }
+      chips.push({ f, x, w, line });
+      x += w + 8;
+    }
+    return { chips, h: 52 + line * 34 };
+  });
+  const H = top + rows.reduce((n, r) => n + r.h + 10, 0) + 20;
+  const parts = [`<rect width="${W}" height="${H}" fill="${C.bg}"/>`,
+    note(20, 28, 'Every flick, easiest to hardest', 'start', C.text, 15, 800),
+    note(20, 46, 'Start at the bottom. Each tier builds on the one below.', 'start', C.muted, 12, 400)];
+  let y = top;
+  tiers.forEach(([name, color, fill], i) => {
+    const { chips, h } = rows[i];
+    parts.push(`<rect x="16" y="${y}" width="${W - 32}" height="${h}" rx="12" fill="${fill}" stroke="${color}" stroke-opacity=".5"/>`);
+    parts.push(note(30, y + 31, name, 'start', color, 14, 800));
+    for (const { f, x, w, line } of chips) {
+      const cy = y + 13 + line * 34;
+      parts.push(`<rect x="${r2(x)}" y="${cy}" width="${r2(w)}" height="26" rx="13" fill="none" stroke="${color}" stroke-opacity=".75"/>`);
+      parts.push(note(r2(x + w / 2), cy + 18, f, 'middle', C.text, 12, 600));
+    }
+    y += h + 10;
+  });
+  parts.push(note(W - 12, H - 10, 'Order from the tutorials linked in each flick', 'end', C.muted, 11, 400));
+  return svgDoc(W, H, NEW_DEFS, parts.join('\n'), 'Every flick, easiest to hardest');
+}
+write('flicks/media/flick-ladder.svg', flickLadder());
+write('flicks/media/flicks-explained.svg', flicksExplained());
+write('flicks/media/45-degree-flick-steps.svg', fortyFiveFlick());
+for (const [key, m] of Object.entries(FLICK_SCENES)) {
+  const [course, name] = key.split('/');
+  write(`${course}/media/${name}-steps.svg`, sceneSteps(m));
+  write(`${course}/media/${name}-inputs-clip.svg`, inputsClip(key, { ...m, ...m.inputs }));
+}
+for (const [key, spec] of Object.entries(FLICK_INPUTS)) {
+  const [course, name] = key.split('/');
+  write(`${course}/media/${name}-inputs-clip.svg`, inputsClip(key, spec));
+}
+
 write('shooting-and-power-shooting/media/power-basics.svg', powerBasics());
 write('shooting-and-power-shooting/media/ground-shots-steps.svg', contactPoints());
 write('shooting-and-power-shooting/media/turn-powershot-steps.svg', turnShot());

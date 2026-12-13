@@ -1,0 +1,54 @@
+{
+  "title": "Flicks",
+  "game": "Rocket League",
+  "level": "Intermediate",
+  "order": 11,
+  "section": "Intermediate",
+  "category": "offense",
+  "cover": "media/cover.jpg",
+  "coverAlt": "A car jumping up under the ball, about to flick it off its roof",
+  "coverClip": "media/cover-clip.mp4",
+  "estimatedMinutes": 60,
+  "summary": "Launch the ball off your car with a dodge. Every flick from the front flick to the breezi, sorted easiest to hardest, then drills for the front, 45-degree and musty flicks.",
+  "description": "A flick starts from a dribble: the ball sits on your car, then a dodge throws it past the defender. Start with how a flick works, then open the flick list: every flick, easiest to hardest, each with its own how-to. The drills cover the three flicks worth learning first. You should be able to carry the ball on your car first (the dribble packs in the first drill help).",
+  "units": [
+    {
+      "id": "how-flicks-work",
+      "title": "How a flick works (read first)",
+      "type": "text",
+      "minutes": 5,
+      "file": "01-how-flicks-work.md"
+    },
+    {
+      "id": "every-flick",
+      "title": "Every flick, easiest to hardest",
+      "type": "text",
+      "minutes": 10,
+      "file": "02-every-flick.md"
+    },
+    {
+      "id": "first-flicks",
+      "title": "Your first flicks: front, diagonal and back",
+      "type": "drill",
+      "reps": 20,
+      "minutes": 12,
+      "file": "03-first-flicks.md"
+    },
+    {
+      "id": "45-degree-flick",
+      "title": "The 45-degree flick",
+      "type": "drill",
+      "reps": 20,
+      "minutes": 15,
+      "file": "04-45-degree-flick.md"
+    },
+    {
+      "id": "musty-flick",
+      "title": "The musty flick",
+      "type": "drill",
+      "reps": 20,
+      "minutes": 18,
+      "file": "05-musty-flick.md"
+    }
+  ]
+}

@@ -101,6 +101,17 @@ test('training pack blocks render copyable codes and reject typos', () => {
   assert.throws(() => renderMarkdown(':::packs\nABCD-1234 | Bad\n:::'), /Invalid training pack code/);
 });
 
+test('dropdown blocks open to show Markdown, packs included', () => {
+  const packs = [];
+  const html = renderMarkdown('Intro\n+++ Musty <flick> | Advanced\n1. **Tilt** back\n\n:::packs\n0A40-E21D-61C1-49C6 | Pack\n:::\n+++\nAfter', { onPack: (p) => packs.push(p) });
+  assert.match(html, /<details class="dropdown"><summary><span class="dropdown-title">Musty &lt;flick&gt;<\/span><span class="tag subtle level-advanced">Advanced<\/span><\/summary>/);
+  assert.match(html, /<div class="dropdown-body"><ol><li><strong>Tilt<\/strong> back<\/li><\/ol>/);
+  assert.match(html, /data-code="0A40-E21D-61C1-49C6"[\s\S]*<\/details>\n<p>After<\/p>/);
+  assert.equal(packs.length, 1);
+  assert.doesNotMatch(renderMarkdown('+++ No level\nx\n+++'), /tag/);
+  assert.throws(() => renderMarkdown('+++ Open\nnever closed'), /no closing \+\+\+/);
+});
+
 test('lesson links stay on the site and point at real lessons', () => {
   const html = renderMarkdown('See [Backboard Defense](/course/backboard-defense/why-the-backboard), [old form](#/course/demos), not [this](#/x" onclick="y).');
   assert.match(html, /<a href="\/course\/backboard-defense\/why-the-backboard">Backboard Defense<\/a>/);

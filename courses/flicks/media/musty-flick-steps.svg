@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 404" width="640" height="404" role="img">
+<title>The musty flick: step by step</title>
+<style>text{font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif}</style>
+
+<defs>
+  <g id="car">
+    <path d="M-38,-2 L-38,-11 Q-38,-15 -34,-15 L-20,-15 L-10,-27 L16,-27 L27,-15 L35,-15 Q39,-15 39,-11 L39,-2 Q39,2 35,2 L-34,2 Q-38,2 -38,-2 Z" fill="#3b82f6" stroke="#1d4ed8" stroke-width="1.5"/>
+    <path d="M-16,-15 L-8,-24 L5,-24 L5,-15 Z" fill="#bfe3ff"/>
+    <path d="M8,-24 L14,-24 L22,-15 L8,-15 Z" fill="#bfe3ff"/>
+    <rect x="34" y="-11" width="5" height="4" rx="1" fill="#ffe08a"/>
+    <rect x="-38" y="-11" width="3" height="4" fill="#ef4444"/>
+    <circle cx="-23" cy="4" r="8" fill="#1f2229" stroke="#4b5563" stroke-width="1.5"/><circle cx="-23" cy="4" r="3" fill="#9ca3af"/>
+    <circle cx="24" cy="4" r="8" fill="#1f2229" stroke="#4b5563" stroke-width="1.5"/><circle cx="24" cy="4" r="3" fill="#9ca3af"/>
+  </g>
+  <g id="flame">
+    <path d="M-38,-13 L-66,-8 L-38,-3 Z" fill="#ff7a1a"/>
+    <path d="M-38,-11 L-54,-8 L-38,-5 Z" fill="#ffd166"/>
+  </g>
+  <g id="ball">
+    <circle r="18" fill="#e5e7eb" stroke="#9ca3af" stroke-width="1.5"/>
+    <path d="M-12,-13 Q0,-4 12,-13 M-17,5 Q0,0 17,5 M-6,17 Q0,8 6,17" fill="none" stroke="#9ca3af" stroke-width="1.5"/>
+  </g>
+</defs>
+<rect width="640" height="404" fill="#11141b"/>
+<rect x="0" y="262" width="640" height="38" fill="#17251c"/><line x1="0" x2="640" y1="262" y2="262" stroke="#2f6b3f" stroke-width="2"/>
+
+<polyline points="306,170 311.4,172.4 316.8,174.8 322.2,177.2 327.6,179.6 333,182 338.4,184.4 343.8,186.8 349.2,189.2 354.6,191.6 360,194 365.4,196.4 370.8,198.8 376.2,201.2 381.6,203.6 387,206 392.4,208.4 398.3,210.1 405.2,210.4 412.1,210.7 419,211 425.9,211.3 432.8,211.6 439.7,211.9 446.6,212.2 453.5,212.5 460.4,212.8 467.3,213.1 474.2,213.4 481.1,213.7 488,214 496.52,204.56 504.76,195.44 512.7,186.64 520.36,178.16 527.72,170 534.8,162.16 541.59,154.64 548.09,147.44 554.3,140.56 560.22,134 565.86,127.76 571.2,121.84 576.26,116.24 581.02,110.96 585.5,106 589.69,101.36 593.59,97.04 597.2,93.04 600.52,89.36 603.56,86 606.3,82.96 608.76,80.24 610.92,77.84 612.8,75.76 614.39,74 615.69,72.56 616.7,71.44 617.42,70.64 617.86,70.16 618,70" fill="none" stroke="#e5e7eb" stroke-width="2" stroke-dasharray="3 7" opacity=".55"/>
+<g opacity="0.59" transform="translate(173.64 208)"><use href="#ball"/></g>
+<g opacity="0.59" transform="translate(153.64 250) rotate(0) scale(1 1)"><use href="#car"/></g>
+<circle cx="95.64" cy="236" r="12" fill="#ff7a1a"/><text x="95.64" y="240.5" font-size="13" font-weight="800" text-anchor="middle" fill="#14161c">1</text>
+<g opacity="0.73" transform="translate(306 170)"><use href="#ball"/></g>
+<g opacity="0.73" transform="translate(260 196) rotate(-10) scale(1 1)"><use href="#car"/></g>
+<circle cx="210" cy="186" r="12" fill="#ff7a1a"/><text x="210" y="190.5" font-size="13" font-weight="800" text-anchor="middle" fill="#14161c">2</text>
+<g opacity="0.86" transform="translate(396 210)"><use href="#ball"/></g>
+<g opacity="0.86" transform="translate(360 160) rotate(-125) scale(1 1)"><use href="#car"/></g>
+<circle cx="350" cy="104" r="12" fill="#ff7a1a"/><text x="350" y="108.5" font-size="13" font-weight="800" text-anchor="middle" fill="#14161c">3</text>
+<g opacity="1.00" transform="translate(470 168) rotate(-290) scale(1 1)"><use href="#car"/></g>
+<circle cx="480" cy="116" r="12" fill="#ff7a1a"/><text x="480" y="120.5" font-size="13" font-weight="800" text-anchor="middle" fill="#14161c">4</text>
+<rect x="0" y="300" width="640" height="104" fill="#11141b"/>
+<circle cx="26" cy="318" r="9" fill="#ff7a1a"/><text x="26" y="322" font-size="11" font-weight="800" text-anchor="middle" fill="#14161c">1</text><text x="44" y="322" font-size="14" fill="#e9ecf2">Dribble with the ball on the front of the car</text>
+<circle cx="26" cy="340" r="9" fill="#ff7a1a"/><text x="26" y="344" font-size="11" font-weight="800" text-anchor="middle" fill="#14161c">2</text><text x="44" y="344" font-size="14" fill="#e9ecf2">Hold jump: rise to about the ball’s height</text>
+<circle cx="26" cy="362" r="9" fill="#ff7a1a"/><text x="26" y="366" font-size="11" font-weight="800" text-anchor="middle" fill="#14161c">3</text><text x="44" y="366" font-size="14" fill="#e9ecf2">Tilt back past straight up: tail points at the ball</text>
+<circle cx="26" cy="384" r="9" fill="#ff7a1a"/><text x="26" y="388" font-size="11" font-weight="800" text-anchor="middle" fill="#14161c">4</text><text x="44" y="388" font-size="14" fill="#e9ecf2">Backflip: the ball rolls up your roof and your nose flicks it</text>
+<text x="628" y="396" font-size="11" text-anchor="end" fill="#8a93a6">Side view · simplified illustration</text>
+</svg>

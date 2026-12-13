@@ -30,6 +30,7 @@ If `CLAUDE.local.md` exists next to this file, read it too: it holds the AWS dep
   - `![caption](media/x.svg)` on its own line → figure. Files named `*-clip.*` get a "looping clip" chip.
   - `![caption](https://www.youtube.com/watch?v=ID&t=56)` → youtube-nocookie embed.
   - `[text](/course/<id>/<unit>)` → a link to another lesson on the site (same tab); a test checks the target exists.
+  - `+++ Title | Difficulty` … `+++` block → a dropdown (`<details>`) with any Markdown inside, packs included. Beginner/Intermediate/Advanced/Expert get colored tags.
   - `:::packs` … `:::` block, one line per pack: `CODE | Name | Creator | Difficulty | Why | featured`. Creator/difficulty may be blank; `featured` = featured by Psyonix. Code must match `XXXX-XXXX-XXXX-XXXX` (hex).
 - `public/`: vanilla JS SPA with real addresses (history API, since 2026-12-11): `/`, `/login`, `/register`, `/account`, `/advertise`, `/course/:id`, `/course/:id/:unit`. Old `#/…` links are turned into these on load. Homepage groups courses by `section`.
   - SEO: `lib/pages.js` makes a ready-made page for each address (own `<title>`, description, canonical, og tags, text inside `<main>`, video players swapped for links) plus `sitemap.xml` and `robots.txt`. `server.js` sends them; `build-amplify.js` writes them as `course/<id>.html` / `course/<id>/<unit>.html`, which Amplify serves without the `.html`. Form pages are `noindex`. The app sets the title as you move around (`setPage`).
@@ -66,13 +67,14 @@ If `CLAUDE.local.md` exists next to this file, read it too: it holds the AWS dep
 | 8 | Small Pad Pathing | For beginners | boost-recovery | 4 |
 | 9 | Backboard Reads | Intermediate | defense | 4 |
 | 10 | Double Taps | Intermediate | offense | 4 |
-| 11 | Wave Dashes | Intermediate | boost-recovery | 4 |
-| 12 | Demos | Intermediate | offense | 4 |
-| 13 | Air Dribbling | Advanced | offense | 5 |
-| 14 | Pinches | Advanced | offense | 4 |
-| 15 | Flip Resets | Advanced | aerial | 4 |
+| 11 | Flicks | Intermediate | offense | 5 |
+| 12 | Wave Dashes | Intermediate | boost-recovery | 4 |
+| 13 | Demos | Intermediate | offense | 4 |
+| 14 | Air Dribbling | Advanced | offense | 5 |
+| 15 | Pinches | Advanced | offense | 4 |
+| 16 | Flip Resets | Advanced | aerial | 4 |
 
-Courses 9–15 minus Air Dribbling were added 2026-12-11. Backboard Reads is the defensive read off your own backboard (from the post, meeting it at the wall, corner/crossbar bounces) and goes deeper than Backboard Defense's "Reading the rebound"; the attacking side (follow your shot, double tap, wall bounces) is Double Taps. Orders keep all Intermediate courses on homepage page 1. Demos and most wave dash drills have no real training packs (Custom Training has no other cars), so those lessons say so instead.
+Backboard Reads, Double Taps, Wave Dashes, Demos, Pinches and Flip Resets were added 2026-12-11. Backboard Reads is the defensive read off your own backboard (from the post, meeting it at the wall, corner/crossbar bounces) and goes deeper than Backboard Defense's "Reading the rebound"; the attacking side (follow your shot, double tap, wall bounces) is Double Taps. Flicks (added 2026-12-13) has a "flick list" unit: every flick in tiers, each a dropdown (`+++ Name | Tier` … `+++` in Markdown). With 9 Intermediate courses, Demos is now on homepage page 2. Demos and most wave dash drills have no real training packs (Custom Training has no other cars), so those lessons say so instead.
 
 Every `course.json` needs a `"category"` (checked at startup; labels in `CATEGORIES` in `lib/courses.js`). Each category has an original icon (`CATEGORY_ICONS` in `public/app.js`) shown in a colored circle at the top right of course cards, lesson cards and lesson search results:
 - `defense`: goalie glove
@@ -105,7 +107,7 @@ Game pictures (real Rocket League images; Blain's Epic license via Car Soccar As
 - Homepage hero: `HERO_IMAGE` in `public/app.js` (`public/img/hero.jpg`). Empty = no picture.
 - Current pictures (2026-12-10): frames from the RLCS 2026 Worlds Grand Final highlights (YouTube `45seiWKhDWA`), cropped to drop the broadcast overlay, 1600×900. All 9 courses + hero have one. Blain may replace them with his own replay-viewer shots (HUD hidden, clean cars, sleek competitive look).
 - Moving covers (2026-12-11): optional `"coverClip": "media/cover-clip.mp4"` in `course.json` (also on a unit; .mp4/.webm, must exist). Course and lesson cards play it muted and looping while on screen (`coverMedia` in `public/app.js`), with the picture as poster; reduce-motion keeps the still. The course banner stays a still.
-  - The 6 newer courses (Backboard Reads, Double Taps, Pinches, Flip Resets, Wave Dashes, Demos) use 2.5–4 s Free Play moments from the YouTube tutorials their lessons embed (no name tags, no goals); the footer credits the creators.
+  - The 7 newer courses (Backboard Reads, Double Taps, Flicks, Pinches, Flip Resets, Wave Dashes, Demos) use 2.5–4 s Free Play moments from the YouTube tutorials their lessons embed (no name tags, no goals); the footer credits the creators.
   - The first 9 courses: 2.5–3.6 s cuts of the same RLCS 2026 Grand Final video, cropped to the middle 1280×720 (x 320, y 200) to drop the scoreboard, player cams and boost meter, then 800×450, 30 fps, no audio, ~0.4–0.8 MB. Tools and source times are in Claude's memory (video-tools).
 
 `npm run media` runs `scripts/build-media.js`, which generates original animated SVGs:
