@@ -321,6 +321,7 @@ test('every course and lesson has its own address, title and description', async
     assert.match(html, /<article class="founder">[\s\S]*<h1>Blain College<\/h1>/);
     assert.doesNotMatch(html, /<!--[^>]*founder page/);
     assert.equal(ldOf(html).ProfilePage.mainEntity.name, 'Blain College');
+    assert.match(html, /href="https:\/\/rocketleague\.tracker\.network\/rocket-league\/profile\/steam\/LikeWisse\/overview"/);
     assert.match(await (await fetch(`${base}/partials/founder.html`)).text(), /class="founder"/);
 
     html = await (await fetch(`${base}/login`)).text();
