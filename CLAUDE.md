@@ -73,8 +73,9 @@ If `CLAUDE.local.md` exists next to this file, read it too: it holds the AWS dep
 | 14 | Air Dribbling | Advanced | offense | 5 |
 | 15 | Pinches | Advanced | offense | 4 |
 | 16 | Flip Resets | Advanced | aerial | 4 |
+| 17 | Passing | Intermediate | offense | 4 |
 
-Backboard Reads, Double Taps, Wave Dashes, Demos, Pinches and Flip Resets were added 2026-12-11. Backboard Reads is the defensive read off your own backboard (from the post, meeting it at the wall, corner/crossbar bounces) and goes deeper than Backboard Defense's "Reading the rebound"; the attacking side (follow your shot, double tap, wall bounces) is Double Taps. Flicks (added 2026-12-13) has a "flick list" unit: every flick in tiers, each a dropdown (`+++ Name | Tier` … `+++` in Markdown). With 9 Intermediate courses, Demos is now on homepage page 2. Demos and most wave dash drills have no real training packs (Custom Training has no other cars), so those lessons say so instead.
+Backboard Reads, Double Taps, Wave Dashes, Demos, Pinches and Flip Resets were added 2026-12-11. Backboard Reads is the defensive read off your own backboard (from the post, meeting it at the wall, corner/crossbar bounces) and goes deeper than Backboard Defense's "Reading the rebound"; the attacking side (follow your shot, double tap, wall bounces) is Double Taps. Flicks (added 2026-12-13) has a "flick list" unit: every flick in tiers, each a dropdown (`+++ Name | Tier` … `+++` in Markdown). With 9 Intermediate courses, Demos is now on homepage page 2. Passing (added 2026-12-14; infield pass, backboard pass, receiving) sits after Demos on page 2; its cover is a stand-in RLCS 2026 aerial (still 228.9 s, clip 227.6 + 2.3 s) until Blain picks a passing moment. Demos and most wave dash drills have no real training packs (Custom Training has no other cars), so those lessons say so instead.
 
 Every `course.json` needs a `"category"` (checked at startup; labels in `CATEGORIES` in `lib/courses.js`). Each category has an original icon (`CATEGORY_ICONS` in `public/app.js`) shown in a colored circle at the top right of course cards, lesson cards and lesson search results:
 - `defense`: goalie glove

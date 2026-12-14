@@ -3231,4 +3231,158 @@ write('shooting-and-power-shooting/media/ground-shots-steps.svg', contactPoints(
 write('shooting-and-power-shooting/media/turn-powershot-steps.svg', turnShot());
 write('shooting-with-free-air-roll/media/aim-with-roll-steps.svg', aimWithRoll());
 write('shooting-with-free-air-roll/media/air-roll-redirects-steps.svg', redirectDiagram());
+// ---------- passing: infield passes, backboard passes, receiving ----------
+const tBall = (x, y) => `<g transform="translate(${x} ${y})"><use href="#tball"/></g>`;
+const mate = (x, y, a = 0, op = 1) => `<g opacity="${op}" transform="translate(${x} ${y}) rotate(${a})"><use href="#tcar"/><circle r="17" fill="none" stroke="${C.good}" stroke-width="2"/></g>`;
+
+function passingExplained() {
+  return topSteps({
+    title: 'Three kinds of pass',
+    goal: true,
+    body: [
+      tCar(320, 66, 180, 0.4, 'tcarRed'), note(364, 66, 'their keeper', 'start', '#ef4444', 12, 400),
+      tCar(576, 262, -20), tBall(570, 226), note(600, 300, 'you', 'middle', C.text, 12, 700),
+      arrowTo(556, 214, 352, 168),
+      arrowTo(572, 206, 432, 44, C.accent, '6 5'),
+      dashed([[432, 44], [400, 90], [376, 128]], C.accent, 0.8),
+      `<path d="M560,250 Q450,300 330,290" fill="none" stroke="${C.muted}" stroke-width="3" stroke-dasharray="2 6" marker-end="url(#ah2)" opacity=".7"/>`,
+      mate(320, 226, 0), note(268, 234, 'teammate', 'end', C.good, 12, 700),
+      note(352, 190, 'infield pass', 'start', C.good, 12, 700),
+      note(452, 38, 'backboard pass', 'start', C.accent, 12, 700),
+      note(330, 312, 'back pass (keep it)', 'start', C.muted, 12, 400),
+    ].join('\n'),
+    badges: [[456, 180], [514, 104], [450, 286], [358, 250]],
+    labels: [
+      'Infield: into the middle, in front of the net, for a teammate',
+      'Backboard: high off their wall, it comes back for an aerial',
+      'Back pass: to the teammate behind you, to keep the ball',
+      'The receiver is half the pass: be there, facing the net',
+    ],
+  });
+}
+
+function infieldPass() {
+  return topSteps({
+    title: 'The infield pass',
+    goal: true,
+    body: [
+      tCar(320, 64, 180, 0.4, 'tcarRed'),
+      dashed([[586, 300], [580, 240]], C.text, 0.35), tCar(580, 236, -8, 0.6), tBall(576, 200),
+      tCar(556, 150, -40), arrowTo(540, 142, 356, 132),
+      tBall(340, 132),
+      mate(310, 280, 0, 0.45), dashed([[310, 262], [324, 170]], C.good, 0.7), mate(326, 168, 0),
+      note(286, 292, 'teammate', 'end', C.good, 12, 400),
+      note(420, 112, 'into the middle', 'middle', C.good, 12, 700),
+      note(540, 204, 'look up', 'end', C.accent, 12, 700),
+    ].join('\n'),
+    badges: [[548, 268], [612, 220], [470, 156], [282, 170]],
+    labels: [
+      'Carry the ball wide, down the side',
+      'Look up: where is your teammate?',
+      'Hit it across, into the middle, not at the goal',
+      'Your teammate meets it facing the net',
+    ],
+  });
+}
+
+function backboardPass() {
+  return topSteps({
+    title: 'The backboard pass',
+    goal: true,
+    body: [
+      tCar(320, 64, 180, 0.4, 'tcarRed'),
+      tCar(548, 190, -35), tBall(526, 160),
+      arrowTo(516, 148, 452, 22, C.accent),
+      `<rect x="420" y="0" width="64" height="16" fill="${C.accent}" opacity=".25"/>`,
+      dashed([[452, 20], [420, 80], [380, 140]], C.accent, 0.85),
+      tBall(380, 146),
+      mate(330, 290, 0, 0.45), dashed([[330, 272], [366, 172]], C.good, 0.7), mate(368, 176, 20),
+      note(490, 12, 'high, by the goal', 'start', C.accent, 11, 700),
+      note(300, 296, 'teammate', 'end', C.good, 12, 400),
+      note(404, 200, 'aerial', 'start', C.good, 12, 700),
+    ].join('\n'),
+    badges: [[584, 166], [482, 46], [436, 116], [330, 196]],
+    labels: [
+      'From the side, get under the ball',
+      'Hit it high at their wall, beside the goal',
+      'It comes back down off the wall, into the middle',
+      'Your teammate aerials it before the keeper',
+    ],
+  });
+}
+
+function receivePass() {
+  return topSteps({
+    title: 'Receiving a pass',
+    goal: true,
+    body: [
+      tCar(320, 64, 180, 0.4, 'tcarRed'),
+      mate(574, 160, -60), tBall(552, 148),
+      dashed([[540, 144], [440, 136], [356, 132]], C.ball, 0.8),
+      tCar(330, 290, 0, 0.4), dashed([[330, 272], [338, 170]], C.text, 0.4),
+      tCar(340, 164, -8), tBall(352, 132),
+      arrowTo(350, 118, 284, 30),
+      note(600, 196, 'teammate', 'middle', C.good, 12, 700),
+      note(300, 300, 'you', 'end', C.text, 12, 700),
+      note(246, 100, 'far corner', 'middle', C.good, 12, 700),
+    ].join('\n'),
+    badges: [[612, 128], [366, 270], [372, 176], [260, 60]],
+    labels: [
+      'Watch your teammate: be ready before they pass',
+      'Stay in front of the ball, facing the net',
+      'Meet it early, before the keeper can step up',
+      'Angle your car: send it to the far corner',
+    ],
+  });
+}
+
+const PASS_INPUTS = {
+  'passing/infield-pass': { title: 'The infield pass', D: 3.0, slow: 1.5,
+    steps: [
+      { label: 'Carry it wide', from: 0, to: 1.2 },
+      { label: 'Look up, steer inward', from: 1.2, to: 2.0 },
+      { label: 'Hit it across', from: 2.0, to: 3.0 },
+    ],
+    stick: [[0, { x: 0, y: 0 }], [1.2, {}], [1.3, { x: -0.5 }], [2.0, {}], [2.08, { x: -1, y: 0 }], [2.4, {}], [2.5, { x: 0 }]],
+    buttons: [{ label: 'Throttle', on: [[0, 2.0]] }, { label: 'Boost', on: [[0.2, 0.9]] }, { label: 'Jump', on: [[2.0, 2.08], [2.12, 2.2]] }],
+    notes: [
+      { from: 0, to: 1.2, text: 'Drive with it down the side' },
+      { from: 1.2, to: 2.0, text: 'Look up, then steer toward the middle' },
+      { from: 2.0, to: 3.0, text: 'Side flip into it: across, not at the net' },
+    ] },
+  'passing/backboard-pass': { title: 'The backboard pass', D: 3.0, slow: 1.5,
+    steps: [
+      { label: 'Boost to the ball', from: 0, to: 1.0 },
+      { label: 'Jump, nose up', from: 1.0, to: 1.8 },
+      { label: 'Hit it high', from: 1.8, to: 3.0 },
+    ],
+    stick: [[0, { x: 0, y: 0 }], [1.0, {}], [1.05, { y: 0.6 }], [1.6, {}], [1.7, { y: -0.3 }], [1.9, {}], [2.0, { y: 0 }]],
+    buttons: [{ label: 'Throttle', on: [[0, 1.0]] }, { label: 'Boost', on: [[0.2, 0.9], [1.25, 1.8]] }, { label: 'Jump', on: [[1.0, 1.12], [1.18, 1.26]] }],
+    notes: [
+      { from: 0, to: 1.0, text: 'Come at the ball from the side' },
+      { from: 1.0, to: 1.8, text: 'Double jump, tilt back: aim high' },
+      { from: 1.8, to: 3.0, text: 'Hit under it: up onto their wall' },
+    ] },
+  'passing/receive-the-pass': { title: 'Receiving a pass', D: 3.0, slow: 1.5,
+    steps: [
+      { label: 'Wait, facing the net', from: 0, to: 1.2 },
+      { label: 'Take off early', from: 1.2, to: 2.2 },
+      { label: 'Angle it to the corner', from: 2.2, to: 3.0 },
+    ],
+    stick: [[0, { x: 0, y: 0 }], [1.2, {}], [1.25, { y: 0.7 }], [1.6, {}], [1.7, { y: 0 }], [2.2, {}], [2.3, { x: 0.4 }], [2.9, {}], [3.0, { x: 0 }]],
+    buttons: [{ label: 'Throttle', on: [[0.4, 1.2]] }, { label: 'Jump', on: [[1.2, 1.32], [1.4, 1.48]] }, { label: 'Boost', on: [[1.4, 2.4]] }, { label: 'Air roll', on: [[2.2, 2.9]] }],
+    notes: [
+      { from: 0, to: 1.2, text: 'Hold your spot: ready, not chasing' },
+      { from: 1.2, to: 2.2, text: 'Jump early, boost to where it will be' },
+      { from: 2.2, to: 3.0, text: 'Small air roll: angle it to the corner' },
+    ] },
+};
+write('passing/media/passing-explained.svg', passingExplained());
+write('passing/media/infield-pass-steps.svg', infieldPass());
+write('passing/media/backboard-pass-steps.svg', backboardPass());
+write('passing/media/receive-the-pass-steps.svg', receivePass());
+for (const [key, spec] of Object.entries(PASS_INPUTS)) {
+  const [course, name] = key.split('/');
+  write(`${course}/media/${name}-inputs-clip.svg`, inputsClip(key, spec));
+}
 console.log('Done.');

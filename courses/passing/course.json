@@ -1,0 +1,20 @@
+{
+  "title": "Passing",
+  "game": "Rocket League",
+  "level": "Intermediate",
+  "order": 17,
+  "section": "Intermediate",
+  "category": "offense",
+  "cover": "media/cover.jpg",
+  "coverAlt": "A car flying up to meet the ball in the air in an RLCS arena",
+  "coverClip": "media/cover-clip.mp4",
+  "estimatedMinutes": 45,
+  "summary": "Set up your teammates instead of shooting into the keeper: infield passes, backboard passes, and being ready when the pass comes to you.",
+  "description": "Most goals in 2v2 and 3v3 come from a pass, not a solo shot. Learn when to pass, hit the infield pass and the backboard pass, and receive a pass facing the net. Aerial Foundations and Shooting & Power Shooting first; a basic aerial helps for the backboard pass.",
+  "units": [
+    { "id": "when-to-pass", "title": "When to pass (read first)", "type": "text", "minutes": 4, "file": "01-when-to-pass.md" },
+    { "id": "infield-pass", "title": "The infield pass", "type": "drill", "reps": 20, "minutes": 12, "file": "02-infield-pass.md" },
+    { "id": "backboard-pass", "title": "The backboard pass", "type": "drill", "reps": 15, "minutes": 12, "file": "03-backboard-pass.md" },
+    { "id": "receive-the-pass", "title": "Receive the pass", "type": "drill", "reps": 20, "minutes": 15, "file": "04-receive-the-pass.md" }
+  ]
+}
