@@ -109,6 +109,8 @@ Game pictures (real Rocket League images; Blain's Epic license via Car Soccar As
 - Moving covers (2026-12-11): optional `"coverClip": "media/cover-clip.mp4"` in `course.json` (also on a unit; .mp4/.webm, must exist). Course and lesson cards play it muted and looping while on screen (`coverMedia` in `public/app.js`), with the picture as poster; reduce-motion keeps the still. The course banner stays a still.
   - Shooting & Power Shooting (2026-12-14, Blain's pick): Nass's goal at 1:05.35–1:07.9 of YouTube `H9Zkw1gGv1g` (RLCS Club Kick-off Championship 2027 Day 5 highlights, EditTim), crop 1120×630 at (480,180) to drop the channel's "LIKE & HYPE" sticker and player cams; footer credits that broadcast too.
   - Double Taps (2026-12-14, Blain's pick): Nass's double tap at 1:51.55–1:54.3 of the same video, standard crop.
+  - Flip Resets (2026-12-14, Blain's pick): Ghaazi's flip reset goal at 7:29.4–7:33.0 of the same video, standard crop.
+  - Pinches (2026-12-14, Blain's pick): NWPO's wall pinch at 12:13.75–12:16.9 of the same video, standard crop.
   - Flicks (2026-12-14, Blain's pick): Diaz's dribble and flick goal at 3:55.7–3:59.0 of the same video, standard crop.
   - Every other course: 1.6–3.6 s cuts of the same RLCS 2026 Grand Final video, cropped to the middle 1280×720 (x 320, y 200) to drop the scoreboard, player cams and boost meter, then 800×450, 30 fps, no audio, ~0.4–0.8 MB. Each clip stays on one camera angle (Pinches and Backboard Reads keep one broadcast cut). Tools and source times are in Claude's memory (video-tools, rlcs-cover-times).
 
