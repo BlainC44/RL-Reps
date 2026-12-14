@@ -18,7 +18,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 const { loadCourses } = require('../lib/courses');
-const { pageFor, renderPage, sitePaths, sitemapXml, robotsTxt } = require('../lib/pages');
+const { pageFor, renderPage, sitePaths, sitemapXml, robotsTxt, llmsTxt } = require('../lib/pages');
 
 const ROOT = path.join(__dirname, '..');
 const DIST = path.join(ROOT, 'dist');
@@ -55,6 +55,7 @@ function buildSite() {
   }
   fs.writeFileSync(path.join(out, 'sitemap.xml'), sitemapXml(courses));
   fs.writeFileSync(path.join(out, 'robots.txt'), robotsTxt());
+  fs.writeFileSync(path.join(out, 'llms.txt'), llmsTxt(courses));
   let media = 0;
   for (const c of list) {
     media += copyDir(path.join(ROOT, 'courses', c.id), path.join(out, 'media', c.id), (f) => MEDIA_EXT.has(path.extname(f).toLowerCase()));

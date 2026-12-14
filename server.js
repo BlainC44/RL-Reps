@@ -13,7 +13,7 @@ const { loadCourses } = require('./lib/courses');
 const { Store } = require('./lib/store');
 const { createApiV1 } = require('./lib/api-v1');
 const { createMailer } = require('./lib/mailer');
-const { pageFor, renderPage, sitemapXml, robotsTxt } = require('./lib/pages');
+const { pageFor, renderPage, sitemapXml, robotsTxt, llmsTxt } = require('./lib/pages');
 
 const PORT = Number(process.env.PORT) || 3000;
 const ROOT = __dirname;
@@ -279,6 +279,7 @@ function createApp({ coursesDir = COURSES_DIR, dataFile = DATA_FILE, mailer = cr
     try { rel = decodeURIComponent(url.pathname); } catch { return send(res, 400, 'Bad request'); }
     if (rel === '/sitemap.xml') return send(res, 200, sitemapXml(courses), { 'Content-Type': 'application/xml; charset=utf-8' });
     if (rel === '/robots.txt') return send(res, 200, robotsTxt());
+    if (rel === '/llms.txt') return send(res, 200, llmsTxt(courses));
     // Addresses without a file extension are pages of the app.
     if (!path.extname(rel) || rel === '/index.html') return servePage(req, res, rel === '/index.html' ? '/' : url.pathname);
     const file = path.normalize(path.join(PUBLIC_DIR, rel));

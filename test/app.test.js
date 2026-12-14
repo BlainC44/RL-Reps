@@ -328,6 +328,13 @@ test('every course and lesson has its own address, title and description', async
     assert.doesNotMatch(xml, /login/);
     assert.match(await (await fetch(`${base}/robots.txt`)).text(), /Sitemap: https:\/\/rlreps\.net\/sitemap\.xml/);
 
+    // llms.txt: every course and lesson with its address, for AI tools.
+    const llms = await (await fetch(`${base}/llms.txt`)).text();
+    assert.match(llms, /^# RL Reps\n/);
+    assert.match(llms, /## Flip Resets/);
+    assert.match(llms, /\]\(https:\/\/rlreps\.net\/course\/flip-resets\/get-the-reset\)/);
+    assert.doesNotMatch(llms, /login|<\w/);
+
     res = await fetch(`${base}/missing.js`);
     assert.equal(res.status, 404);
   } finally {
