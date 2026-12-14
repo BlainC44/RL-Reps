@@ -1,6 +1,6 @@
 // RL Reps front end — a tiny hash-routed single-page app, no framework.
 // Routes:  /  ·  /login  ·  /register  ·  /course/:id  ·  /course/:id/:unitId
-//          /account  ·  /forgot-password  ·  /reset-password?token=…  ·  /advertise
+//          /account  ·  /forgot-password  ·  /reset-password?token=…  ·  /advertise  ·  /founder
 // Real addresses (history API), so every page can be found by search engines. The
 // server sends each page ready-made (lib/pages.js); this script then takes over.
 // Old #/ links (bookmarks, emails) are turned into the new addresses on load.
@@ -119,6 +119,7 @@ async function refreshMe() {
   }
   nav.replaceChildren(
     // filter(Boolean): replaceChildren() would render a null entry as the text "null"
+    h('a', { class: 'nav-link', href: '/founder' }, 'Founder'),
     ...(me.user
       ? [
           me.streak && me.streak.days > 0
@@ -796,8 +797,20 @@ function advertiseView() {
     form, done));
 }
 
+// ---------- founder ----------
+// The founder page. Its text lives in public/partials/founder.html, which the
+// ready-made page (lib/pages.js) also uses; on a first load it's already here.
+async function founderView() {
+  if (app.querySelector('.founder')) return;
+  const res = await fetch('/partials/founder.html');
+  if (!res.ok) throw Object.assign(new Error('Could not load this page.'), { status: res.status });
+  const box = document.createElement('div');
+  box.innerHTML = await res.text(); // our own file, not user input
+  render(...box.children);
+}
+
 // ---------- router ----------
-const PAGE_TITLES = { login: 'Log in', register: 'Sign up', account: 'Account settings', 'forgot-password': 'Forgot password', 'reset-password': 'Choose a new password', advertise: 'Advertise on RL Reps', course: 'Course' };
+const PAGE_TITLES = { login: 'Log in', register: 'Sign up', account: 'Account settings', 'forgot-password': 'Forgot password', 'reset-password': 'Choose a new password', advertise: 'Advertise on RL Reps', founder: 'Blain College, Founder of RL Reps', course: 'Course' };
 // The first page comes ready-made from the server (lib/pages.js). If the API
 // can't be reached at all on that first load, keep that page instead of an
 // error: search engines obey robots.txt's "Disallow: /api/", so their API calls
@@ -821,6 +834,7 @@ async function route() {
     if (parts[0] === 'forgot-password') return forgotView();
     if (parts[0] === 'reset-password') return resetView();
     if (parts[0] === 'advertise') return advertiseView();
+    if (parts[0] === 'founder') return await founderView();
     if (parts[0] === 'course' && parts[2]) return await unitView(parts[1], parts[2]);
     if (parts[0] === 'course' && parts[1]) return await courseView(parts[1]);
     return await catalogView();

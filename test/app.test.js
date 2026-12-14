@@ -314,6 +314,15 @@ test('every course and lesson has its own address, title and description', async
     assert.match(html, /<link rel="preload" as="image" href="\/img\/hero.jpg"/);
     assert.match(html, /<meta property="og:image" content="https:\/\/rlreps\.net\/img\/hero\.jpg">/);
 
+    // The founder page: its text from public/partials/founder.html, a Person for search engines.
+    html = await (await fetch(`${base}/founder`)).text();
+    assert.match(html, /<title>Blain College, Founder of RL Reps \| RL Reps<\/title>/);
+    assert.match(html, /<link rel="canonical" href="https:\/\/rlreps\.net\/founder">/);
+    assert.match(html, /<article class="founder">[\s\S]*<h1>Blain College<\/h1>/);
+    assert.doesNotMatch(html, /<!--[^>]*founder page/);
+    assert.equal(ldOf(html).ProfilePage.mainEntity.name, 'Blain College');
+    assert.match(await (await fetch(`${base}/partials/founder.html`)).text(), /class="founder"/);
+
     html = await (await fetch(`${base}/login`)).text();
     assert.match(html, /<meta name="robots" content="noindex">/);
     assert.doesNotMatch(html, /application\/ld\+json/);
@@ -326,6 +335,7 @@ test('every course and lesson has its own address, title and description', async
     const xml = await res.text();
     assert.match(xml, /<loc>https:\/\/rlreps\.net\/course\/flip-resets\/get-the-reset<\/loc>/);
     assert.doesNotMatch(xml, /login/);
+    assert.match(xml, /<loc>https:\/\/rlreps\.net\/founder<\/loc>/);
     assert.match(await (await fetch(`${base}/robots.txt`)).text(), /Sitemap: https:\/\/rlreps\.net\/sitemap\.xml/);
 
     // llms.txt: every course and lesson with its address, for AI tools.

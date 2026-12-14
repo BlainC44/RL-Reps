@@ -452,6 +452,30 @@ textarea:focus { border-color: var(--md-sys-color-primary); box-shadow: inset 0 
   .advertise { grid-template-columns: 1fr; }
 }
 
+/* ---------- founder page ---------- */
+.nav-link { color: var(--md-sys-color-on-surface-variant); text-decoration: none; font-weight: 500; font-size: .875rem; padding: .5rem .75rem; border-radius: var(--md-sys-shape-full, 999px); }
+.nav-link:hover, .nav-link:focus-visible { color: var(--md-sys-color-on-surface); background: var(--md-sys-color-surface-container-high); }
+.founder { max-width: 46rem; margin: 1.5rem auto 2.5rem; }
+.founder-head { display: flex; align-items: center; gap: 1.5rem; margin-bottom: 1.75rem; }
+.founder-head h1 { font-size: 2.25rem; line-height: 1.15; margin: .25rem 0 .5rem; }
+.founder-head .lead { font-size: 1.0625rem; color: var(--md-sys-color-on-surface-variant); margin: 0; }
+.founder-photo { flex: none; width: 128px; height: 128px; border-radius: 50%; display: grid; place-items: center; font-size: 2.75rem; font-weight: 800; letter-spacing: -.02em; color: #fff; background: linear-gradient(135deg, #ff7a1a, #c24d00); box-shadow: var(--md-sys-elevation-2); object-fit: cover; }
+.founder-facts { list-style: none; padding: 0; margin: 0 0 2rem; display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: .75rem; }
+.founder-facts li { display: flex; flex-direction: column; gap: .3rem; padding: 1rem 1.125rem; border-radius: var(--md-sys-shape-xl); background: var(--md-sys-color-surface-container-high); border-top: 3px solid var(--md-sys-color-primary); }
+.founder-facts strong { font-size: 1rem; }
+.founder-facts span { font-size: .875rem; color: var(--md-sys-color-on-surface-variant); }
+.founder h2 { font-size: 1.25rem; margin: 2rem 0 .6rem; }
+.founder p, .founder ul { line-height: 1.65; }
+.founder ul:not(.founder-facts) { padding-left: 1.2rem; display: grid; gap: .5rem; }
+.founder-cta { margin-top: 2rem; }
+
+@media (max-width: 600px) {
+  .founder-head { flex-direction: column; align-items: flex-start; gap: 1rem; }
+  .founder-photo { width: 96px; height: 96px; font-size: 2rem; }
+  .founder-head h1 { font-size: 1.75rem; }
+  .nav-link { display: none; } /* no room on phones; the footer links it */
+}
+
 @media (max-width: 600px) {
   .chat-fab { right: 16px; bottom: 16px; padding: 0 1rem; }
   .chat-fab-label { display: none; }
