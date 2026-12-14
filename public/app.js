@@ -798,7 +798,16 @@ function advertiseView() {
 
 // ---------- router ----------
 const PAGE_TITLES = { login: 'Log in', register: 'Sign up', account: 'Account settings', 'forgot-password': 'Forgot password', 'reset-password': 'Choose a new password', advertise: 'Advertise on RL Reps', course: 'Course' };
+// The first page comes ready-made from the server (lib/pages.js). If the API
+// can't be reached at all on that first load, keep that page instead of an
+// error: search engines obey robots.txt's "Disallow: /api/", so their API calls
+// fail, and they would otherwise index "Something went wrong".
+let firstLoad = true;
+const keepReadyPage = (err) => err.status == null && app.childElementCount > 0;
+
 async function route() {
+  const first = firstLoad;
+  firstLoad = false;
   const parts = location.pathname.split('/').filter(Boolean).map(decodeURIComponent);
   document.body.classList.toggle('on-advertise', parts[0] === 'advertise');
   setPage(PAGE_TITLES[parts[0]] || null);
@@ -816,6 +825,7 @@ async function route() {
     if (parts[0] === 'course' && parts[1]) return await courseView(parts[1]);
     return await catalogView();
   } catch (err) {
+    if (first && keepReadyPage(err)) return;
     errorView(err);
   }
 }
@@ -1021,6 +1031,7 @@ document.addEventListener('click', (e) => {
   navigate(a.pathname + a.search);
 });
 window.addEventListener('popstate', route);
-refreshMe().then(route, errorView);
+// API unreachable (no status): carry on signed out; route() keeps the ready-made page.
+refreshMe().catch((err) => { if (err.status != null) throw err; }).then(route, errorView);
 setupChat();
 setupAd();
