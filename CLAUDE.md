@@ -161,6 +161,10 @@ Every label must go through `esc()`, since a raw `&` breaks the SVG. After chang
 
 ## Status (2026-12-04)
 
+- 2026-12-15: Kickoffs course live (`6367236`, Amplify job 53). Checked on rlreps.net: `/course/kickoffs` has its title and cover, 5 lessons, cover picture/clip/diagram serve, in the sitemap, pack finder `?q=kickoff` finds its 3 packs.
+
+- 2026-12-15: Connect Discord switched on and working. Discord app "RL Reps Connection" (id 1582406364133593170, Blain's Discord account), redirect `https://rlreps.net/api/v1/discord/callback`. Lambda `rl-reps-api` env has `DISCORD_CLIENT_ID`, `DISCORD_REDIRECT_URI`, and `DISCORD_CLIENT_SECRET` (pasted by Blain), set by hand in the console: **a CloudFormation stack update must fill the Discord parameters or it wipes them.** First live try failed (`owner` is a DynamoDB reserved word); fixed in `a70f62e` (Amplify job 52) and the fake DynamoDB now refuses reserved words. Blain's account BlainC44 is linked (Discord likewisse).
+
 - 2026-12-15: messages between players live (`8e8d4f2`; built in ~105 s, Amplify job number not checked, the AWS connector needs reconnecting). Checked on rlreps.net: `/messages` serves (signed out → login), `/users/me/conversations` and `/users/me/blocks` answer 401 signed out, unknown player 404, `/discord/connect` signed out → `/login`, robots blocks `/messages` and `/u/`, spec lists the new routes. `/u/<name>` hits the same trailing-slash 404 quirk as `/made/<id>` but the app draws the page. Not done yet: Discord app + keys (Blain), and a real Discord round trip after that.
 
 - 2026-12-15: 26 more sourced training packs live (`77753ff`, 116 packs in all; sources in Psyonix featured lists on rocketleague.com and two Dignitas guides). Kickoff packs sit in the Half flip lesson and ceiling packs in Double Taps / Flip Resets lessons, since no lesson teaches those yet. No allowed source had musty flick or catching packs.
