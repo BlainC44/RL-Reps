@@ -2,7 +2,7 @@
 
 **Open-source LMS for deliberate practice in video games.**
 
-RL Reps is a minimal learning platform built for one thing: giving video gamers structured, self-guided repetitions. Create an account, pick a course, and work through drills or lessons at your own pace. No classrooms, no deadlines, no social features — just focused reps.
+RL Reps is a minimal learning platform built for one thing: giving video gamers structured, self-guided repetitions. Create an account, pick a course, and work through drills or lessons at your own pace. No classrooms, no deadlines, no social features, just focused reps.
 
 ## Quick start
 
