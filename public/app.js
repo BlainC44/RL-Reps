@@ -1878,30 +1878,10 @@ async function profileView(name) {
       msgBox);
   }
   const reportSlot = h('div', {});
-  const pr = p.profile || {};
-  const filled = PROFILE_SHOWN.some((k) => pr[k] != null && pr[k] !== '' && !(Array.isArray(pr[k]) && !pr[k].length));
-  const details = [['playlist', 'Main playlist'], ['playstyle', 'Playstyle'], ['platform', 'Platform'], ['region', 'Region'], ['hitbox', 'Hitbox']]
-    .filter(([k]) => pr[k]).map(([k, label]) => h('div', { class: 'pf-detail' }, h('span', { class: 'muted small' }, label), h('strong', {}, pr[k])));
-  const st = p.stats || {};
+  const filled = profileFilled(p.profile);
   render(
-    h('div', { class: `profile-page pf-color-${pr.color || 'orange'}` },
-      h('div', { class: 'pf-banner' }),
-      h('header', { class: 'profile-head' },
-        avatar(p.username, 'big'),
-        h('div', {},
-          h('h1', {}, p.username),
-          pr.rank ? h('p', { class: 'pf-rank-line' }, h('span', { class: `rank-badge rank-${pr.rankTier}` }, pr.rank)) : null,
-          p.discord ? h('p', {}, 'Discord: ', discordBadge(p.discord)) : null,
-          p.memberSince ? h('p', { class: 'muted small' }, `Member since ${new Date(`${p.memberSince}T12:00:00`).toLocaleDateString([], { month: 'long', year: 'numeric' })}`) : null),
-        mine && filled ? h('a', { class: 'btn small ghost pf-edit', href: '/profile' }, 'Edit profile') : null),
-      pr.lookingForTeam ? h('p', { class: 'lft-pill' }, '🤝 Looking for teammates') : null,
-      pr.bio ? h('p', { class: 'pf-bio' }, pr.bio) : null,
-      h('div', { class: 'pf-stats' },
-        h('div', {}, h('strong', {}, String(st.lessonsDone || 0)), h('span', {}, st.lessonsDone === 1 ? 'lesson done' : 'lessons done')),
-        h('div', {}, h('strong', {}, String(st.coursesFinished || 0)), h('span', {}, st.coursesFinished === 1 ? 'course finished' : 'courses finished')),
-        h('div', {}, h('strong', {}, `${st.streak || 0}${st.streak ? ' 🔥' : ''}`), h('span', {}, 'day streak'))),
-      pr.goals && pr.goals.length ? h('section', { class: 'pf-section' }, h('h2', {}, 'Working on'), h('div', { class: 'chips' }, pr.goals.map((g) => h('span', { class: 'goal-chip' }, g)))) : null,
-      details.length ? h('section', { class: 'pf-section' }, h('div', { class: 'pf-details' }, details)) : null,
+    h('div', { class: `profile-page pf-color-${(p.profile && p.profile.color) || 'orange'}` },
+      profileCard(p, { editLink: mine && filled }),
       mine && !filled ? h('section', { class: 'pf-empty' },
         h('h2', {}, 'Make your profile yours'),
         h('p', { class: 'muted' }, 'Add your rank, what you’re working on and how you play, so friends and teammates know who they’re practicing with.'),
@@ -1913,7 +1893,44 @@ async function profileView(name) {
       reportSlot));
 }
 
+// A player's profile as others see it: banner, rank badge, bio, stats, goals and
+// details. The profile page and the editor's live preview both draw it.
+function rankTierOf(rank) {
+  if (!rank || rank === 'Unranked') return 'unranked';
+  if (rank === 'Supersonic Legend') return 'ssl';
+  return rank.replace(/ I+$/, '').toLowerCase().replace(/ /g, '-');
+}
+function profileFilled(pr) {
+  return PROFILE_SHOWN.some((k) => pr && pr[k] != null && pr[k] !== '' && pr[k] !== false && !(Array.isArray(pr[k]) && !pr[k].length));
+}
+function profileCard(p, { editLink = false } = {}) {
+  const pr = p.profile || {};
+  const st = p.stats || {};
+  const details = [['playlist', 'Main playlist'], ['playstyle', 'Playstyle'], ['platform', 'Platform'], ['region', 'Region'], ['hitbox', 'Hitbox']]
+    .filter(([k]) => pr[k]).map(([k, label]) => h('div', { class: 'pf-detail' }, h('span', { class: 'muted small' }, label), h('strong', {}, pr[k])));
+  return [
+    h('div', { class: 'pf-banner' }),
+    h('header', { class: 'profile-head' },
+      avatar(p.username, 'big'),
+      h('div', {},
+        h('h1', {}, p.username),
+        pr.rank ? h('p', { class: 'pf-rank-line' }, h('span', { class: `rank-badge rank-${rankTierOf(pr.rank)}` }, pr.rank)) : null,
+        p.discord ? h('p', {}, 'Discord: ', discordBadge(p.discord)) : null,
+        p.memberSince ? h('p', { class: 'muted small' }, `Member since ${new Date(`${p.memberSince}T12:00:00`).toLocaleDateString([], { month: 'long', year: 'numeric' })}`) : null),
+      editLink ? h('a', { class: 'btn small ghost pf-edit', href: '/profile' }, 'Edit profile') : null),
+    pr.lookingForTeam ? h('p', { class: 'lft-pill' }, '🤝 Looking for teammates') : null,
+    pr.bio ? h('p', { class: 'pf-bio' }, pr.bio) : null,
+    h('div', { class: 'pf-stats' },
+      h('div', {}, h('strong', {}, String(st.lessonsDone || 0)), h('span', {}, st.lessonsDone === 1 ? 'lesson done' : 'lessons done')),
+      h('div', {}, h('strong', {}, String(st.coursesFinished || 0)), h('span', {}, st.coursesFinished === 1 ? 'course finished' : 'courses finished')),
+      h('div', {}, h('strong', {}, `${st.streak || 0}${st.streak ? ' 🔥' : ''}`), h('span', {}, 'day streak'))),
+    pr.goals && pr.goals.length ? h('section', { class: 'pf-section' }, h('h2', {}, 'Working on'), h('div', { class: 'chips' }, pr.goals.map((g) => h('span', { class: 'goal-chip' }, g)))) : null,
+    details.length ? h('section', { class: 'pf-section' }, h('div', { class: 'pf-details' }, details)) : null,
+  ];
+}
+
 // /profile: pick your rank, goals, playstyle and so on (choices from GET /profile-options).
+// Every click saves straight away, and the preview next to it shows your profile as others see it.
 const PROFILE_SHOWN = ['rank', 'playlist', 'goals', 'playstyle', 'platform', 'region', 'hitbox', 'lookingForTeam', 'bio'];
 const PROFILE_GROUPS = [
   ['Your rank', ['rank', 'playlist']],
@@ -1928,12 +1945,50 @@ async function profileEditView() {
     navigate('/login');
     return;
   }
-  const [{ profile }, opts] = await Promise.all([api('/users/me/profile'), profileOptionsCache || api('/profile-options')]);
+  const [{ profile }, opts, pub] = await Promise.all([api('/users/me/profile'), profileOptionsCache || api('/profile-options'), api(`/users/${enc(me.user.username)}`)]);
   profileOptionsCache = opts;
   const field = Object.fromEntries(opts.fields.map((f) => [f.name, f]));
   const value = { ...profile };
-  const status = h('p', { class: 'form-status', role: 'status' });
-  const dirty = () => { status.className = 'form-status'; status.textContent = ''; };
+
+  // Live preview: redrawn on every click.
+  const preview = h('div', { class: 'profile-page pf-preview-card' });
+  const drawPreview = () => {
+    preview.className = `profile-page pf-preview-card pf-color-${value.color || 'orange'}`;
+    fill(preview, profileCard({ ...pub, profile: value }));
+  };
+
+  // Saving: straight after a click, or once you pause typing in "About me".
+  const status = h('span', { class: 'save-state', role: 'status', 'aria-live': 'polite' }, 'Changes save as you go');
+  let timer = null;
+  let saving = Promise.resolve();
+  const body = () => Object.fromEntries(opts.fields.filter((f) => value[f.name] != null && value[f.name] !== '').map((f) => [f.name, value[f.name]]));
+  function saveNow() {
+    clearTimeout(timer);
+    timer = null;
+    status.className = 'save-state';
+    status.textContent = 'Saving…';
+    saving = saving.then(async () => {
+      try {
+        await api('/users/me/profile', { method: 'PUT', body: body() });
+        status.className = 'save-state ok';
+        status.textContent = 'Saved ✓';
+      } catch (err) {
+        status.className = 'save-state error';
+        status.textContent = err.message;
+      }
+    });
+    return saving;
+  }
+  // Leaving the page with a save still waiting: send it anyway.
+  const flush = () => { if (timer) saveNow(); };
+  window.addEventListener('pagehide', flush, { once: true });
+  const dirty = (wait = 0) => {
+    drawPreview();
+    clearTimeout(timer);
+    status.className = 'save-state';
+    status.textContent = 'Saving…';
+    timer = setTimeout(saveNow, wait);
+  };
 
   function chipsOne(f) {
     const group = h('div', { class: 'chips', role: 'radiogroup', 'aria-label': f.label });
@@ -1987,36 +2042,27 @@ async function profileEditView() {
         h('span', {}, 'Show a “Looking for teammates” tag on my profile'));
     }
     const count = h('span', { class: 'muted small' }, `${(value.bio || '').length}/${f.max}`);
-    return [h('textarea', { 'aria-label': f.label, rows: 3, maxlength: f.max, placeholder: 'Main since 2017, grinding for GC, always up for 2s after 8pm.', oninput: (e) => { value[f.name] = e.target.value; count.textContent = `${e.target.value.length}/${f.max}`; dirty(); } }, value[f.name] || ''), count];
+    return [h('textarea', { 'aria-label': f.label, rows: 3, maxlength: f.max, placeholder: 'Main since 2017, grinding for GC, always up for 2s after 8pm.', oninput: (e) => { value[f.name] = e.target.value; count.textContent = `${e.target.value.length}/${f.max}`; dirty(700); }, onblur: flush }, value[f.name] || ''), count];
   }
 
-  const save = h('button', { class: 'btn', type: 'submit' }, 'Save profile');
-  const form = h('form', { class: 'profile-editor', onsubmit: async (e) => {
-    e.preventDefault();
-    save.disabled = true;
-    try {
-      const body = {};
-      for (const f of opts.fields) if (value[f.name] != null) body[f.name] = value[f.name];
-      await api('/users/me/profile', { method: 'PUT', body });
-      sessionStorage.setItem('rlreps_flash', 'Profile saved.');
-      navigate(`/u/${enc(me.user.username)}`);
-    } catch (err) {
-      status.className = 'form-status error';
-      status.textContent = err.message;
-    } finally {
-      save.disabled = false;
-    }
-  } },
-  PROFILE_GROUPS.map(([title, names]) => h('section', { class: 'settings-card' },
-    h('h2', {}, title),
-    names.filter((n) => field[n]).map((n) => h('div', { class: 'pf-field' }, h('h3', {}, field[n].label), control(field[n]))))),
-  h('div', { class: 'row pf-save' }, save, h('a', { class: 'btn ghost', href: `/u/${enc(me.user.username)}` }, 'Cancel')),
-  status);
+  const form = h('form', { class: 'profile-editor', onsubmit: (e) => e.preventDefault() },
+    PROFILE_GROUPS.map(([title, names]) => h('section', { class: 'settings-card' },
+      h('h2', {}, title),
+      names.filter((n) => field[n]).map((n) => h('div', { class: 'pf-field' }, h('h3', {}, field[n].label), control(field[n]))))));
 
-  render(h('div', { class: 'settings' },
-    h('h1', {}, 'Your profile'),
-    h('p', { class: 'muted' }, 'Pick what fits. Everything is optional, and anyone who opens your profile can see it.'),
-    form));
+  drawPreview();
+  render(h('div', { class: 'pf-edit-page' },
+    h('div', { class: 'pf-edit-top' },
+      h('div', {},
+        h('h1', {}, 'Your profile'),
+        h('p', { class: 'muted' }, 'Pick what fits. Everything is optional, saves as you click, and anyone who opens your profile can see it.')),
+      h('div', { class: 'pf-edit-actions' }, status,
+        h('a', { class: 'btn', href: `/u/${enc(me.user.username)}`, onclick: async (e) => { if (!timer) return; e.preventDefault(); await saveNow(); navigate(`/u/${enc(me.user.username)}`); } }, 'Done'))),
+    h('div', { class: 'pf-edit-cols' },
+      form,
+      h('aside', { class: 'pf-preview', 'aria-label': 'Preview of your profile' },
+        h('p', { class: 'pf-preview-label' }, 'Preview · how others see you'),
+        preview))));
 }
 
 // Account page: connect or disconnect Discord (verified by signing in with Discord).
