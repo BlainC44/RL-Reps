@@ -1,6 +1,8 @@
 // RL Reps front end — a tiny hash-routed single-page app, no framework.
 // Routes:  /  ·  /login  ·  /register  ·  /course/:id  ·  /course/:id/:unitId
 //          /account  ·  /forgot-password  ·  /reset-password?token=…  ·  /advertise  ·  /founder
+//          /create (make a course: your courses + the guide)  ·  /create/:id (editor)
+//          /made/:id  ·  /made/:id/:n   (member-made courses, shared by link)
 // Real addresses (history API), so every page can be found by search engines. The
 // server sends each page ready-made (lib/pages.js); this script then takes over.
 // Old #/ links (bookmarks, emails) are turned into the new addresses on load.
@@ -119,6 +121,7 @@ async function refreshMe() {
   }
   nav.replaceChildren(
     // filter(Boolean): replaceChildren() would render a null entry as the text "null"
+    h('a', { class: 'nav-link', href: '/create' }, 'Make a course'),
     h('a', { class: 'nav-link', href: '/founder' }, 'Founder'),
     ...(me.user
       ? [
@@ -211,6 +214,12 @@ async function catalogView() {
       if (first) navigate(first.getAttribute('href'));
     } }, input, h('kbd', { class: 'search-kbd', 'aria-hidden': 'true', title: 'Press / to search' }, '/')),
     body,
+    h('section', { class: 'maker-promo' },
+      h('div', {},
+        h('p', { class: 'eyebrow' }, 'New · Make a course'),
+        h('h2', {}, 'Got a skill to teach?'),
+        h('p', { class: 'muted' }, 'Pick what you want to make and a step-by-step guide builds the outline for you. Share it with your team by link.')),
+      h('a', { class: 'btn big', href: '/create' }, 'Make your own course')),
   );
   render(...nodes);
   await update();
@@ -687,22 +696,7 @@ async function unitView(courseId, unitId) {
   const next = c.units[index + 1];
   const status = h('p', { class: 'muted small', role: 'status' });
 
-  // Drill rep counter (in-page only; completion is what gets saved).
-  let reps = 0;
-  const repCount = h('span', { class: 'rep-count' }, '0');
-  const repBox = u.type === 'drill'
-    ? h('div', { class: 'reps' },
-        h('div', {},
-          h('p', { class: 'eyebrow' }, 'Rep counter'),
-          h('p', {}, repCount, u.reps ? h('span', { class: 'muted' }, ` / ${u.reps}`) : null)),
-        h('div', { class: 'rep-buttons' },
-          h('button', { class: 'btn ghost', onclick: () => { reps = Math.max(0, reps - 1); repCount.textContent = reps; } }, '−1'),
-          h('button', { class: 'btn', onclick: () => {
-            reps++;
-            repCount.textContent = reps;
-            if (u.reps && reps === u.reps) status.textContent = 'Target hit — mark it complete when you’re ready.';
-          } }, '+1 rep')))
-    : null;
+  const repBox = u.type === 'drill' ? repCounter(u.reps, status, 'Target hit — mark it complete when you’re ready.') : null;
 
   async function complete(goNext) {
     if (!me.user) {
@@ -759,6 +753,417 @@ async function unitView(courseId, unitId) {
   );
 }
 
+// Drill rep counter (in-page only; for course lessons, completion is what gets saved).
+function repCounter(target, status, hitMessage) {
+  let reps = 0;
+  const repCount = h('span', { class: 'rep-count' }, '0');
+  return h('div', { class: 'reps' },
+    h('div', {},
+      h('p', { class: 'eyebrow' }, 'Rep counter'),
+      h('p', {}, repCount, target ? h('span', { class: 'muted' }, ` / ${target}`) : null)),
+    h('div', { class: 'rep-buttons' },
+      h('button', { class: 'btn ghost', onclick: () => { reps = Math.max(0, reps - 1); repCount.textContent = reps; } }, '−1'),
+      h('button', { class: 'btn', onclick: () => {
+        reps++;
+        repCount.textContent = reps;
+        if (target && reps === target) status.textContent = hitMessage;
+      } }, '+1 rep')));
+}
+
+// ---------- make a course ----------
+// Members make their own courses: /create lists theirs and runs the clickable guide
+// (pick what to make → answer a few questions → the server builds an outline);
+// /create/:id edits one; /made/:id shows it to anyone with the link.
+const TEMPLATE_ICONS = { mechanic: '🎯', playlist: '📋', routine: '⏱️' };
+const shareUrl = (id) => `${location.origin}/made/${id}`;
+let editorDirty = false; // unsaved changes in the course editor
+window.addEventListener('beforeunload', (e) => { if (editorDirty) e.preventDefault(); });
+
+function shareButton(id, cls = 'btn ghost') {
+  const btn = h('button', { class: cls, type: 'button', onclick: async () => {
+    const ok = await copyText(shareUrl(id));
+    btn.textContent = ok ? 'Link copied ✓' : shareUrl(id);
+    setTimeout(() => { btn.textContent = 'Copy share link'; }, 2000);
+  } }, 'Copy share link');
+  return btn;
+}
+
+async function createView() {
+  const { templates } = await api('/course-templates');
+  const guideBox = h('section', { class: 'guide', id: 'guide' });
+  courseGuide(guideBox, templates);
+
+  if (!me.user) {
+    const goLogin = () => sessionStorage.setItem('rlreps_after_login', '/create');
+    render(h('div', { class: 'maker' },
+      h('section', { class: 'maker-head' },
+        h('h1', {}, 'Make your own course'),
+        h('p', { class: 'lead' }, 'Teach a mechanic, line up a training pack playlist, or set a daily routine. Pick what you want to make and the guide builds the outline; you fill in the details.'),
+        h('div', { class: 'maker-actions' },
+          h('a', { class: 'btn big', href: '/register', onclick: goLogin }, 'Sign up free to start'),
+          h('a', { class: 'btn ghost', href: '/login', onclick: goLogin }, 'Log in'))),
+      h('h2', { class: 'section-title' }, 'What you can make'),
+      h('div', { class: 'choice-grid' }, templates.map((t) => h('div', { class: 'choice-card static' },
+        h('span', { class: 'choice-icon', 'aria-hidden': 'true' }, TEMPLATE_ICONS[t.id] || '✏️'),
+        h('h3', {}, t.title), h('p', {}, t.blurb), h('p', { class: 'hint' }, t.example))))));
+    return;
+  }
+
+  const { courses } = await api('/users/me/courses?perPage=100');
+  const flash = sessionStorage.getItem('rlreps_flash');
+  sessionStorage.removeItem('rlreps_flash');
+  render(h('div', { class: 'maker' },
+    h('section', { class: 'maker-head' },
+      h('h1', {}, 'Make your own course'),
+      h('p', { class: 'lead' }, 'Your courses are private. Share one by sending its link; only you can change it.')),
+    flash ? h('p', { class: 'form-status ok' }, flash) : null,
+    courses.length ? [
+      h('h2', { class: 'section-title' }, 'Your courses'),
+      h('div', { class: 'grid' }, courses.map(myCourseCard)),
+      h('h2', { class: 'section-title' }, 'Make another one'),
+    ] : null,
+    guideBox));
+}
+
+function myCourseCard(c) {
+  const updated = new Date(c.updatedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  const card = h('div', { class: 'card my-course' },
+    categoryIcon(c.category, 'corner'),
+    h('div', { class: 'card-meta' },
+      c.level ? h('span', { class: 'tag subtle' }, c.level) : null,
+      h('span', { class: 'tag subtle' }, plural(c.unitCount, 'lesson'))),
+    h('h3', {}, c.title),
+    h('p', {}, c.summary),
+    h('p', { class: 'hint' }, `Edited ${updated}`),
+    h('div', { class: 'my-course-actions' },
+      h('a', { class: 'btn small', href: `/create/${c.id}` }, 'Edit'),
+      h('a', { class: 'btn ghost small', href: `/made/${c.id}` }, 'View'),
+      shareButton(c.id, 'btn ghost small')));
+  return card;
+}
+
+// The clickable guide. Step 1: pick what to make. Step 2: answer its questions.
+// Then the server builds the outline and the editor opens.
+function courseGuide(box, templates) {
+  const steps = (n) => h('ol', { class: 'guide-steps' },
+    ['What to make', 'A few questions', 'Fill it in'].map((label, i) =>
+      h('li', { class: i + 1 === n ? 'current' : i + 1 < n ? 'done' : '' }, h('span', {}, i + 1), label)));
+
+  function pickStep() {
+    fill(box,
+      steps(1),
+      h('h2', {}, 'What do you want to make?'),
+      h('div', { class: 'choice-grid' }, templates.map((t) =>
+        h('button', { class: 'choice-card', type: 'button', onclick: () => questionStep(t) },
+          h('span', { class: 'choice-icon', 'aria-hidden': 'true' }, TEMPLATE_ICONS[t.id] || '✏️'),
+          h('h3', {}, t.title), h('p', {}, t.blurb), h('p', { class: 'hint' }, t.example)))));
+  }
+
+  function questionStep(t) {
+    if (!me.user) {
+      sessionStorage.setItem('rlreps_after_login', '/create');
+      return navigate('/register');
+    }
+    const answers = Object.fromEntries(t.questions.filter((q) => q.default).map((q) => [q.name, q.default]));
+    const error = h('p', { class: 'form-status error', role: 'alert' });
+    const button = h('button', { class: 'btn big', type: 'submit' }, 'Build my outline →');
+    const form = h('form', { class: 'guide-form', onsubmit: async (e) => {
+      e.preventDefault();
+      error.textContent = '';
+      button.disabled = true;
+      try {
+        const c = await api('/users/me/courses', { method: 'POST', body: { template: t.id, answers } });
+        sessionStorage.setItem('rlreps_flash', 'Your outline is ready. Open each lesson, replace the example text, then press Save.');
+        navigate(`/create/${c.id}`);
+      } catch (err) {
+        error.textContent = err.message;
+        button.disabled = false;
+      }
+    } },
+      t.questions.map((q) => h('div', { class: 'question' },
+        h('p', { class: 'question-label', id: `q-${q.name}` }, q.label),
+        q.hint ? h('p', { class: 'hint' }, q.hint) : null,
+        q.type === 'text'
+          ? h('input', { 'aria-labelledby': `q-${q.name}`, placeholder: q.placeholder || '', required: q.required, maxlength: 60,
+              oninput: (e) => { answers[q.name] = e.target.value; } })
+          : chipGroup(q.options, answers[q.name], (v) => { answers[q.name] = v; }, `q-${q.name}`))),
+      error,
+      h('div', { class: 'guide-nav' },
+        h('button', { class: 'btn ghost', type: 'button', onclick: pickStep }, '← Back'),
+        button));
+    fill(box, steps(2), h('h2', {}, `${TEMPLATE_ICONS[t.id] || ''} ${t.title}`), h('p', { class: 'muted' }, t.blurb), form);
+    box.scrollIntoView({ block: 'start' });
+    form.querySelector('input')?.focus();
+  }
+
+  pickStep();
+}
+
+// A row of clickable options; one is picked at a time.
+function chipGroup(options, value, onPick, labelledBy) {
+  const group = h('div', { class: 'chips', role: 'radiogroup', 'aria-labelledby': labelledBy });
+  for (const o of options) {
+    group.append(h('button', { type: 'button', class: 'chip-btn', role: 'radio', 'aria-checked': String(o.value === value), 'data-value': o.value, onclick: (e) => {
+      for (const b of group.children) b.setAttribute('aria-checked', String(b === e.currentTarget));
+      onPick(o.value);
+    } }, o.label));
+  }
+  return group;
+}
+
+const CATEGORY_OPTIONS = Object.entries(CATEGORY_LABEL).map(([value, label]) => ({ value, label }));
+const LEVEL_OPTIONS = ['Beginner', 'Intermediate', 'Advanced'].map((l) => ({ value: l, label: l }));
+const YOUTUBE = /(youtube\.com\/(watch\?|shorts\/|embed\/)|youtu\.be\/|vimeo\.com\/\d)/;
+const PACK_CODE = /^[0-9A-F]{4}(-[0-9A-F]{4}){3}$/;
+
+async function courseEditorView(id) {
+  if (!me.user) {
+    sessionStorage.setItem('rlreps_after_login', here());
+    return navigate('/login');
+  }
+  const c = await api(`/member-courses/${encodeURIComponent(id)}`);
+  if (!c.mine) throw new Error('Only the person who made this course can edit it.');
+  setPage(`Edit: ${c.title}`);
+  const course = {
+    title: c.title, summary: c.summary, category: c.category, level: c.level || '',
+    units: c.units.map((u) => ({ title: u.title, type: u.type, minutes: u.minutes, reps: u.reps, body: u.body })),
+  };
+  const flash = sessionStorage.getItem('rlreps_flash');
+  sessionStorage.removeItem('rlreps_flash');
+  const status = h('p', { class: `form-status${flash ? ' ok' : ''}`, role: 'status' }, flash || '');
+  const changed = () => { editorDirty = true; status.className = 'form-status'; status.textContent = 'Unsaved changes'; };
+  const saveBtn = h('button', { class: 'btn', type: 'button', onclick: save }, 'Save');
+
+  async function save() {
+    saveBtn.disabled = true;
+    try {
+      await api(`/member-courses/${encodeURIComponent(id)}`, { method: 'PUT', body: course });
+      editorDirty = false;
+      status.className = 'form-status ok';
+      status.textContent = 'Saved ✓';
+      return true;
+    } catch (err) {
+      status.className = 'form-status error';
+      status.textContent = err.message;
+      return false;
+    } finally {
+      saveBtn.disabled = false;
+    }
+  }
+
+  const field = (label, input, hint) => h('label', {}, label, input, hint ? h('span', { class: 'hint' }, hint) : null);
+  const details = h('section', { class: 'settings-card' },
+    h('h2', {}, 'Course details'),
+    field('Title', h('input', { value: course.title, maxlength: 80, oninput: (e) => { course.title = e.target.value; changed(); } })),
+    field('One-line summary', h('textarea', { rows: 2, maxlength: 240, class: 'short', oninput: (e) => { course.summary = e.target.value; changed(); } }, course.summary),
+      'Shown under the title and on your course card.'),
+    h('div', { class: 'question' }, h('p', { class: 'question-label', id: 'ed-cat' }, 'What it trains'),
+      chipGroup(CATEGORY_OPTIONS, course.category, (v) => { course.category = v; changed(); }, 'ed-cat')),
+    h('div', { class: 'question' }, h('p', { class: 'question-label', id: 'ed-level' }, 'Who it’s for'),
+      chipGroup(LEVEL_OPTIONS, course.level, (v) => { course.level = v; changed(); }, 'ed-level')));
+
+  const lessonsBox = h('div', { class: 'lessons-edit' });
+  function drawLessons() {
+    fill(lessonsBox, course.units.map((u, i) => lessonEditor(u, i)),
+      course.units.length < 15
+        ? h('div', { class: 'add-lesson' },
+            h('button', { class: 'btn tonal', type: 'button', onclick: () => addLesson('text') }, '+ Add a reading lesson'),
+            h('button', { class: 'btn tonal', type: 'button', onclick: () => addLesson('drill') }, '+ Add a drill'))
+        : h('p', { class: 'hint' }, 'That’s the most lessons a course can have (15).'));
+  }
+  function addLesson(type) {
+    course.units.push(type === 'drill'
+      ? { title: 'New drill', type, minutes: 10, reps: 20, body: '# Goal\nWhat a good rep looks like.\n\n# Cues\n1. …\n\n# A rep counts when…\n- You …' }
+      : { title: 'New lesson', type, minutes: 3, reps: null, body: '# Heading\nYour text here.' });
+    changed();
+    drawLessons();
+    lessonsBox.querySelectorAll('.lesson-edit')[course.units.length - 1].scrollIntoView({ block: 'center' });
+  }
+  function move(i, by) {
+    const [u] = course.units.splice(i, 1);
+    course.units.splice(i + by, 0, u);
+    changed();
+    drawLessons();
+  }
+
+  function lessonEditor(u, i) {
+    const n = course.units.length;
+    const area = h('textarea', { class: 'lesson-body', rows: 14, maxlength: 6000, spellcheck: 'true', 'aria-label': `Lesson ${i + 1} text`,
+      oninput: (e) => { u.body = e.target.value; changed(); } }, u.body);
+    // Puts text at the cursor (on its own lines) and keeps the lesson in step.
+    const insert = (text) => {
+      const at = area.selectionStart ?? area.value.length;
+      const before = area.value.slice(0, at);
+      const block = `${before && !before.endsWith('\n\n') ? (before.endsWith('\n') ? '\n' : '\n\n') : ''}${text}\n`;
+      area.setRangeText(block, at, area.selectionEnd ?? at, 'end');
+      u.body = area.value;
+      changed();
+      area.focus();
+    };
+    const panel = h('div', { class: 'insert-panel', hidden: true });
+    const openPanel = (...nodes) => { fill(panel, ...nodes); panel.hidden = false; panel.querySelector('input')?.focus(); };
+    const closePanel = () => { panel.hidden = true; };
+    const panelError = () => h('p', { class: 'form-status error' });
+
+    function youtubePanel() {
+      const url = h('input', { placeholder: 'https://www.youtube.com/watch?v=…', inputmode: 'url' });
+      const caption = h('input', { placeholder: 'What to watch for (e.g. “Jump, tilt back, boost”)', maxlength: 120 });
+      const err = panelError();
+      openPanel(h('p', { class: 'question-label' }, 'Add a YouTube or Vimeo clip'),
+        h('p', { class: 'hint' }, 'Tip: add “&t=75” to the link to start at 1:15. It shows as a player in the lesson.'),
+        url, caption, err,
+        h('div', { class: 'panel-actions' },
+          h('button', { class: 'btn small', type: 'button', onclick: () => {
+            const link = url.value.trim();
+            if (!/^https:\/\//.test(link) || !YOUTUBE.test(link)) { err.textContent = 'Paste a full YouTube or Vimeo link (starting with https://).'; return; }
+            insert(`![${caption.value.trim().replace(/[[\]]/g, '') || 'Watch it in a real match'}](${link})`);
+            closePanel();
+          } }, 'Insert clip'),
+          h('button', { class: 'btn ghost small', type: 'button', onclick: closePanel }, 'Cancel')));
+    }
+
+    function packPanel() {
+      const code = h('input', { placeholder: 'Code, e.g. 0A40-E21D-61C1-49C6', maxlength: 19, autocapitalize: 'characters' });
+      const name = h('input', { placeholder: 'Pack name', maxlength: 60 });
+      const creator = h('input', { placeholder: 'Who made it (optional)', maxlength: 40 });
+      const why = h('input', { placeholder: 'Why this pack (optional)', maxlength: 160 });
+      const err = panelError();
+      openPanel(h('p', { class: 'question-label' }, 'Add a training pack'),
+        h('p', { class: 'hint' }, 'Players get a Copy button for the code. Only add codes you’ve loaded in game yourself.'),
+        code, name, creator, why, err,
+        h('div', { class: 'panel-actions' },
+          h('button', { class: 'btn small', type: 'button', onclick: () => {
+            const k = code.value.trim().toUpperCase();
+            if (!PACK_CODE.test(k)) { err.textContent = 'A pack code looks like 0A40-E21D-61C1-49C6 (four groups of 4 letters/numbers).'; return; }
+            if (!name.value.trim()) { err.textContent = 'Give the pack a name.'; return; }
+            const clean = (x) => x.value.trim().replace(/\|/g, '/');
+            insert(`:::packs\n${k} | ${clean(name)} | ${clean(creator)} |  | ${clean(why)}\n:::`);
+            closePanel();
+          } }, 'Insert pack'),
+          h('button', { class: 'btn ghost small', type: 'button', onclick: closePanel }, 'Cancel')));
+    }
+
+    const tool = (label, onclick, title) => h('button', { class: 'tool-btn', type: 'button', onclick, title }, label);
+    return h('section', { class: 'lesson-edit' },
+      h('div', { class: 'lesson-edit-head' },
+        h('span', { class: 'unit-num' }, `Lesson ${i + 1}`),
+        h('div', { class: 'lesson-edit-moves' },
+          h('button', { class: 'tool-btn', type: 'button', disabled: i === 0, 'aria-label': 'Move up', onclick: () => move(i, -1) }, '↑'),
+          h('button', { class: 'tool-btn', type: 'button', disabled: i === n - 1, 'aria-label': 'Move down', onclick: () => move(i, 1) }, '↓'),
+          h('button', { class: 'tool-btn danger', type: 'button', disabled: n === 1, 'aria-label': 'Delete lesson', onclick: () => {
+            if (!confirm(`Delete “${u.title}”?`)) return;
+            course.units.splice(i, 1);
+            changed();
+            drawLessons();
+          } }, '✕'))),
+      h('div', { class: 'lesson-edit-fields' },
+        field('Title', h('input', { value: u.title, maxlength: 80, oninput: (e) => { u.title = e.target.value; changed(); } })),
+        field('Kind', h('select', { onchange: (e) => { u.type = e.target.value; changed(); drawLessons(); } },
+          h('option', { value: 'text', selected: u.type === 'text' }, 'Reading'),
+          h('option', { value: 'drill', selected: u.type === 'drill' }, 'Drill (with rep counter)'))),
+        field('Minutes', h('input', { type: 'number', min: 0, max: 120, value: u.minutes ?? '', oninput: (e) => { u.minutes = e.target.value === '' ? null : Number(e.target.value); changed(); } })),
+        u.type === 'drill'
+          ? field('Target reps', h('input', { type: 'number', min: 0, max: 200, value: u.reps ?? '', oninput: (e) => { u.reps = e.target.value === '' ? null : Number(e.target.value); changed(); } }))
+          : null),
+      h('div', { class: 'editor-toolbar', role: 'toolbar', 'aria-label': 'Add to this lesson' },
+        tool('▶ YouTube clip', youtubePanel, 'Add a gameplay clip'),
+        tool('🎮 Training pack', packPanel, 'Add a pack code with a Copy button'),
+        tool('▾ Dropdown', () => insert('+++ Title | Intermediate\nText that shows when it’s opened.\n+++'), 'A section that opens when clicked'),
+        tool('# Heading', () => insert('# Heading'), 'A new section'),
+        tool('• List', () => insert('- First point\n- Second point'), 'A bullet list'),
+        tool('B', () => insert('**bold text**'), 'Bold')),
+      panel,
+      area,
+      h('p', { class: 'hint' }, 'Lines starting with // are tips only you see. **bold**, *italic*, [link](https://…) work too.'));
+  }
+
+  drawLessons();
+  render(h('div', { class: 'maker editor' },
+    h('a', { href: '/create', class: 'back' }, '← Your courses'),
+    h('div', { class: 'editor-bar' },
+      h('h1', {}, 'Edit your course'),
+      h('div', { class: 'editor-bar-actions' },
+        status,
+        saveBtn,
+        h('button', { class: 'btn ghost', type: 'button', onclick: async () => { if (!editorDirty || await save()) navigate(`/made/${id}`); } }, 'Save & view'),
+        shareButton(id))),
+    details,
+    h('h2', { class: 'section-title' }, 'Lessons'),
+    lessonsBox,
+    h('section', { class: 'settings-card danger-zone' },
+      h('h2', {}, 'Delete this course'),
+      h('p', { class: 'muted' }, 'Its share link stops working. This can’t be undone.'),
+      h('button', { class: 'btn ghost danger', type: 'button', onclick: async () => {
+        if (!confirm(`Delete “${c.title}” for good?`)) return;
+        await api(`/member-courses/${encodeURIComponent(id)}`, { method: 'DELETE' });
+        editorDirty = false;
+        sessionStorage.setItem('rlreps_flash', `Deleted “${c.title}”.`);
+        navigate('/create');
+      } }, 'Delete course'))));
+}
+
+async function madeCourseView(id) {
+  const c = await api(`/member-courses/${encodeURIComponent(id)}`);
+  setPage(`${c.title} (member course)`, c.summary);
+  render(
+    h('a', { href: me.user ? '/create' : '/', class: 'back' }, me.user ? '← Your courses' : '← All courses'),
+    h('section', { class: 'course-head' },
+      h('div', { class: 'card-meta' },
+        categoryIcon(c.category, 'small'),
+        h('span', { class: 'tag subtle' }, c.categoryLabel),
+        c.level ? h('span', { class: 'tag subtle' }, c.level) : null,
+        h('span', { class: 'tag member' }, 'Member-made')),
+      h('h1', {}, c.title),
+      c.summary ? h('p', { class: 'lead' }, c.summary) : null,
+      h('p', { class: 'muted small' }, `Made by ${c.owner}${c.estimatedMinutes ? ` · about ${c.estimatedMinutes} min` : ''}. Member courses aren’t checked by RL Reps.`),
+      h('div', { class: 'maker-actions' },
+        h('a', { class: 'btn big', href: `/made/${c.id}/1` }, 'Start course'),
+        c.mine ? h('a', { class: 'btn ghost', href: `/create/${c.id}` }, 'Edit') : null,
+        c.mine ? shareButton(c.id) : null)),
+    h('h2', { class: 'section-title' }, 'Lessons'),
+    h('ol', { class: 'unit-grid' },
+      c.units.map((u) => {
+        const facts = [u.minutes ? `~${u.minutes} min` : null, u.reps ? `${u.reps} reps` : null].filter(Boolean).join(' · ');
+        return h('li', {},
+          h('a', { class: 'unit-card', href: `/made/${c.id}/${u.number}` },
+            h('div', { class: 'unit-card-top' },
+              h('span', { class: 'unit-num' }, `Lesson ${u.number}`),
+              h('span', { class: 'unit-card-badges' }, h('span', { class: 'tag subtle' }, TYPE_LABEL[u.type]), categoryIcon(c.category))),
+            h('h3', {}, u.title),
+            h('p', {}, unitBlurb(u.html)),
+            h('div', { class: 'unit-card-foot' }, h('span', {}, facts), h('span', { class: 'unit-status' }, 'Open'))));
+      })),
+  );
+}
+
+async function madeUnitView(id, number) {
+  const c = await api(`/member-courses/${encodeURIComponent(id)}`);
+  const index = Number(number) - 1;
+  const u = c.units[index];
+  if (!u) throw new Error('That lesson doesn’t exist.');
+  setPage(`${u.title} · ${c.title}`, unitBlurb(u.html) || c.summary);
+  const prev = c.units[index - 1];
+  const next = c.units[index + 1];
+  const status = h('p', { class: 'muted small', role: 'status' });
+  render(
+    h('div', { class: 'player' },
+      h('aside', { class: 'player-side' },
+        h('a', { href: `/made/${c.id}`, class: 'back' }, `← ${c.title}`),
+        h('ol', { class: 'mini-units' },
+          c.units.map((x) => h('li', { class: x === u ? 'current' : '' },
+            h('a', { href: `/made/${c.id}/${x.number}` }, h('span', { class: 'check' }, ''), x.title))))),
+      h('article', { class: 'player-main' },
+        h('p', { class: 'eyebrow' }, `Lesson ${u.number} of ${c.units.length} · ${TYPE_LABEL[u.type]}${u.minutes ? ` · ~${u.minutes} min` : ''} · by ${c.owner}`),
+        h('h1', {}, u.title),
+        h('div', { class: 'prose', html: u.html }), // rendered and escaped on the server (lib/markdown.js)
+        u.type === 'drill' ? repCounter(u.reps, status, 'Target hit — nice! On to the next one when you’re ready.') : null,
+        h('div', { class: 'player-actions' },
+          prev ? h('a', { class: 'btn ghost', href: `/made/${c.id}/${prev.number}` }, '← Previous') : h('span'),
+          next ? h('a', { class: 'btn big', href: `/made/${c.id}/${next.number}` }, 'Next →') : h('a', { class: 'btn big', href: `/made/${c.id}` }, 'Finish ✓')),
+        status)),
+  );
+}
+
 // ---------- advertise ----------
 // "Advertise on RL Reps": what's on offer, and a form that emails the site owner.
 function advertiseView() {
@@ -810,7 +1215,7 @@ async function founderView() {
 }
 
 // ---------- router ----------
-const PAGE_TITLES = { login: 'Log in', register: 'Sign up', account: 'Account settings', 'forgot-password': 'Forgot password', 'reset-password': 'Choose a new password', advertise: 'Advertise on RL Reps', founder: 'Blain College, Founder of RL Reps', course: 'Course' };
+const PAGE_TITLES = { create: 'Make your own course', made: 'Member-made course', login: 'Log in', register: 'Sign up', account: 'Account settings', 'forgot-password': 'Forgot password', 'reset-password': 'Choose a new password', advertise: 'Advertise on RL Reps', founder: 'Blain College, Founder of RL Reps', course: 'Course' };
 // The first page comes ready-made from the server (lib/pages.js). If the API
 // can't be reached at all on that first load, keep that page instead of an
 // error: search engines obey robots.txt's "Disallow: /api/", so their API calls
@@ -824,6 +1229,7 @@ async function route() {
   const parts = location.pathname.split('/').filter(Boolean).map(decodeURIComponent);
   document.body.classList.toggle('on-advertise', parts[0] === 'advertise');
   setPage(PAGE_TITLES[parts[0]] || null);
+  if (parts[0] !== 'create' || !parts[1]) editorDirty = false;
   try {
     // Every account needs an email (for password resets). Accounts made before
     // emails were required must add one before using the site.
@@ -835,6 +1241,10 @@ async function route() {
     if (parts[0] === 'reset-password') return resetView();
     if (parts[0] === 'advertise') return advertiseView();
     if (parts[0] === 'founder') return await founderView();
+    if (parts[0] === 'create' && parts[1]) return await courseEditorView(parts[1]);
+    if (parts[0] === 'create') return await createView();
+    if (parts[0] === 'made' && parts[2]) return await madeUnitView(parts[1], parts[2]);
+    if (parts[0] === 'made' && parts[1]) return await madeCourseView(parts[1]);
     if (parts[0] === 'course' && parts[2]) return await unitView(parts[1], parts[2]);
     if (parts[0] === 'course' && parts[1]) return await courseView(parts[1]);
     return await catalogView();
@@ -1042,6 +1452,8 @@ document.addEventListener('click', (e) => {
   if (!a || a.target || a.hasAttribute('download') || a.origin !== location.origin) return;
   if (/^\/(api|media)(\/|$)/.test(a.pathname) || /\.\w+$/.test(a.pathname)) return;
   e.preventDefault();
+  if (editorDirty && !confirm('Leave without saving your course?')) return;
+  editorDirty = false;
   navigate(a.pathname + a.search);
 });
 window.addEventListener('popstate', route);

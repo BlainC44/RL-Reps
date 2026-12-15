@@ -954,6 +954,119 @@ test('question bot model clients: Nova Micro on Bedrock by default, Claude by na
   assert.equal(bodies[1].fallbacks, undefined);
 });
 
+test('make a course: guide templates, private courses shared by link, maker-only edits', async () => {
+  const { server, base } = await startServer();
+  try {
+    const maker = client(base);
+    const other = client(base);
+    const anon = client(base);
+
+    // The guide's starting points are public.
+    let r = await anon('GET', '/api/v1/course-templates');
+    assert.equal(r.status, 200);
+    assert.deepEqual(r.body.templates.map((t) => t.id), ['mechanic', 'playlist', 'routine']);
+    for (const t of r.body.templates) assert.ok(t.questions.some((q) => q.type === 'choice' && q.options.length > 1));
+
+    // Making one needs an account.
+    r = await anon('POST', '/api/v1/users/me/courses', { template: 'mechanic', answers: { name: 'Ceiling shots' } });
+    assert.equal(r.status, 401);
+    assert.equal((await maker('POST', '/api/v1/users', { username: 'maker1', password: 'longenough1', email: 'maker1@example.com' })).status, 201);
+    assert.equal((await other('POST', '/api/v1/users', { username: 'other1', password: 'longenough1', email: 'other1@example.com' })).status, 201);
+
+    r = await maker('POST', '/api/v1/users/me/courses', { template: 'nope', answers: {} });
+    assert.equal(r.status, 422);
+    r = await maker('POST', '/api/v1/users/me/courses', { template: 'mechanic', answers: {} });
+    assert.equal(r.status, 422, 'the mechanic name is required');
+
+    // Every template builds an outline that follows the house order.
+    r = await maker('POST', '/api/v1/users/me/courses', { template: 'mechanic', answers: { name: 'Ceiling shots', category: 'aerial', level: 'Advanced', drills: '3' } });
+    assert.equal(r.status, 201);
+    const course = r.body;
+    assert.match(course.id, /^[\w-]{11}$/);
+    assert.equal(course.mine, true);
+    assert.equal(course.level, 'Advanced');
+    assert.equal(course.units.length, 5, 'read-first + 3 drills + wrap-up');
+    assert.equal(course.units[0].type, 'text');
+    const drill = course.units[1];
+    assert.equal(drill.type, 'drill');
+    const order = ['Goal', 'Cues', 'Common mistakes', 'Setup', 'A rep counts when…'].map((x) => drill.html.indexOf(`<h2>${x}</h2>`));
+    assert.ok(order.every((i, k) => i > -1 && (k === 0 || i > order[k - 1])), 'drill sections in house order');
+    assert.doesNotMatch(drill.html, /Training packs/, 'an empty section is hidden from viewers');
+    assert.doesNotMatch(drill.html, /\/\//, 'tip lines are hidden from viewers');
+    assert.match(drill.body, /^\/\/ /m, 'the maker still sees the tips');
+    assert.match(course.units.at(-1).html, /You finished the course 🎉/);
+    for (const template of ['playlist', 'routine']) {
+      r = await maker('POST', '/api/v1/users/me/courses', { template, answers: { name: 'Warm-up' } });
+      assert.equal(r.status, 201, template);
+    }
+    assert.equal(r.body.units.reduce((n, u) => n + u.minutes, 0), 30, 'routine minutes add up to the default session length');
+
+    r = await maker('GET', '/api/v1/users/me/courses');
+    assert.equal(r.body.courses.length, 3);
+    assert.equal((await other('GET', '/api/v1/users/me/courses')).body.courses.length, 0, 'courses are private to their maker');
+
+    // Anyone with the link can read it, without the Markdown.
+    r = await anon('GET', `/api/v1/member-courses/${course.id}`);
+    assert.equal(r.status, 200);
+    assert.equal(r.body.mine, false);
+    assert.equal(r.body.owner, 'maker1');
+    assert.equal(r.body.units[1].body, undefined);
+    assert.equal((await anon('GET', '/api/v1/member-courses/aaaaaaaaaaa')).status, 404);
+    assert.equal((await anon('GET', '/api/v1/member-courses/..%2Fx')).status, 404);
+
+    // Only the maker can change or delete it.
+    const edit = {
+      title: 'Ceiling shots 101',
+      summary: 'Drive up, fall, flip.',
+      category: 'aerial',
+      level: 'Intermediate',
+      units: [
+        { title: 'Watch', type: 'text', minutes: 2, body: '# Watch\n![A ceiling shot](https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=30)\n\n<script>x</script>' },
+        { title: 'Drill', type: 'drill', minutes: 10, reps: 15, body: '# Training packs\n:::packs\n0A40-E21D-61C1-49C6 | Ceiling practice | someone |  | Good reps\n:::' },
+      ],
+    };
+    assert.equal((await other('PUT', `/api/v1/member-courses/${course.id}`, edit)).status, 403);
+    assert.equal((await anon('PUT', `/api/v1/member-courses/${course.id}`, edit)).status, 401);
+    assert.equal((await other('DELETE', `/api/v1/member-courses/${course.id}`)).status, 403);
+    r = await maker('PUT', `/api/v1/member-courses/${course.id}`, edit);
+    assert.equal(r.status, 200);
+    assert.equal(r.body.title, 'Ceiling shots 101');
+    assert.equal(r.body.units.length, 2);
+    assert.match(r.body.units[0].html, /youtube-nocookie\.com\/embed\/dQw4w9WgXcQ\?start=30/);
+    assert.match(r.body.units[0].html, /&lt;script&gt;/);
+    assert.equal(r.body.units[1].packs[0].code, '0A40-E21D-61C1-49C6');
+    assert.equal(r.body.units[1].reps, 15);
+
+    // Lessons that don't render are refused, naming the lesson.
+    const bad = (body) => maker('PUT', `/api/v1/member-courses/${course.id}`, { ...edit, units: [{ title: 'Oops', type: 'text', body }] });
+    r = await bad(':::packs\nNOT-A-CODE | x\n:::');
+    assert.equal(r.status, 422);
+    assert.match(r.body.error.message, /Lesson 1 \("Oops"\).*pack code/);
+    r = await bad('![x](https://example.com/tracker.png)');
+    assert.equal(r.status, 422);
+    assert.match(r.body.error.message, /YouTube or Vimeo/);
+    assert.equal((await bad('![x](media/cover.jpg)')).status, 422);
+    assert.equal((await bad('+++ Open me\nno end')).status, 422);
+    assert.equal((await maker('PUT', `/api/v1/member-courses/${course.id}`, { ...edit, category: 'nope' })).status, 422);
+    assert.equal((await maker('PUT', `/api/v1/member-courses/${course.id}`, { ...edit, units: [] })).status, 422);
+    assert.equal((await maker('GET', `/api/v1/member-courses/${course.id}`)).body.title, 'Ceiling shots 101', 'a refused save changes nothing');
+
+    // The pages load the app and stay out of search engines.
+    for (const p of ['/create', `/create/${course.id}`, `/made/${course.id}`, `/made/${course.id}/1`]) {
+      const res = await fetch(base + p);
+      assert.equal(res.status, 200, p);
+      assert.match(await res.text(), /<meta name="robots" content="noindex">/, p);
+    }
+    assert.match(await (await fetch(`${base}/robots.txt`)).text(), /Disallow: \/made\//);
+
+    assert.equal((await maker('DELETE', `/api/v1/member-courses/${course.id}`)).status, 204);
+    assert.equal((await anon('GET', `/api/v1/member-courses/${course.id}`)).status, 404);
+    assert.equal((await maker('GET', '/api/v1/users/me/courses')).body.courses.length, 2);
+  } finally {
+    server.close();
+  }
+});
+
 test('advertise form: saved, emailed to the owner, checked and limited', async () => {
   const sent = [];
   const logs = [];

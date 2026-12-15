@@ -50,6 +50,11 @@ If `CLAUDE.local.md` exists next to this file, read it too: it holds the AWS dep
   - The card links to `#/advertise` (`advertiseView`; also in the footer): what's on offer plus a contact form → `POST /api/v1/ad-inquiries`.
   - Each message is saved (`store.saveAdInquiry`; DynamoDB `ADINQ#…`, kept 2 years) and emailed to `ADS_INBOX` with Reply-To = the sender. No `ADS_INBOX` → saved and logged only.
   - `ADS_INBOX` comes from the CloudFormation parameter `AdsInbox` (blank until Blain sets it in a stack update, e.g. with the bot key). Limits: 5 per IP per day; hidden `website` honeypot field.
+- Make a course (2026-12-14): signed-in members build their own courses at `/create` (header "Make a course", homepage promo). Private + share link (Blain's choice): only the maker lists/edits them; anyone with `/made/<id>` can read; not on the homepage, in search or the sitemap (`noindex`, robots `Disallow: /made/`).
+  - Clickable guide: pick a template (Teach a mechanic / Training pack playlist / Daily practice routine), answer a few chip/text questions, and `POST /api/v1/users/me/courses` builds an outline (house order for drills). Templates, limits and checks live in `lib/member-courses.js` (`GET /course-templates` serves them to the guide).
+  - Editor `/create/<id>` (`courseEditorView`): course details, lessons with Markdown + toolbar (YouTube clip, Training pack, Dropdown…), reorder/add/delete, Save (`PUT /member-courses/<id>`). Lines starting with `//` are tips only the maker sees; headings left empty are hidden from viewers.
+  - Safety: same escaped Markdown renderer; only YouTube/Vimeo links may stand on their own line (no pictures/uploads, `checkFigure`), pack codes must be valid. Limits: 25 courses per account, 15 lessons, 6000 characters a lesson, 20 new courses a day. No progress saving on member courses yet (rep counter only).
+  - Store: `getMemberCourse`/`listMemberCourses`/`saveMemberCourse`/`deleteMemberCourse` in both stores (DynamoDB `MCOURSE#<id>` + `USER#<name>`/`MCOURSE#<id>`).
 - `lib/search.js`: search index built at startup from every course, lesson and training pack, so new courses are searchable with no extra work.
   - Every word must match; word starts, one-letter typos, words typed together (`powershot`) and course initials (`far`, `dar`) all work.
   - Lesson text is searched without headings and pack cards (packs are their own result group).
@@ -128,7 +133,7 @@ Every label must go through `esc()`, since a raw `&` breaks the SVG. After chang
 
 - `npm start`: dev server on :3000 with auto-restart (`--watch-path`).
 - `npm run serve`: production (what the Procfile runs).
-- `npm test`: 54 tests (`test/dynamo.test.js` reruns the whole app suite on the DynamoDB store against an in-memory fake, `test/fake-dynamo.js`). Covers rendering, that every drill has video + inputs clip + packs, pack-code validation, media/static traversal, the full rep loop, the v1 REST API, that the OpenAPI spec matches it, search, paging, and accounts/password resets.
+- `npm test`: 63 tests (`test/dynamo.test.js` reruns the whole app suite on the DynamoDB store against an in-memory fake, `test/fake-dynamo.js`). Covers rendering, that every drill has video + inputs clip + packs, pack-code validation, media/static traversal, the full rep loop, the v1 REST API, that the OpenAPI spec matches it, search, paging, and accounts/password resets.
 - `npm run media`: rebuild SVGs.
 - `npm run build:amplify`: build `dist/site` and `dist/api.zip` for Amplify + Lambda.
 - `npm run db`: build `data/rl-reps.db`, a SQLite copy of all content, using `node:sqlite`. Add `-- --users data/db.json` to import accounts/progress.
