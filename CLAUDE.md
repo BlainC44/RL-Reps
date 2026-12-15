@@ -165,6 +165,8 @@ Every label must go through `esc()`, since a raw `&` breaks the SVG. After chang
 
 ## Status (2026-12-04)
 
+- 2026-12-15: live friend requests (no reload) live (`2bbb218`, Amplify job 57). Checked on rlreps.net: `/users/me/notifications` answers, the new app.js/style.css serve, and signed in as BlainC44 the Friends page checks it every few seconds (200s, no errors).
+
 - 2026-12-15: friends, group chats and the text-message look live (`7e151b1`, built in ~75 s). Checked on rlreps.net: `/friends` serves, `/players`, `/users/me/friends` and `/users/me/groups` answer (401/405 signed out), robots blocks `/friends`, spec lists the routes; signed in as BlainC44, searching `likewisse` finds his own account. Added `DISCORDNAME#likewisse` → blainc44 by hand (his Discord link predates the name index). `/messages/new` hits the trailing-slash quirk but the app draws it.
 
 - 2026-12-15: Kickoffs course live (`6367236`, Amplify job 53). Checked on rlreps.net: `/course/kickoffs` has its title and cover, 5 lessons, cover picture/clip/diagram serve, in the sitemap, pack finder `?q=kickoff` finds its 3 packs.
