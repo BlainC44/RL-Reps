@@ -30,7 +30,7 @@ async function startServer(opts = {}) {
 
 function client(base) {
   let cookie = '';
-  return async (method, p, body) => {
+  const call = async (method, p, body) => {
     const res = await fetch(base + p, {
       method,
       headers: { 'Content-Type': 'application/json', ...(cookie ? { Cookie: cookie } : {}) },
@@ -40,6 +40,8 @@ function client(base) {
     if (set) cookie = set.split(';')[0];
     return { status: res.status, body: await res.json().catch(() => null) };
   };
+  call.cookie = () => cookie;
+  return call;
 }
 
 test('markdown escapes HTML and renders basics', () => {
@@ -1049,6 +1051,101 @@ test('messages: requests, accept, packs, blocks, reports and profiles', async ()
       const page = await fetch(base + p);
       assert.equal(page.status, 200, p);
       assert.match(await page.text(), /<meta name="robots" content="noindex">/, p);
+    }
+  } finally {
+    server.close();
+  }
+});
+
+test('friends: requests, search by username or Discord, friends chat straight away, group chats', async () => {
+  const discordFetch = async (url) => (url.endsWith('/token') ? Response.json({ access_token: 't' }) : Response.json({ id: '42', username: 'DeeOnDiscord', global_name: 'Dee' }));
+  const { server, base } = await startServer({ discord: { clientId: 'c', clientSecret: 's', redirectUri: 'https://x.test/cb', fetch: discordFetch } });
+  const [amy, ben, cal, dee, eve] = [client(base), client(base), client(base), client(base), client(base)];
+  try {
+    for (const [c, name] of [[amy, 'amy_fr'], [ben, 'ben_fr'], [cal, 'cal_fr'], [dee, 'dee_fr'], [eve, 'eve_fr']]) {
+      assert.equal((await c('POST', '/api/v1/users', { username: name, password: 'longenough1', email: `${name}@example.com` })).status, 201);
+    }
+    // Search: signed in, exact username (any case), or Discord username.
+    assert.equal((await client(base)('GET', '/api/v1/players?q=ben_fr')).status, 401);
+    let r = await amy('GET', '/api/v1/players?q=BEN_FR');
+    assert.deepEqual(r.body.players.map((p) => [p.username, p.friendship]), [['ben_fr', null]]);
+    assert.equal((await amy('GET', '/api/v1/players?q=ben')).body.players.length, 0, 'exact names only');
+    assert.equal((await amy('GET', '/api/v1/players?q=x')).status, 422);
+    // dee connects Discord, then can be found by that name.
+    const res = await fetch(`${base}/api/v1/discord/connect`, { redirect: 'manual', headers: { Cookie: dee.cookie() } });
+    const state = new URL(res.headers.get('location')).searchParams.get('state');
+    await fetch(`${base}/api/v1/discord/callback?code=c&state=${state}`, { redirect: 'manual', headers: { Cookie: `${dee.cookie()}; ${res.headers.get('set-cookie').split(';')[0]}` } });
+    r = await amy('GET', '/api/v1/players?q=@deeondiscord');
+    assert.deepEqual(r.body.players.map((p) => [p.username, p.matchedBy]), [['dee_fr', 'discord']]);
+
+    // Friend request → accept (by sending one back, or PUT from the other side).
+    r = await amy('PUT', '/api/v1/users/me/friends/ben_fr');
+    assert.equal(r.status, 201);
+    assert.equal(r.body.friendship, 'request-sent');
+    assert.equal((await ben('GET', '/api/v1/users/me')).body.friendRequests, 1);
+    r = await ben('GET', '/api/v1/users/me/friends');
+    assert.deepEqual(r.body.incoming.map((f) => f.username), ['amy_fr']);
+    assert.equal((await ben('GET', '/api/v1/users/amy_fr')).body.friendship, 'request-received');
+    r = await ben('PUT', '/api/v1/users/me/friends/amy_fr');
+    assert.equal(r.body.friendship, 'friends');
+    assert.deepEqual((await amy('GET', '/api/v1/users/me/friends')).body.friends.map((f) => f.username), ['ben_fr']);
+
+    // Friends' first message is a chat, not a request.
+    r = await amy('POST', '/api/v1/users/me/conversations', { to: 'ben_fr', text: 'gg' });
+    assert.equal(r.body.conversation.status, 'accepted');
+    assert.equal((await ben('POST', '/api/v1/users/me/conversations/amy_fr/messages', { text: 'gg wp' })).status, 201);
+    // A waiting message request opens once they become friends.
+    await cal('POST', '/api/v1/users/me/conversations', { to: 'amy_fr', text: 'hi' });
+    await cal('PUT', '/api/v1/users/me/friends/amy_fr');
+    await amy('PUT', '/api/v1/users/me/friends/cal_fr');
+    assert.equal((await cal('GET', '/api/v1/users/me/conversations/amy_fr')).body.conversation.status, 'accepted');
+
+    // Groups: friends only, 2+ others.
+    assert.equal((await amy('POST', '/api/v1/users/me/groups', { members: ['ben_fr'] })).status, 422, 'needs 2 friends');
+    assert.equal((await amy('POST', '/api/v1/users/me/groups', { members: ['ben_fr', 'eve_fr'] })).status, 422, 'eve is not a friend');
+    r = await amy('POST', '/api/v1/users/me/groups', { name: 'Ranked trio', members: ['ben_fr', 'cal_fr'], text: 'Scrims at 8?', pack: { code: 'BFAA-45A5-7A56-73CC' } });
+    assert.equal(r.status, 201);
+    const gid = r.body.conversation.id;
+    assert.deepEqual(r.body.conversation.members, ['amy_fr', 'ben_fr', 'cal_fr']);
+    r = await ben('GET', '/api/v1/users/me/conversations');
+    const g = r.body.conversations.find((c) => c.kind === 'group');
+    assert.equal(g.name, 'Ranked trio');
+    assert.equal(g.unread, 2, 'the start note and the first message');
+    assert.equal((await ben('POST', `/api/v1/users/me/groups/${gid}/messages`, { text: 'in' })).status, 201);
+    r = await cal('GET', `/api/v1/users/me/groups/${gid}`);
+    assert.deepEqual(r.body.messages.map((m) => m.system ? `* ${m.text}` : `${m.from}: ${m.text}`), ['* amy_fr started the group', 'amy_fr: Scrims at 8?', 'ben_fr: in']);
+    assert.equal(r.body.members.length, 3);
+    assert.equal((await eve('GET', `/api/v1/users/me/groups/${gid}`)).status, 404, 'not a member');
+    assert.equal((await eve('POST', `/api/v1/users/me/groups/${gid}/messages`, { text: 'x' })).status, 404);
+    r = await cal('PATCH', `/api/v1/users/me/groups/${gid}`, { name: 'Trio 🚀' });
+    assert.equal(r.body.conversation.name, 'Trio 🚀');
+    assert.equal((await cal('PATCH', `/api/v1/users/me/groups/${gid}`, { remove: ['ben_fr'] })).status, 403, 'only the creator removes');
+    // Blocked players' messages are hidden for you.
+    await cal('PUT', '/api/v1/users/me/blocks/ben_fr');
+    r = await cal('GET', `/api/v1/users/me/groups/${gid}`);
+    assert.equal(r.body.messages.find((m) => m.from === 'ben_fr').hidden, true);
+    assert.equal(r.body.messages.find((m) => m.from === 'ben_fr').text, '');
+    // Leaving.
+    assert.equal((await ben('DELETE', `/api/v1/users/me/groups/${gid}`)).status, 204);
+    assert.equal((await ben('GET', '/api/v1/users/me/conversations')).body.conversations.some((c) => c.kind === 'group'), false);
+    r = await amy('GET', `/api/v1/users/me/groups/${gid}`);
+    assert.equal(r.body.messages.at(-1).text, 'ben_fr left the group');
+    assert.deepEqual(r.body.conversation.members, ['amy_fr', 'cal_fr']);
+
+    // Unfriend; blocking ends a friendship.
+    assert.equal((await amy('DELETE', '/api/v1/users/me/friends/ben_fr')).status, 204);
+    assert.equal((await ben('GET', '/api/v1/users/me/friends')).body.friends.length, 0);
+    assert.equal((await amy('GET', '/api/v1/users/me/friends')).body.suggestions.some((x) => x.username === 'ben_fr'), true, 'chatted, not friends: suggested');
+    await dee('PUT', '/api/v1/users/me/friends/eve_fr');
+    await eve('PUT', '/api/v1/users/me/blocks/dee_fr');
+    assert.equal((await dee('GET', '/api/v1/users/me/friends')).body.outgoing.length, 0);
+    assert.equal((await dee('PUT', '/api/v1/users/me/friends/eve_fr')).status, 403);
+    assert.equal((await dee('GET', '/api/v1/players?q=eve_fr')).body.players.length, 0, 'hidden from people they blocked');
+
+    for (const p of ['/friends', '/messages/g/abcdefghijkl']) {
+      const page = await fetch(base + p);
+      assert.equal(page.status, 200, p);
+      assert.match(await page.text(), /noindex/, p);
     }
   } finally {
     server.close();

@@ -4,7 +4,7 @@
 //          /create (make a course: your courses + the guide)  ·  /create/:id (editor)
 //          /made/:id  ·  /made/:id/:n   (member-made courses, shared by link)
 //          /packs?q=&category=&tier=&featured=1&page=   (the training pack finder)
-//          /messages[?pack=CODE]  ·  /messages/:name  ·  /u/:name   (chats between members, profiles)
+//          /messages  ·  /messages/new[?pack=CODE&to=name]  ·  /messages/:name  ·  /messages/g/:id  ·  /friends  ·  /u/:name
 // Real addresses (history API), so every page can be found by search engines. The
 // server sends each page ready-made (lib/pages.js); this script then takes over.
 // Old #/ links (bookmarks, emails) are turned into the new addresses on load.
@@ -115,8 +115,8 @@ function errorView(err) {
 // ---------- nav ----------
 async function refreshMe() {
   try {
-    const { username, email, streak, resume, unreadMessages, discord, discordAvailable } = await api('/users/me');
-    me = { user: { username, email, discord, discordAvailable }, streak, resume, unreadMessages };
+    const { username, email, streak, resume, unreadMessages, friendRequests, discord, discordAvailable } = await api('/users/me');
+    me = { user: { username, email, discord, discordAvailable }, streak, resume, unreadMessages, friendRequests };
   } catch (err) {
     if (err.status !== 401) throw err;
     me = { user: null }; // signed out
@@ -131,6 +131,8 @@ async function refreshMe() {
           me.streak && me.streak.days > 0
             ? h('span', { class: 'streak', title: 'Days in a row with at least one completed unit' }, `🔥 ${me.streak.days}-day streak`)
             : null,
+          h('a', { class: 'nav-link friends-link', href: '/friends', title: me.friendRequests ? `Friends: ${me.friendRequests} requests` : 'Friends' }, 'Friends',
+            me.friendRequests ? h('span', { class: 'nav-badge' }, String(me.friendRequests)) : null),
           h('a', { class: 'nav-link messages-link', href: '/messages', title: me.unreadMessages ? `Messages: ${me.unreadMessages} new` : 'Messages' }, 'Messages',
             me.unreadMessages ? h('span', { class: 'nav-badge' }, me.unreadMessages > 99 ? '99+' : String(me.unreadMessages)) : null),
           h('a', { class: 'who', href: '/account', title: 'Account settings' }, me.user.username),
@@ -1326,285 +1328,568 @@ async function founderView() {
   render(...box.children);
 }
 
-// ---------- messages between members ----------
-// /messages lists your chats and message requests; /messages/:name is one chat;
-// /u/:name is a member's profile (with their verified Discord, if connected).
-// Anyone can send a first message (a request); nothing more until it's accepted.
-// Blocking stops messages both ways. Messages are plain text (shown with textContent).
+// ---------- messages, group chats and friends ----------
+// /messages            your chats, like a phone's messages app (requests on top)
+// /messages/new        new chat: pick one friend (or type a name) or several for a group
+// /messages/:name      a chat with one player
+// /messages/g/:id      a group chat (friends only, up to 10 players)
+// /friends             find players, friend requests, your friends
+// /u/:name             a player's profile
+// The first message to someone who isn't your friend is a request they accept or decline.
+// Messages are plain text (shown with textContent), optionally with a training pack.
 let chatTimer = null; // checks for new messages while a chat is open
 const stopChatTimer = () => { clearInterval(chatTimer); chatTimer = null; };
 const REPORT_REASONS = { spam: 'Spam', harassment: 'Harassment or bullying', inappropriate: 'Inappropriate content', scam: 'Scam or phishing', other: 'Something else' };
 const PACK_CODE_RE = /^[0-9A-F]{4}(-[0-9A-F]{4}){3}$/;
 const enc = encodeURIComponent;
+const sameName = (a, b) => String(a).toLowerCase() === String(b).toLowerCase();
+const isMe = (name) => me.user && sameName(name, me.user.username);
 
 function needLogin(back) {
   sessionStorage.setItem('rlreps_after_login', back);
   navigate('/login');
 }
 
+// "9:41 AM" today, "Yesterday", the weekday within a week, else "Dec 3".
 function whenText(iso) {
   const d = new Date(iso);
-  const today = new Date();
-  return d.toDateString() === today.toDateString()
-    ? d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
-    : d.toLocaleDateString([], { month: 'short', day: 'numeric' });
+  const now = new Date();
+  const days = Math.floor((new Date(now.toDateString()) - new Date(d.toDateString())) / 86400000);
+  if (days === 0) return d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  if (days === 1) return 'Yesterday';
+  if (days < 7) return d.toLocaleDateString([], { weekday: 'long' });
+  return d.toLocaleDateString([], { month: 'short', day: 'numeric' });
+}
+// Divider text inside a chat: "Today 9:41 AM", "Yesterday 8:02 PM", "Mon, Dec 8 at 7:15 PM".
+function dividerText(iso) {
+  const d = new Date(iso);
+  const time = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  const days = Math.floor((new Date(new Date().toDateString()) - new Date(d.toDateString())) / 86400000);
+  if (days === 0) return `Today ${time}`;
+  if (days === 1) return `Yesterday ${time}`;
+  return `${d.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' })} at ${time}`;
 }
 
 function discordBadge(d) {
   if (!d) return null;
   return h('span', { class: 'discord-badge', title: 'Connected by signing in with Discord' },
-    h('span', { class: 'discord-dot', 'aria-hidden': 'true' }), 'Discord: ', h('strong', {}, d.username), ' ✓');
+    h('span', { class: 'discord-dot', 'aria-hidden': 'true' }), d.username, ' ✓');
 }
 
-function avatar(name) {
-  return h('span', { class: 'avatar', 'aria-hidden': 'true' }, name.slice(0, 2).toUpperCase());
+// Round initials. Groups get two small overlapping circles.
+const AVATAR_HUES = [24, 200, 140, 280, 340, 50, 180, 0];
+function avatar(name, size = '') {
+  let n = 0;
+  for (const ch of String(name).toLowerCase()) n = (n * 31 + ch.charCodeAt(0)) >>> 0;
+  // Initials from the parts of the name: player_two → PT, BlainC44 → BC, ann → AN.
+  const parts = String(name).replace(/([a-z])([A-Z])/g, '$1 $2').split(/[\s_\-.]+|(?<=\D)(?=\d)/).filter(Boolean);
+  const initials = parts.length > 1 ? parts[0][0] + parts[1][0] : String(name).slice(0, 2);
+  return h('span', { class: `avatar ${size}`.trim(), style: `--hue:${AVATAR_HUES[n % AVATAR_HUES.length]}`, 'aria-hidden': 'true' }, initials.toUpperCase());
+}
+function groupAvatar(names, size = '') {
+  const others = names.filter((n) => !isMe(n));
+  return h('span', { class: `avatar-group ${size}`.trim(), 'aria-hidden': 'true' }, avatar(others[0] || '?', 'mini'), avatar(others[1] || others[0] || '?', 'mini'));
 }
 
-// A training pack inside a message: name, code and a Copy button.
+const ICONS = {
+  send: '<path d="M12 19V5M5 12l7-7 7 7"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',
+  back: '<path d="M15 5l-7 7 7 7"/>',
+  compose: '<path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M14 6l4 4"/>',
+  people: '<circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14c2.4 0 4 1.5 4.5 4"/>',
+};
+const svgIcon = (name) => h('span', { class: 'ico', 'aria-hidden': 'true', html: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICONS[name]}</svg>` });
+
+// A training pack inside a bubble: name, code and a Copy button.
 function packCard(p) {
   return h('div', { class: 'msg-pack' },
-    h('div', { class: 'msg-pack-head' }, h('span', { class: 'tag subtle' }, 'Training pack'), p.difficulty ? h('span', { class: 'tag subtle' }, p.difficulty) : null),
+    h('span', { class: 'msg-pack-label' }, '📦 Training pack', p.difficulty ? ` · ${p.difficulty}` : ''),
     h('strong', {}, p.name, p.creator ? h('span', { class: 'pack-by' }, ' by ', p.creator) : null),
     h('div', { class: 'pack-code' }, h('code', {}, p.code), h('button', { type: 'button', class: 'btn small copy-code', 'data-code': p.code, 'aria-label': `Copy code ${p.code}` }, 'Copy')),
-    p.onSite ? h('a', { class: 'small', href: `/packs?q=${enc(p.code)}` }, 'See it in the pack finder') : h('p', { class: 'muted small' }, 'Not one of the packs on RL Reps: check it before you trust it.'));
+    p.onSite ? h('a', { class: 'small', href: `/packs?q=${enc(p.code)}` }, 'See it in the pack finder') : h('span', { class: 'small muted-on-bubble' }, 'Not a pack from RL Reps lessons'));
 }
 
-function messageBubble(m) {
-  const mine = me.user && m.from.toLowerCase() === me.user.username.toLowerCase();
-  return h('li', { class: `msg${mine ? ' mine' : ''}` },
-    m.text ? h('p', { class: 'msg-text' }, m.text) : null,
-    m.pack ? packCard(m.pack) : null,
-    h('time', { class: 'msg-time', datetime: m.createdAt, title: new Date(m.createdAt).toLocaleString() }, whenText(m.createdAt)));
-}
-
-// Text box + optional training pack. onSend({ text, pack }) sends it.
-function composer(onSend, { placeholder = 'Write a message…', pack: startPack = null, label = 'Send' } = {}) {
-  let pack = startPack;
-  const text = h('textarea', { class: 'composer-text', name: 'text', rows: 2, maxlength: 1000, placeholder, 'aria-label': 'Message' });
-  const status = h('p', { class: 'form-status', role: 'status' });
-  const chip = h('div', { class: 'composer-pack' });
-  const packPanel = h('div', { class: 'composer-pack-panel', hidden: true });
-  const code = h('input', { name: 'code', placeholder: 'XXXX-XXXX-XXXX-XXXX', maxlength: 19, autocomplete: 'off', 'aria-label': 'Training pack code' });
-  const packName = h('input', { name: 'packName', placeholder: 'Pack name (optional)', maxlength: 60, 'aria-label': 'Pack name' });
-  const showChip = () => {
-    fill(chip, pack ? [h('span', { class: 'tag' }, '📦 ', pack.name || pack.code, ' · ', pack.code), h('button', { type: 'button', class: 'btn ghost small', onclick: () => { pack = null; showChip(); } }, 'Remove')] : []);
+// Draws messages like a phone: runs from the same person stick together, the last
+// bubble of a run gets the tail, a time divider appears after a 15-minute gap,
+// and in groups the sender's name sits above their run.
+function messageList(isGroup) {
+  const list = h('ol', { class: `bubbles${isGroup ? ' is-group' : ''}`, 'aria-live': 'polite' });
+  let prev = null;
+  const add = (msgs) => {
+    for (const m of msgs) {
+      const gap = !prev || new Date(m.createdAt) - new Date(prev.createdAt) > 15 * 60000;
+      if (gap) list.append(h('li', { class: 'divider' }, dividerText(m.createdAt)));
+      if (m.system) {
+        list.append(h('li', { class: 'system-note' }, m.text));
+        prev = m;
+        continue;
+      }
+      const mine = isMe(m.from);
+      const startsRun = gap || !prev || prev.system || !sameName(prev.from, m.from);
+      // The bubble before this one ends its run if the sender changed.
+      if (startsRun) list.querySelector('li.bubble:last-of-type')?.classList.add('tail');
+      else list.querySelector('li.bubble:last-of-type')?.classList.remove('tail');
+      const li = h('li', { class: `bubble ${mine ? 'mine' : 'theirs'} tail${startsRun ? ' run-start' : ''}`, title: new Date(m.createdAt).toLocaleString() },
+        isGroup && !mine && startsRun ? h('a', { class: 'sender', href: `/u/${enc(m.from)}` }, m.from) : null,
+        isGroup && !mine ? avatar(m.from, 'mini side') : null,
+        m.hidden ? h('p', { class: 'msg-text hidden-msg' }, 'Message from a player you blocked') : null,
+        m.text ? h('p', { class: 'msg-text' }, m.text) : null,
+        m.pack ? packCard(m.pack) : null);
+      list.append(li);
+      prev = m;
+    }
   };
-  fill(packPanel,
-    h('p', { class: 'muted small' }, 'Paste a training pack code, or ', h('a', { href: '/packs' }, 'find one in the pack finder'), ' and use “Send to a player”.'),
-    h('div', { class: 'row' }, code, packName,
+  return { list, add, last: () => prev?.createdAt || '' };
+}
+
+// The bar at the bottom: [+] attaches a pack, a rounded text box, a round send button.
+function composeBar(onSend, { placeholder = 'Message', pack: startPack = null } = {}) {
+  let pack = startPack;
+  const text = h('textarea', { class: 'compose-input', rows: 1, maxlength: 1000, placeholder, 'aria-label': 'Message' });
+  const status = h('p', { class: 'compose-status', role: 'status' });
+  const chip = h('div', { class: 'compose-pack' });
+  const code = h('input', { placeholder: 'Pack code: XXXX-XXXX-XXXX-XXXX', maxlength: 19, autocomplete: 'off', 'aria-label': 'Training pack code' });
+  const packName = h('input', { placeholder: 'Name (optional)', maxlength: 60, 'aria-label': 'Pack name' });
+  const tray = h('div', { class: 'compose-tray', hidden: true },
+    h('div', { class: 'compose-tray-row' }, code, packName,
       h('button', { type: 'button', class: 'btn small', onclick: () => {
         const c = code.value.trim().toUpperCase();
-        if (!PACK_CODE_RE.test(c)) { status.textContent = 'A pack code looks like 0A40-E21D-61C1-49C6.'; status.className = 'form-status error'; return; }
+        if (!PACK_CODE_RE.test(c)) { status.textContent = 'A pack code looks like 0A40-E21D-61C1-49C6.'; return; }
         pack = { code: c, name: packName.value.trim() };
-        code.value = ''; packName.value = ''; packPanel.hidden = true; status.textContent = '';
-        showChip();
-      } }, 'Attach')));
+        code.value = ''; packName.value = ''; tray.hidden = true; status.textContent = '';
+        showChip(); text.focus();
+      } }, 'Attach')),
+    h('p', { class: 'small muted' }, 'Or use “Send to a player” on any pack in the ', h('a', { href: '/packs' }, 'pack finder'), '.'));
+  const showChip = () => fill(chip, pack ? [h('span', {}, '📦 ', pack.name || 'Training pack', ' · ', h('code', {}, pack.code)), h('button', { type: 'button', class: 'chip-x', 'aria-label': 'Remove pack', onclick: () => { pack = null; showChip(); } }, '×')] : []);
   showChip();
-  const form = h('form', { class: 'composer', onsubmit: async (e) => {
+  const grow = () => { text.style.height = 'auto'; text.style.height = `${Math.min(text.scrollHeight, 140)}px`; };
+  text.addEventListener('input', grow);
+  const sendBtn = h('button', { type: 'submit', class: 'send-btn', 'aria-label': 'Send' }, svgIcon('send'));
+  const form = h('form', { class: 'compose', onsubmit: async (e) => {
     e.preventDefault();
-    if (!text.value.trim() && !pack) { status.textContent = 'Write a message or attach a training pack.'; status.className = 'form-status error'; return; }
-    const btn = form.querySelector('button[type=submit]');
-    btn.disabled = true;
+    if (!text.value.trim() && !pack) return text.focus();
+    sendBtn.disabled = true;
     try {
       await onSend({ text: text.value, pack: pack ? { code: pack.code, name: pack.name || undefined } : undefined });
-      text.value = ''; pack = null; showChip(); status.textContent = '';
+      text.value = ''; pack = null; showChip(); grow(); status.textContent = '';
     } catch (err) {
-      status.textContent = err.message; status.className = 'form-status error';
+      status.textContent = err.message;
     } finally {
-      btn.disabled = false;
+      sendBtn.disabled = false;
+      text.focus();
     }
   } },
-  chip, packPanel, text,
-  h('div', { class: 'composer-actions' },
-    h('button', { type: 'button', class: 'btn ghost small', onclick: () => { packPanel.hidden = !packPanel.hidden; if (!packPanel.hidden) code.focus(); } }, '📦 Attach a pack'),
-    h('button', { type: 'submit', class: 'btn' }, label)),
-  status);
+  tray, chip, status,
+  h('div', { class: 'compose-row' },
+    h('button', { type: 'button', class: 'round-btn', 'aria-label': 'Attach a training pack', title: 'Attach a training pack', onclick: () => { tray.hidden = !tray.hidden; if (!tray.hidden) code.focus(); } }, svgIcon('plus')),
+    h('div', { class: 'compose-field' }, text, sendBtn)));
   // Enter sends, Shift+Enter makes a new line.
   text.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); form.requestSubmit(); } });
+  form.focusText = () => text.focus();
   return form;
 }
 
-// "Report" opens this small form under the button.
-function reportForm(username, { hasChat = false, onDone } = {}) {
+// "Report" opens this small form.
+function reportForm(username, { hasChat = false } = {}) {
   const status = h('p', { class: 'form-status', role: 'status' });
-  const form = h('form', { class: 'report-form settings-card', onsubmit: async (e) => {
+  const form = h('form', { class: 'report-form', onsubmit: async (e) => {
     e.preventDefault();
     const fd = new FormData(form);
     try {
       const r = await api('/reports', { method: 'POST', body: { username, reason: fd.get('reason'), details: fd.get('details'), includeMessages: fd.get('includeMessages') === 'on' } });
       fill(form, h('p', { class: 'form-status ok' }, r.message));
-      if (onDone) onDone();
     } catch (err) {
       status.textContent = err.message; status.className = 'form-status error';
     }
   } },
-  h('h2', {}, `Report ${username}`),
+  h('strong', {}, `Report ${username}`),
   h('label', {}, 'What happened?', h('select', { name: 'reason', required: true }, Object.entries(REPORT_REASONS).map(([v, l]) => h('option', { value: v }, l)))),
   h('label', {}, 'Anything else (optional)', h('textarea', { name: 'details', rows: 3, maxlength: 1000 })),
-  hasChat ? h('label', { class: 'check-row' }, h('input', { type: 'checkbox', name: 'includeMessages', checked: true }), 'Include our latest messages, so the site owner can see what was said') : null,
+  hasChat ? h('label', { class: 'check-row' }, h('input', { type: 'checkbox', name: 'includeMessages', checked: true }), 'Include our latest messages') : null,
   h('button', { class: 'btn', type: 'submit' }, 'Send report'),
   status);
   return form;
 }
 
-function safetyButtons(username, { blocked, hasChat, after }) {
-  const slot = h('div', { class: 'report-slot' });
-  const blockBtn = h('button', { type: 'button', class: 'btn ghost small', onclick: async () => {
-    if (!blocked && !confirm(`Block ${username}? Neither of you will be able to message the other.`)) return;
-    await api(`/users/me/blocks/${enc(username)}`, { method: blocked ? 'DELETE' : 'PUT' });
-    if (after) after(); else route();
-  } }, blocked ? 'Unblock' : 'Block');
-  const reportBtn = h('button', { type: 'button', class: 'btn ghost small', onclick: () => { fill(slot, slot.childElementCount ? [] : reportForm(username, { hasChat })); } }, 'Report');
-  return [h('div', { class: 'safety-row' }, blockBtn, reportBtn), slot];
+// Rows in the side panel of a chat (block, report, …).
+function sheetButton(label, onclick, danger = false) {
+  return h('button', { type: 'button', class: `sheet-row${danger ? ' danger' : ''}`, onclick }, label);
+}
+async function toggleBlock(username, blocked) {
+  if (!blocked && !confirm(`Block ${username}? You won’t be able to message each other, and you’ll stop being friends.`)) return false;
+  await api(`/users/me/blocks/${enc(username)}`, { method: blocked ? 'DELETE' : 'PUT' });
+  return true;
 }
 
+// A friend button that follows the friendship: Add friend → Requested → Accept → Friends.
+function friendButton(username, state, after) {
+  const labels = { null: '+ Add friend', 'request-sent': 'Requested', 'request-received': 'Accept', friends: 'Friends ✓' };
+  const btn = h('button', { type: 'button', class: `btn small${state === 'friends' || state === 'request-sent' ? ' ghost' : ''}` }, labels[state ?? null]);
+  btn.addEventListener('click', async () => {
+    btn.disabled = true;
+    try {
+      if (state === 'friends' || state === 'request-sent') {
+        if (!confirm(state === 'friends' ? `Remove ${username} from your friends?` : 'Take back your friend request?')) return;
+        await api(`/users/me/friends/${enc(username)}`, { method: 'DELETE' });
+      } else {
+        await api(`/users/me/friends/${enc(username)}`, { method: 'PUT' });
+      }
+      await refreshMe();
+      if (after) after(); else route();
+    } catch (err) {
+      alert(err.message);
+    } finally {
+      btn.disabled = false;
+    }
+  });
+  return btn;
+}
+
+// A chat fills the window below the site header (whose height changes with the window).
+function fitChat() {
+  const screen = app.querySelector('.chat-screen');
+  if (!screen) return;
+  const top = document.querySelector('.topbar')?.offsetHeight || 64;
+  screen.style.height = `${window.innerHeight - top}px`;
+}
+window.addEventListener('resize', fitChat);
+
+// ---------- /messages ----------
 async function messagesView() {
   if (!me.user) return needLogin(here());
-  const params = new URLSearchParams(location.search);
-  const sharePack = params.get('pack') && PACK_CODE_RE.test(params.get('pack')) ? { code: params.get('pack'), name: params.get('packName') || '' } : null;
-  const [{ conversations }, { blocked }] = await Promise.all([api('/users/me/conversations'), api('/users/me/blocks')]);
+  const { conversations } = await api('/users/me/conversations');
   const requests = conversations.filter((c) => c.status === 'request-received');
   const chats = conversations.filter((c) => c.status !== 'request-received');
-
+  const title = (c) => (c.kind === 'group' ? c.name : c.with);
+  const preview = (c) => {
+    if (c.status === 'request-sent') return 'Request sent · waiting for them to accept';
+    if (!c.last) return '';
+    const who = c.last.system ? '' : isMe(c.last.from) ? 'You: ' : c.kind === 'group' ? `${c.last.from}: ` : '';
+    return `${who}${c.last.text || ''}${c.last.pack ? `${c.last.text ? ' ' : ''}📦 Training pack` : ''}`;
+  };
   const row = (c) => h('li', {},
-    h('a', { class: `convo${c.unread && c.status !== 'request-sent' ? ' unread' : ''}`, href: `/messages/${enc(c.with)}` },
-      avatar(c.with),
-      h('span', { class: 'convo-main' },
-        h('strong', {}, c.with),
-        h('span', { class: 'muted small convo-last' },
-          c.status === 'request-sent' ? 'Request sent · waiting for them to accept' : '',
-          c.status !== 'request-sent' && c.last ? `${c.last.from === me.user.username ? 'You: ' : ''}${c.last.text || ''}${c.last.pack ? `${c.last.text ? ' · ' : ''}📦 ${c.last.pack}` : ''}` : '')),
-      h('span', { class: 'convo-side' },
-        c.last ? h('time', { class: 'muted small', datetime: c.last.at }, whenText(c.last.at)) : null,
-        c.unread && c.status !== 'request-sent' ? h('span', { class: 'unread-dot', 'aria-label': `${c.unread} unread` }, String(c.unread)) : null)));
+    h('a', { class: `thread${c.unread && c.status !== 'request-sent' ? ' unread' : ''}`, href: c.page },
+      c.unread && c.status !== 'request-sent' ? h('span', { class: 'unread-dot', 'aria-label': 'Unread' }) : h('span', { class: 'unread-space' }),
+      c.kind === 'group' ? groupAvatar(c.members) : avatar(c.with),
+      h('span', { class: 'thread-main' },
+        h('span', { class: 'thread-top' }, h('strong', { class: 'thread-name' }, title(c)), c.last ? h('time', { datetime: c.last.at }, whenText(c.last.at)) : null),
+        h('span', { class: 'thread-preview' }, preview(c)))));
 
-  const to = h('input', { name: 'to', required: true, minlength: 3, maxlength: 24, pattern: '[A-Za-z0-9_\\-]+', placeholder: 'Their RL Reps username', autocomplete: 'off', 'aria-label': 'Username' });
-  const newChat = h('section', { class: 'settings-card new-message' },
-    h('h2', {}, sharePack ? 'Send this training pack to a player' : 'New message'),
-    h('p', { class: 'muted small' }, 'Your first message is a request: they choose whether to accept it before you can chat.'),
-    h('label', {}, 'To', to),
-    composer(async (msg) => {
-      const name = to.value.trim();
-      if (!name) throw new Error('Type their username.');
-      try {
-        await api('/users/me/conversations', { method: 'POST', body: { to: name, ...msg } });
-      } catch (err) {
-        if (err.status !== 409) throw err;
-        await api(`/users/me/conversations/${enc(name)}/messages`, { method: 'POST', body: msg }); // already chatting: just send it
-      }
-      navigate(`/messages/${enc(name)}`);
-    }, { pack: sharePack }));
-
+  const reqList = h('ul', { class: 'threads' }, requests.map(row));
   render(
-    h('div', { class: 'messages-page' },
-      h('h1', {}, 'Messages'),
-      h('p', { class: 'muted' }, 'Chat with other players and send each other training packs. ',
-        me.user.discord ? 'Your Discord is shown on your profile.' : null,
-        !me.user.discord && me.user.discordAvailable ? [h('a', { href: '/account#discord' }, 'Connect your Discord'), ' so people know who you are.'] : null),
-      sharePack ? newChat : null,
-      requests.length ? h('section', {}, h('h2', { class: 'section-title' }, `Message requests (${requests.length})`), h('ul', { class: 'convo-list' }, requests.map(row))) : null,
-      h('section', {}, h('h2', { class: 'section-title' }, 'Chats'),
-        chats.length ? h('ul', { class: 'convo-list' }, chats.map(row)) : h('p', { class: 'muted' }, 'No chats yet. Start one below: all you need is their RL Reps username.')),
-      sharePack ? null : newChat,
-      blocked.length ? h('details', { class: 'blocked-list' }, h('summary', {}, `Blocked players (${blocked.length})`),
-        h('ul', {}, blocked.map((b) => h('li', {}, b.username, ' ', h('button', { type: 'button', class: 'btn ghost small', onclick: async () => { await api(`/users/me/blocks/${enc(b.username)}`, { method: 'DELETE' }); route(); } }, 'Unblock'))))) : null));
-  if (sharePack) to.focus();
+    h('div', { class: 'msg-home' },
+      h('header', { class: 'msg-home-head' },
+        h('h1', {}, 'Messages'),
+        h('div', { class: 'msg-home-actions' },
+          h('a', { class: 'icon-btn', href: '/friends', title: 'Friends', 'aria-label': 'Friends' }, svgIcon('people'), me.friendRequests ? h('span', { class: 'nav-badge' }, String(me.friendRequests)) : null),
+          h('a', { class: 'icon-btn accent', href: '/messages/new', title: 'New message', 'aria-label': 'New message' }, svgIcon('compose')))),
+      requests.length ? h('details', { class: 'requests', open: true },
+        h('summary', {}, `Message requests (${requests.length})`, h('span', { class: 'muted small' }, ' · from players who aren’t your friends')), reqList) : null,
+      chats.length ? h('ul', { class: 'threads' }, chats.map(row))
+        : h('div', { class: 'empty-chats' },
+          h('p', {}, 'No chats yet.'),
+          h('p', { class: 'muted' }, 'Add friends to chat straight away or start a group, or message any player by their username.'),
+          h('div', { class: 'row' }, h('a', { class: 'btn', href: '/messages/new' }, 'New message'), h('a', { class: 'btn ghost', href: '/friends' }, 'Find friends')))));
 }
 
-async function chatView(name) {
+// ---------- /messages/new ----------
+// Pick friends as chips (one = a chat, two or more = a group), or type any username.
+async function newMessageView() {
   if (!me.user) return needLogin(here());
-  let data;
-  try {
-    data = await api(`/users/me/conversations/${enc(name)}`);
-  } catch (err) {
-    if (err.status !== 404) throw err;
-    return navigate(`/u/${enc(name)}`); // no chat yet: their profile has "Send a message"
-  }
-  const other = data.with;
-  setPage(`Messages with ${other.username}`);
-  const list = h('ol', { class: 'msg-list', 'aria-live': 'polite' }, data.messages.map(messageBubble));
-  let last = data.messages.at(-1)?.createdAt || '';
-  const scrollDown = () => { list.scrollTop = list.scrollHeight; };
-  const add = (msgs) => { for (const m of msgs) { list.append(messageBubble(m)); last = m.createdAt; } if (msgs.length) scrollDown(); };
-  const status = data.conversation.status;
+  const params = new URLSearchParams(location.search);
+  const sharePack = PACK_CODE_RE.test(params.get('pack') || '') ? { code: params.get('pack'), name: params.get('packName') || '' } : null;
+  const { friends } = await api('/users/me/friends');
+  const picked = params.get('to') ? [params.get('to')] : [];
+  const chips = h('span', { class: 'to-chips' });
+  const toInput = h('input', { class: 'to-input', placeholder: picked.length ? '' : 'Name', autocomplete: 'off', 'aria-label': 'To' });
+  const groupName = h('input', { class: 'group-name-input', maxlength: 40, placeholder: 'Group name (optional)', 'aria-label': 'Group name' });
+  const groupRow = h('div', { class: 'to-row', hidden: true }, h('span', { class: 'to-label' }, 'Name:'), groupName);
+  const list = h('ul', { class: 'pick-list' });
+  const hint = h('p', { class: 'small muted pick-hint' });
+  const drawPicked = () => {
+    fill(chips, picked.map((n) => h('span', { class: 'to-chip' }, n, h('button', { type: 'button', class: 'chip-x', 'aria-label': `Remove ${n}`, onclick: () => { picked.splice(picked.indexOf(n), 1); drawPicked(); drawList(); } }, '×'))));
+    groupRow.hidden = picked.length < 2;
+    hint.textContent = picked.length >= 2 ? `Group chat with ${picked.length} friends.` : picked.length === 1 ? '' : friends.length ? 'Pick a friend, or two or more for a group chat. You can also type any player’s username.' : 'Type a player’s username. Add friends to start group chats.';
+  };
+  const drawList = () => {
+    const q = toInput.value.trim().toLowerCase();
+    const options = friends.filter((f) => !picked.some((p) => sameName(p, f.username)) && (!q || f.username.toLowerCase().includes(q) || (f.discord && f.discord.username.toLowerCase().includes(q))));
+    fill(list, options.map((f) => h('li', {}, h('button', { type: 'button', class: 'pick', onclick: () => { picked.push(f.username); toInput.value = ''; drawPicked(); drawList(); toInput.focus(); } },
+      avatar(f.username), h('span', {}, h('strong', {}, f.username), f.discord ? h('span', { class: 'small muted' }, ` · ${f.discord.username}`) : null)))));
+  };
+  toInput.addEventListener('input', drawList);
+  toInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Backspace' && !toInput.value && picked.length) { picked.pop(); drawPicked(); drawList(); }
+    if (e.key === 'Enter') { e.preventDefault(); bar.focusText(); }
+  });
+  drawPicked();
+  drawList();
 
-  let bottom;
-  if (data.youBlocked) {
-    bottom = h('p', { class: 'muted chat-note' }, `You blocked ${other.username}. Unblock them to chat again.`);
-  } else if (status === 'request-received') {
-    bottom = h('div', { class: 'chat-note request-box' },
-      h('p', {}, h('strong', {}, other.username), ' wants to message you. Accept to reply. They won’t know if you decline.'),
-      h('div', { class: 'row' },
-        h('button', { class: 'btn', onclick: async () => { await api(`/users/me/conversations/${enc(other.username)}`, { method: 'PATCH', body: { status: 'accepted' } }); refreshMe(); route(); } }, 'Accept'),
-        h('button', { class: 'btn ghost', onclick: async () => { await api(`/users/me/conversations/${enc(other.username)}`, { method: 'DELETE' }); refreshMe(); navigate('/messages'); } }, 'Decline')));
-  } else if (status === 'request-sent') {
-    bottom = h('div', { class: 'chat-note' },
-      h('p', { class: 'muted' }, `Request sent. You can send more once ${other.username} accepts.`),
-      h('button', { class: 'btn ghost small', onclick: async () => { if (!confirm('Take back your message request?')) return; await api(`/users/me/conversations/${enc(other.username)}`, { method: 'DELETE' }); navigate('/messages'); } }, 'Take it back'));
-  } else {
-    bottom = composer(async (msg) => {
-      const m = await api(`/users/me/conversations/${enc(other.username)}/messages`, { method: 'POST', body: msg });
-      add([m]);
-    });
-  }
+  const bar = composeBar(async (msg) => {
+    const typed = toInput.value.trim();
+    const names = [...picked];
+    if (typed && !names.some((n) => sameName(n, typed))) names.push(typed);
+    if (!names.length) throw new Error('Pick a friend or type a username.');
+    if (names.length >= 2) {
+      const notFriends = names.filter((n) => !friends.some((f) => sameName(f.username, n)));
+      if (notFriends.length) throw new Error(`Group chats are for friends. Add ${notFriends.join(', ')} as a friend first.`);
+      const r = await api('/users/me/groups', { method: 'POST', body: { name: groupName.value, members: names, ...msg } });
+      return navigate(r.conversation.page);
+    }
+    try {
+      await api('/users/me/conversations', { method: 'POST', body: { to: names[0], ...msg } });
+    } catch (err) {
+      if (err.status !== 409) throw err;
+      await api(`/users/me/conversations/${enc(names[0])}/messages`, { method: 'POST', body: msg }); // already chatting
+    }
+    navigate(`/messages/${enc(names[0])}`);
+  }, { pack: sharePack, placeholder: 'Message' });
 
   render(
-    h('div', { class: 'chat-page' },
-      h('a', { href: '/messages', class: 'back' }, '← Messages'),
-      h('header', { class: 'chat-head' },
-        avatar(other.username),
-        h('div', {}, h('h1', {}, h('a', { href: `/u/${enc(other.username)}` }, other.username)), discordBadge(other.discord) || h('span', { class: 'muted small' }, 'No Discord connected')),
-        h('div', { class: 'chat-head-actions' }, ...safetyButtons(other.username, { blocked: data.youBlocked, hasChat: true }))),
-      list,
+    h('div', { class: 'chat-screen' },
+      h('header', { class: 'chat-bar' },
+        h('a', { class: 'icon-btn', href: '/messages', 'aria-label': 'Back to messages' }, svgIcon('back')),
+        h('strong', { class: 'chat-bar-title' }, sharePack ? 'Send a training pack' : 'New message'),
+        h('span', { class: 'icon-btn-space' })),
+      h('div', { class: 'to-box' }, h('div', { class: 'to-row' }, h('span', { class: 'to-label' }, 'To:'), chips, toInput), groupRow),
+      h('div', { class: 'chat-scroll' }, hint, list),
+      bar));
+  document.body.classList.add('in-chat');
+  fitChat();
+  toInput.focus();
+}
+
+// ---------- one chat (direct or group) ----------
+async function chatScreen({ load, send, poll, title, avatarEl, subtitle, banner, panel, canSend }) {
+  const data = await load();
+  const view = messageList(data.isGroup);
+  view.add(data.messages);
+  const scroll = h('div', { class: 'chat-scroll' }, view.list);
+  const down = () => { scroll.scrollTop = scroll.scrollHeight; };
+  const side = h('aside', { class: 'chat-panel-sheet', hidden: true });
+  const toggleInfo = () => {
+    side.hidden = !side.hidden;
+    if (!side.hidden) fill(side, panel(data));
+  };
+  const bottom = canSend(data)
+    ? composeBar(async (msg) => { const m = await send(msg); view.add([m]); down(); })
+    : null;
+  render(
+    h('div', { class: 'chat-screen' },
+      h('header', { class: 'chat-bar' },
+        h('a', { class: 'icon-btn', href: '/messages', 'aria-label': 'Back to messages' }, svgIcon('back')),
+        h('button', { type: 'button', class: 'chat-bar-who', onclick: toggleInfo, 'aria-label': 'Chat details' },
+          avatarEl(data), h('span', { class: 'chat-bar-text' }, h('strong', {}, title(data)), subtitle(data))),
+        h('button', { type: 'button', class: 'icon-btn', onclick: toggleInfo, 'aria-label': 'Chat details', title: 'Details' }, svgIcon('info'))),
+      side,
+      scroll,
+      banner(data),
       bottom));
-  scrollDown();
+  document.body.classList.add('in-chat');
+  fitChat();
+  down();
+  requestAnimationFrame(down);
+  if (bottom && matchMedia('(pointer: fine)').matches) bottom.focusText(); // not on phones: the keyboard would jump up
   refreshMe(); // the unread badge in the header drops
 
-  // Check for new messages every 5 seconds while the chat is open and visible.
   stopChatTimer();
-  if (status !== 'accepted' || data.youBlocked) return;
+  if (!poll || !canSend(data)) return;
   const path = location.pathname;
   chatTimer = setInterval(async () => {
     if (location.pathname !== path) return stopChatTimer();
     if (document.hidden) return;
     try {
-      const r = await api(`/users/me/conversations/${enc(other.username)}?after=${enc(last)}`);
-      add(r.messages.filter((m) => m.createdAt > last));
+      const fresh = (await poll(view.last())).filter((m) => m.createdAt > view.last());
+      if (fresh.length) {
+        const atBottom = scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight < 80;
+        view.add(fresh);
+        if (atBottom) down();
+      }
     } catch { /* try again next time */ }
-  }, 5000);
+  }, 4000);
 }
 
+async function chatView(name) {
+  if (!me.user) return needLogin(here());
+  const url = `/users/me/conversations/${enc(name)}`;
+  let first;
+  try {
+    first = await api(url);
+  } catch (err) {
+    if (err.status !== 404) throw err;
+    return navigate(`/u/${enc(name)}`); // no chat yet: their profile has a message box
+  }
+  setPage(`Messages with ${first.with.username}`);
+  const status = first.conversation.status;
+  return chatScreen({
+    load: async () => ({ ...first, isGroup: false }),
+    send: (msg) => api(`${url}/messages`, { method: 'POST', body: msg }),
+    poll: async (after) => (await api(`${url}?after=${enc(after)}`)).messages,
+    title: (d) => d.with.username,
+    avatarEl: (d) => avatar(d.with.username, 'small'),
+    subtitle: (d) => (d.with.discord ? h('span', { class: 'chat-bar-sub' }, discordBadge(d.with.discord)) : null),
+    canSend: (d) => d.conversation.status === 'accepted' && !d.youBlocked,
+    banner: (d) => {
+      const other = d.with.username;
+      if (d.youBlocked) return h('div', { class: 'chat-banner' }, h('p', {}, `You blocked ${other}.`), h('button', { class: 'btn small ghost', onclick: async () => { await toggleBlock(other, true); route(); } }, 'Unblock'));
+      if (status === 'request-received') {
+        return h('div', { class: 'chat-banner request' },
+          h('p', {}, h('strong', {}, other), ' wants to message you. They won’t know if you decline.'),
+          h('div', { class: 'row' },
+            h('button', { class: 'btn', onclick: async () => { await api(url, { method: 'PATCH', body: { status: 'accepted' } }); await refreshMe(); route(); } }, 'Accept'),
+            h('button', { class: 'btn ghost', onclick: async () => { await api(url, { method: 'DELETE' }); await refreshMe(); navigate('/messages'); } }, 'Decline'),
+            h('button', { class: 'btn ghost', onclick: async () => { if (await toggleBlock(other, false)) { await api(url, { method: 'DELETE' }).catch(() => {}); navigate('/messages'); } } }, 'Block')));
+      }
+      if (status === 'request-sent') {
+        return h('div', { class: 'chat-banner' },
+          h('p', { class: 'muted' }, `Request sent. You can send more once ${other} accepts.`),
+          h('button', { class: 'btn ghost small', onclick: async () => { if (!confirm('Take back your message request?')) return; await api(url, { method: 'DELETE' }); navigate('/messages'); } }, 'Take it back'));
+      }
+      return null;
+    },
+    panel: (d) => {
+      const other = d.with.username;
+      const reportSlot = h('div', {});
+      return [
+        h('div', { class: 'sheet-head' }, avatar(other, 'big'), h('strong', {}, other), discordBadge(d.with.discord),
+          h('a', { class: 'small', href: `/u/${enc(other)}` }, 'View profile')),
+        sheetButton(d.youBlocked ? `Unblock ${other}` : `Block ${other}`, async () => { if (await toggleBlock(other, d.youBlocked)) route(); }, !d.youBlocked),
+        sheetButton(`Report ${other}`, () => fill(reportSlot, reportSlot.childElementCount ? [] : reportForm(other, { hasChat: true })), true),
+        reportSlot,
+      ];
+    },
+  });
+}
+
+async function groupView(id) {
+  if (!me.user) return needLogin(here());
+  const url = `/users/me/groups/${enc(id)}`;
+  const first = await api(url);
+  setPage(first.conversation.name);
+  return chatScreen({
+    load: async () => ({ ...first, isGroup: true }),
+    send: (msg) => api(`${url}/messages`, { method: 'POST', body: msg }),
+    poll: async (after) => (await api(`${url}?after=${enc(after)}`)).messages,
+    title: (d) => d.conversation.name,
+    avatarEl: (d) => groupAvatar(d.conversation.members, 'small'),
+    subtitle: (d) => h('span', { class: 'chat-bar-sub' }, `${d.members.length} players`),
+    canSend: () => true,
+    banner: () => null,
+    panel: (d) => {
+      const mineToRemove = sameName(d.conversation.createdBy, me.user.username);
+      const nameInput = h('input', { value: d.conversation.name, maxlength: 40, 'aria-label': 'Group name' });
+      const addSlot = h('div', {});
+      return [
+        h('div', { class: 'sheet-head' }, groupAvatar(d.conversation.members, 'big'),
+          h('form', { class: 'rename', onsubmit: async (e) => { e.preventDefault(); await api(url, { method: 'PATCH', body: { name: nameInput.value } }); route(); } },
+            nameInput, h('button', { class: 'btn small', type: 'submit' }, 'Rename'))),
+        h('p', { class: 'sheet-label' }, `${d.members.length} players`),
+        h('ul', { class: 'sheet-members' }, d.members.map((m) => h('li', {},
+          avatar(m.username, 'small'), h('a', { href: `/u/${enc(m.username)}` }, isMe(m.username) ? `${m.username} (you)` : m.username),
+          m.discord ? h('span', { class: 'small muted' }, m.discord.username) : null,
+          mineToRemove && !isMe(m.username) ? h('button', { type: 'button', class: 'link-btn danger', onclick: async () => { if (!confirm(`Remove ${m.username} from the group?`)) return; await api(url, { method: 'PATCH', body: { remove: [m.username] } }); route(); } }, 'Remove') : null))),
+        sheetButton('+ Add friends', async () => {
+          if (addSlot.childElementCount) return fill(addSlot);
+          const { friends } = await api('/users/me/friends');
+          const can = friends.filter((f) => !d.members.some((m) => sameName(m.username, f.username)));
+          fill(addSlot, can.length
+            ? h('ul', { class: 'sheet-members' }, can.map((f) => h('li', {}, avatar(f.username, 'small'), h('span', {}, f.username),
+              h('button', { type: 'button', class: 'btn small', onclick: async () => { try { await api(url, { method: 'PATCH', body: { add: [f.username] } }); route(); } catch (err) { alert(err.message); } } }, 'Add'))))
+            : h('p', { class: 'small muted' }, 'All your friends are already here. ', h('a', { href: '/friends' }, 'Find more friends'), '.'));
+        }),
+        addSlot,
+        sheetButton('Leave group', async () => { if (!confirm('Leave this group chat?')) return; await api(url, { method: 'DELETE' }); navigate('/messages'); }, true),
+      ];
+    },
+  });
+}
+
+// ---------- /friends ----------
+async function friendsView() {
+  if (!me.user) return needLogin(here());
+  const data = await api('/users/me/friends');
+  const results = h('div', { class: 'search-results-people' });
+  const q = h('input', { type: 'search', class: 'friend-search', placeholder: 'Exact RL Reps or Discord username', autocomplete: 'off', 'aria-label': 'Find a player' });
+  const personRow = (p, actions) => h('li', { class: 'person' },
+    avatar(p.username),
+    h('span', { class: 'person-main' }, h('a', { href: `/u/${enc(p.username)}` }, h('strong', {}, p.username)), p.discord ? discordBadge(p.discord) : null),
+    h('span', { class: 'person-actions' }, actions));
+  const search = h('form', { class: 'friend-find', onsubmit: async (e) => {
+    e.preventDefault();
+    try {
+      const r = await api(`/players?q=${enc(q.value.trim())}`);
+      fill(results, r.players.length
+        ? h('ul', { class: 'people' }, r.players.map((p) => personRow(p, p.you ? h('span', { class: 'muted small' }, 'That’s you') : [
+          friendButton(p.username, p.friendship),
+          h('a', { class: 'btn small ghost', href: p.conversation ? `/messages/${enc(p.username)}` : `/u/${enc(p.username)}` }, 'Message')])))
+        : h('p', { class: 'muted' }, `No player called “${r.query}”. Check the spelling: it has to be their exact RL Reps or Discord username.`));
+    } catch (err) {
+      fill(results, h('p', { class: 'form-status error' }, err.message));
+    }
+  } }, q, h('button', { class: 'btn', type: 'submit' }, 'Find'));
+
+  const section = (title, items) => (items.length ? h('section', { class: 'friends-section' }, h('h2', {}, title), h('ul', { class: 'people' }, items)) : null);
+  render(
+    h('div', { class: 'friends-page' },
+      h('header', { class: 'msg-home-head' }, h('h1', {}, 'Friends'), h('a', { class: 'icon-btn', href: '/messages', title: 'Messages', 'aria-label': 'Messages' }, svgIcon('compose'))),
+      h('section', { class: 'friends-section' }, h('h2', {}, 'Find a player'), search, results),
+      section(`Friend requests (${data.incoming.length})`, data.incoming.map((p) => personRow(p, [friendButton(p.username, 'request-received'),
+        h('button', { type: 'button', class: 'btn small ghost', onclick: async () => { await api(`/users/me/friends/${enc(p.username)}`, { method: 'DELETE' }); await refreshMe(); route(); } }, 'Decline')]))),
+      h('section', { class: 'friends-section' }, h('h2', {}, `Your friends (${data.friends.length})`),
+        data.friends.length
+          ? h('ul', { class: 'people' }, data.friends.map((p) => personRow(p, [h('a', { class: 'btn small', href: `/messages/${enc(p.username)}`, onclick: async (e) => {
+            // No chat yet: open the new-message screen with them picked.
+            e.preventDefault();
+            try { await api(`/users/me/conversations/${enc(p.username)}`); navigate(`/messages/${enc(p.username)}`); } catch { navigate(`/messages/new?to=${enc(p.username)}`); }
+          } }, 'Message'), friendButton(p.username, 'friends')])))
+          : h('p', { class: 'muted' }, 'No friends yet. Find players above by their username, or add people you’ve chatted with.')),
+      section('Requests you sent', data.outgoing.map((p) => personRow(p, friendButton(p.username, 'request-sent')))),
+      section('People you’ve chatted with', data.suggestions.map((p) => personRow(p, friendButton(p.username, null))))));
+}
+
+// ---------- /u/:name ----------
 async function profileView(name) {
   const p = await api(`/users/${enc(name)}`);
   setPage(`${p.username} on RL Reps`);
-  const mine = me.user && me.user.username.toLowerCase() === p.username.toLowerCase();
+  const mine = isMe(p.username);
   let action = null;
   if (!me.user) {
-    action = h('p', { class: 'muted' }, h('a', { href: '/login', onclick: () => sessionStorage.setItem('rlreps_after_login', here()) }, 'Log in'), ' to message this player.');
+    action = h('p', { class: 'muted' }, h('a', { href: '/login', onclick: () => sessionStorage.setItem('rlreps_after_login', here()) }, 'Log in'), ' to add or message this player.');
   } else if (mine) {
     action = h('p', { class: 'muted' }, 'This is your profile. ', !p.discord && me.user.discordAvailable ? [h('a', { href: '/account#discord' }, 'Connect your Discord'), ' so people know who you are.'] : null);
   } else if (p.youBlocked) {
-    action = h('p', { class: 'muted' }, 'You blocked this player.');
-  } else if (p.conversation) {
-    action = h('a', { class: 'btn', href: `/messages/${enc(p.username)}` }, 'Open your chat');
+    action = h('div', { class: 'row' }, h('p', { class: 'muted' }, 'You blocked this player.'), h('button', { class: 'btn small ghost', onclick: async () => { await toggleBlock(p.username, true); route(); } }, 'Unblock'));
   } else {
-    action = h('div', { class: 'settings-card' }, h('h2', {}, `Message ${p.username}`),
-      h('p', { class: 'muted small' }, 'Your first message is a request: they choose whether to accept it.'),
-      composer(async (msg) => {
-        await api('/users/me/conversations', { method: 'POST', body: { to: p.username, ...msg } });
-        navigate(`/messages/${enc(p.username)}`);
-      }, { label: 'Send request' }));
+    const msgBox = h('div', { class: 'profile-compose', hidden: Boolean(p.conversation) });
+    if (!p.conversation) {
+      msgBox.append(
+        p.friendship === 'friends' ? null : h('p', { class: 'small muted' }, 'You’re not friends yet, so your first message is a request they can accept.'),
+        composeBar(async (msg) => {
+          await api('/users/me/conversations', { method: 'POST', body: { to: p.username, ...msg } });
+          navigate(`/messages/${enc(p.username)}`);
+        }, { placeholder: `Message ${p.username}` }));
+    }
+    action = h('div', { class: 'profile-actions' },
+      h('div', { class: 'row' },
+        friendButton(p.username, p.friendship),
+        p.conversation ? h('a', { class: 'btn small ghost', href: `/messages/${enc(p.username)}` }, 'Open chat') : null),
+      msgBox);
   }
+  const reportSlot = h('div', {});
   render(
     h('div', { class: 'profile-page' },
       h('header', { class: 'profile-head' },
-        h('span', { class: 'avatar big', 'aria-hidden': 'true' }, p.username.slice(0, 2).toUpperCase()),
+        avatar(p.username, 'big'),
         h('div', {},
           h('h1', {}, p.username),
-          discordBadge(p.discord) || h('p', { class: 'muted small' }, 'No Discord connected'),
+          p.discord ? h('p', {}, 'Discord: ', discordBadge(p.discord)) : h('p', { class: 'muted small' }, 'No Discord connected'),
           p.memberSince ? h('p', { class: 'muted small' }, `Member since ${new Date(`${p.memberSince}T12:00:00`).toLocaleDateString([], { month: 'long', year: 'numeric' })}`) : null)),
       action,
-      me.user && !mine ? safetyButtons(p.username, { blocked: p.youBlocked, hasChat: Boolean(p.conversation) }) : null));
+      me.user && !mine ? h('div', { class: 'safety-row' },
+        h('button', { type: 'button', class: 'link-btn', onclick: async () => { if (await toggleBlock(p.username, p.youBlocked)) route(); } }, p.youBlocked ? 'Unblock' : 'Block'),
+        h('button', { type: 'button', class: 'link-btn', onclick: () => fill(reportSlot, reportSlot.childElementCount ? [] : reportForm(p.username, { hasChat: Boolean(p.conversation) })) }, 'Report')) : null,
+      reportSlot));
 }
 
 // Account page: connect or disconnect Discord (verified by signing in with Discord).
@@ -1648,11 +1933,11 @@ app.addEventListener('click', (e) => {
   const btn = e.target.closest('button.send-pack');
   if (!btn) return;
   const q = new URLSearchParams({ pack: btn.dataset.code, packName: btn.dataset.name || '' });
-  navigate(`/messages?${q}`);
+  navigate(`/messages/new?${q}`);
 });
 
 // ---------- router ----------
-const PAGE_TITLES = { messages: 'Messages', u: 'Player profile', packs: 'Rocket League Training Pack Codes by Skill', create: 'Make your own course', made: 'Member-made course', login: 'Log in', register: 'Sign up', account: 'Account settings', 'forgot-password': 'Forgot password', 'reset-password': 'Choose a new password', advertise: 'Advertise on RL Reps', founder: 'Blain College, Founder of RL Reps', course: 'Course' };
+const PAGE_TITLES = { messages: 'Messages', friends: 'Friends', u: 'Player profile', packs: 'Rocket League Training Pack Codes by Skill', create: 'Make your own course', made: 'Member-made course', login: 'Log in', register: 'Sign up', account: 'Account settings', 'forgot-password': 'Forgot password', 'reset-password': 'Choose a new password', advertise: 'Advertise on RL Reps', founder: 'Blain College, Founder of RL Reps', course: 'Course' };
 // The first page comes ready-made from the server (lib/pages.js). If the API
 // can't be reached at all on that first load, keep that page instead of an
 // error: search engines obey robots.txt's "Disallow: /api/", so their API calls
@@ -1668,6 +1953,7 @@ async function route() {
   setPage(PAGE_TITLES[parts[0]] || null);
   if (parts[0] !== 'create' || !parts[1]) editorDirty = false;
   stopChatTimer();
+  document.body.classList.remove('in-chat');
   try {
     // Every account needs an email (for password resets). Accounts made before
     // emails were required must add one before using the site.
@@ -1680,7 +1966,10 @@ async function route() {
     if (parts[0] === 'advertise') return advertiseView();
     if (parts[0] === 'founder') return await founderView();
     if (parts[0] === 'packs') return await packsView();
+    if (parts[0] === 'messages' && parts[1] === 'new') return await newMessageView();
+    if (parts[0] === 'messages' && parts[1] === 'g' && parts[2]) return await groupView(parts[2]);
     if (parts[0] === 'messages' && parts[1]) return await chatView(parts[1]);
+    if (parts[0] === 'friends') return await friendsView();
     if (parts[0] === 'messages') return await messagesView();
     if (parts[0] === 'u' && parts[1]) return await profileView(parts[1]);
     if (parts[0] === 'create' && parts[1]) return await courseEditorView(parts[1]);
@@ -1904,14 +2193,21 @@ refreshMe().catch((err) => { if (err.status != null) throw err; }).then(route, e
 setupChat();
 setupAd();
 
-// Keep the "Messages" badge in the header current (once a minute, while the tab is open).
+// Keep the Messages and Friends badges in the header current (once a minute while the tab is open).
 setInterval(async () => {
   if (!me.user || document.hidden) return;
   try {
-    const { unreadMessages } = await api('/users/me');
-    if (unreadMessages === me.unreadMessages) return;
-    me.unreadMessages = unreadMessages;
-    const link = nav.querySelector('.messages-link');
-    if (link) fill(link, 'Messages', unreadMessages ? h('span', { class: 'nav-badge' }, unreadMessages > 99 ? '99+' : String(unreadMessages)) : null);
+    const { unreadMessages, friendRequests } = await api('/users/me');
+    const badge = (n) => (n ? h('span', { class: 'nav-badge' }, n > 99 ? '99+' : String(n)) : null);
+    if (unreadMessages !== me.unreadMessages) {
+      me.unreadMessages = unreadMessages;
+      const link = nav.querySelector('.messages-link');
+      if (link) fill(link, 'Messages', badge(unreadMessages));
+    }
+    if (friendRequests !== me.friendRequests) {
+      me.friendRequests = friendRequests;
+      const link = nav.querySelector('.friends-link');
+      if (link) fill(link, 'Friends', badge(friendRequests));
+    }
   } catch { /* signed out or offline: try again later */ }
 }, 60000);
