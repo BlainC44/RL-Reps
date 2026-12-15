@@ -125,7 +125,6 @@ async function refreshMe() {
     // filter(Boolean): replaceChildren() would render a null entry as the text "null"
     h('a', { class: 'nav-link', href: '/packs' }, 'Pack finder'),
     h('a', { class: 'nav-link', href: '/create' }, 'Make a course'),
-    h('a', { class: 'nav-link', href: '/founder' }, 'Founder'),
     ...(me.user
       ? [
           me.streak && me.streak.days > 0
@@ -2189,25 +2188,93 @@ document.addEventListener('click', (e) => {
 });
 window.addEventListener('popstate', route);
 // API unreachable (no status): carry on signed out; route() keeps the ready-made page.
-refreshMe().catch((err) => { if (err.status != null) throw err; }).then(route, errorView);
+refreshMe().catch((err) => { if (err.status != null) throw err; }).then(route, errorView).then(() => liveCheck());
 setupChat();
 setupAd();
 
-// Keep the Messages and Friends badges in the header current (once a minute while the tab is open).
-setInterval(async () => {
-  if (!me.user || document.hidden) return;
+// ---------- live updates ----------
+// While the tab is open, check GET /users/me/notifications every few seconds (it's
+// small and cheap). When something changes: the header badges update, a pop-up shows
+// new friend requests, and the Friends, Messages and profile pages redraw themselves.
+// Hidden tabs stop checking and check again the moment they're shown.
+const LIVE_EVERY = 4000;
+let liveStamp = null;
+let liveBusy = false;
+const seenRequests = new Set(JSON.parse(sessionStorage.getItem('rlreps_seen_requests') || '[]'));
+const navBadge = (n) => (n ? h('span', { class: 'nav-badge' }, n > 99 ? '99+' : String(n)) : null);
+
+function setBadges(unreadMessages, friendRequests) {
+  if (unreadMessages !== me.unreadMessages) {
+    me.unreadMessages = unreadMessages;
+    const link = nav.querySelector('.messages-link');
+    if (link) fill(link, 'Messages', navBadge(unreadMessages));
+  }
+  if (friendRequests !== me.friendRequests) {
+    me.friendRequests = friendRequests;
+    const link = nav.querySelector('.friends-link');
+    if (link) fill(link, 'Friends', navBadge(friendRequests));
+    const icon = app.querySelector('.msg-home-actions a[href="/friends"]');
+    if (icon) { icon.querySelector('.nav-badge')?.remove(); if (friendRequests) icon.append(navBadge(friendRequests)); }
+  }
+}
+
+// Pop-ups in the bottom corner (new friend requests).
+const toasts = h('div', { class: 'toasts', 'aria-live': 'polite' });
+document.body.append(toasts);
+function friendRequestToast(username) {
+  const t = h('div', { class: 'toast', role: 'status' },
+    avatar(username, 'small'),
+    h('div', { class: 'toast-main' }, h('strong', {}, username), h('span', {}, ' sent you a friend request')),
+    h('div', { class: 'toast-actions' },
+      h('button', { type: 'button', class: 'btn small', onclick: async () => {
+        try { await api(`/users/me/friends/${enc(username)}`, { method: 'PUT' }); fill(t.querySelector('.toast-main'), h('span', {}, 'You and ', h('strong', {}, username), ' are friends now 🎉')); t.querySelector('.toast-actions').remove(); liveCheck(true); setTimeout(() => t.remove(), 3500); } catch (err) { alert(err.message); }
+      } }, 'Accept'),
+      h('a', { class: 'btn small ghost', href: '/friends', onclick: () => t.remove() }, 'View')),
+    h('button', { type: 'button', class: 'toast-x', 'aria-label': 'Close', onclick: () => t.remove() }, '×'));
+  toasts.append(t);
+  setTimeout(() => t.classList.add('in'), 10);
+  setTimeout(() => t.remove(), 20000);
+}
+
+// Is the person typing or in the middle of something on this page? Then don't redraw it.
+function busyOnPage() {
+  const el = document.activeElement;
+  if (el && el.matches('input, textarea, select') && el.value) return true;
+  return [...app.querySelectorAll('input:not([type=checkbox]), textarea')].some((i) => i.value && i.type !== 'hidden' && !i.readOnly && i.defaultValue !== i.value)
+    || Boolean(app.querySelector('.report-form, .chat-panel-sheet:not([hidden])'));
+}
+
+async function liveCheck(force = false) {
+  if (!me.user || liveBusy || (document.hidden && !force)) return;
+  liveBusy = true;
   try {
-    const { unreadMessages, friendRequests } = await api('/users/me');
-    const badge = (n) => (n ? h('span', { class: 'nav-badge' }, n > 99 ? '99+' : String(n)) : null);
-    if (unreadMessages !== me.unreadMessages) {
-      me.unreadMessages = unreadMessages;
-      const link = nav.querySelector('.messages-link');
-      if (link) fill(link, 'Messages', badge(unreadMessages));
+    const n = await api('/users/me/notifications');
+    setBadges(n.unreadMessages, n.friendRequests);
+    // Pop up requests we haven't shown yet (not on the first check after loading,
+    // and not while you're already looking at the Friends page).
+    for (const r of n.incoming) {
+      if (seenRequests.has(r.username + r.at)) continue;
+      seenRequests.add(r.username + r.at);
+      if (liveStamp !== null && location.pathname !== '/friends') friendRequestToast(r.username);
     }
-    if (friendRequests !== me.friendRequests) {
-      me.friendRequests = friendRequests;
-      const link = nav.querySelector('.friends-link');
-      if (link) fill(link, 'Friends', badge(friendRequests));
+    sessionStorage.setItem('rlreps_seen_requests', JSON.stringify([...seenRequests].slice(-50)));
+    const changed = liveStamp !== null && n.stamp !== liveStamp;
+    liveStamp = n.stamp;
+    if (!changed) return;
+    // Redraw the pages that show friends or chats, keeping the scroll position.
+    const page = location.pathname.split('/').filter(Boolean);
+    const redraw = page[0] === 'friends' || (page[0] === 'messages' && !page[1]) || page[0] === 'u';
+    if (redraw && !busyOnPage()) {
+      const y = window.scrollY;
+      await route();
+      window.scrollTo(0, y);
     }
-  } catch { /* signed out or offline: try again later */ }
-}, 60000);
+  } catch (err) {
+    if (err.status === 401) me.user = null; // signed out elsewhere
+  } finally {
+    liveBusy = false;
+  }
+}
+setInterval(liveCheck, LIVE_EVERY);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) liveCheck(); });
+window.addEventListener('focus', () => liveCheck());

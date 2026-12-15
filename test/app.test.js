@@ -1079,7 +1079,14 @@ test('friends: requests, search by username or Discord, friends chat straight aw
     assert.deepEqual(r.body.players.map((p) => [p.username, p.matchedBy]), [['dee_fr', 'discord']]);
 
     // Friend request → accept (by sending one back, or PUT from the other side).
+    const before = (await ben('GET', '/api/v1/users/me/notifications')).body;
+    assert.equal(before.friendRequests, 0);
     r = await amy('PUT', '/api/v1/users/me/friends/ben_fr');
+    const after = (await ben('GET', '/api/v1/users/me/notifications')).body;
+    assert.equal(after.friendRequests, 1, 'seen on the next check, no reload');
+    assert.equal(after.incoming[0].username, 'amy_fr');
+    assert.notEqual(after.stamp, before.stamp, 'the stamp changes so pages redraw');
+    assert.equal((await client(base)('GET', '/api/v1/users/me/notifications')).status, 401);
     assert.equal(r.status, 201);
     assert.equal(r.body.friendship, 'request-sent');
     assert.equal((await ben('GET', '/api/v1/users/me')).body.friendRequests, 1);
@@ -1088,6 +1095,9 @@ test('friends: requests, search by username or Discord, friends chat straight aw
     assert.equal((await ben('GET', '/api/v1/users/amy_fr')).body.friendship, 'request-received');
     r = await ben('PUT', '/api/v1/users/me/friends/amy_fr');
     assert.equal(r.body.friendship, 'friends');
+    const amyStamp = (await amy('GET', '/api/v1/users/me/notifications')).body.stamp;
+    assert.notEqual(amyStamp, after.stamp);
+    assert.equal((await amy('GET', '/api/v1/users/me/notifications')).body.stamp, amyStamp, 'steady when nothing changes');
     assert.deepEqual((await amy('GET', '/api/v1/users/me/friends')).body.friends.map((f) => f.username), ['ben_fr']);
 
     // Friends' first message is a chat, not a request.
