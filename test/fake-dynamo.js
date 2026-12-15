@@ -10,13 +10,18 @@ function startFakeDynamo() {
   const id = (key) => `${key.pk.S}\0${key.sk.S}`;
   const val = (v) => (v === undefined ? undefined : 'S' in v ? v.S : 'N' in v ? Number(v.N) : 'BOOL' in v ? v.BOOL : null);
 
-  function conditionHolds(expr, existing, values = {}) {
+  // A few of DynamoDB's reserved words: the real service refuses them in expressions
+  // unless written as #names (ExpressionAttributeNames).
+  const RESERVED = new Set(['owner', 'name', 'status', 'data', 'ttl', 'user', 'date', 'count', 'key', 'value', 'size', 'type']);
+  function conditionHolds(expr, existing, values = {}, names = {}) {
     if (!expr) return true;
     return expr.split(/\s+OR\s+/).some((part) => {
       part = part.trim();
       if (part === 'attribute_not_exists(pk)') return !existing;
-      const m = part.match(/^(\w+) = (:\w+)$/);
-      if (m) return Boolean(existing) && val(existing[m[1]]) === val(values[m[2]]);
+      const m = part.match(/^(#?\w+) = (:\w+)$/);
+      if (m && RESERVED.has(m[1].toLowerCase())) throw new Error(`ValidationException: Invalid ConditionExpression: Attribute name is a reserved keyword; reserved keyword: ${m[1]}`);
+      const attr = m && m[1].startsWith('#') ? names[m[1]] : m && m[1];
+      if (m) return Boolean(existing) && val(existing[attr]) === val(values[m[2]]);
       throw new Error(`fake-dynamo: unsupported condition "${part}"`);
     });
   }
@@ -41,9 +46,9 @@ function startFakeDynamo() {
       const item = tableOf(TableName).get(id(Key));
       return { body: item ? { Item: item } : {} };
     },
-    PutItem({ TableName, Item, ConditionExpression, ExpressionAttributeValues }) {
+    PutItem({ TableName, Item, ConditionExpression, ExpressionAttributeValues, ExpressionAttributeNames }) {
       const t = tableOf(TableName);
-      if (!conditionHolds(ConditionExpression, t.get(id(Item)), ExpressionAttributeValues)) return fail('ConditionalCheckFailedException', 'The conditional request failed');
+      if (!conditionHolds(ConditionExpression, t.get(id(Item)), ExpressionAttributeValues, ExpressionAttributeNames)) return fail('ConditionalCheckFailedException', 'The conditional request failed');
       t.set(id(Item), Item);
       return { body: {} };
     },
@@ -74,7 +79,7 @@ function startFakeDynamo() {
       const reasons = TransactItems.map((op) => {
         const [kind, p] = Object.entries(op)[0];
         const existing = tableOf(p.TableName).get(id(kind === 'Put' ? p.Item : p.Key));
-        return conditionHolds(p.ConditionExpression, existing, p.ExpressionAttributeValues) ? { Code: 'None' } : { Code: 'ConditionalCheckFailed' };
+        return conditionHolds(p.ConditionExpression, existing, p.ExpressionAttributeValues, p.ExpressionAttributeNames) ? { Code: 'None' } : { Code: 'ConditionalCheckFailed' };
       });
       if (reasons.some((r) => r.Code !== 'None')) {
         return fail('TransactionCanceledException', 'Transaction cancelled', { CancellationReasons: reasons });
