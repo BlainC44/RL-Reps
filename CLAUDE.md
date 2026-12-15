@@ -155,6 +155,8 @@ Every label must go through `esc()`, since a raw `&` breaks the SVG. After chang
 
 ## Status (2026-12-04)
 
+- 2026-12-15: 26 more sourced training packs live (`77753ff`, 116 packs in all; sources in Psyonix featured lists on rocketleague.com and two Dignitas guides). Kickoff packs sit in the Half flip lesson and ceiling packs in Double Taps / Flip Resets lessons, since no lesson teaches those yet. No allowed source had musty flick or catching packs.
+
 - 2026-12-15: training pack finder live (`f5c436e`). Checked on rlreps.net: `/packs` has its own title and lists every code, is in the sitemap, `?q=flip+resets` finds 5 packs, `?q=saves&tier=advanced` shows 2 in the page, bad filters answer 422.
 
 - 2026-12-15: "Make a course" live (`8fdd84d`; Amplify job number not checked, the AWS connector needed reconnecting). Checked on rlreps.net: `/create` shows the guide, `GET /api/v1/course-templates` answers, `/users/me/courses` needs sign-in (401), robots.txt blocks `/made/` and `/create`. Amplify redirects `/made/<id>` and `/create/<id>` to a trailing-slash address served with status 404, but the app still draws the page (same as `/course/x/`).
