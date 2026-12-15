@@ -155,6 +155,8 @@ Every label must go through `esc()`, since a raw `&` breaks the SVG. After chang
 
 ## Status (2026-12-04)
 
+- 2026-12-15: training pack finder live (`f5c436e`). Checked on rlreps.net: `/packs` has its own title and lists every code, is in the sitemap, `?q=flip+resets` finds 5 packs, `?q=saves&tier=advanced` shows 2 in the page, bad filters answer 422.
+
 - 2026-12-15: "Make a course" live (`8fdd84d`; Amplify job number not checked, the AWS connector needed reconnecting). Checked on rlreps.net: `/create` shows the guide, `GET /api/v1/course-templates` answers, `/users/me/courses` needs sign-in (401), robots.txt blocks `/made/` and `/create`. Amplify redirects `/made/<id>` and `/create/<id>` to a trailing-slash address served with status 404, but the app still draws the page (same as `/course/x/`).
 
 - 2026-12-11: clean page addresses + SEO pages live (`f2f1813`, Amplify job 24). Checked on rlreps.net: `/course/<id>` and `/course/<id>/<unit>` serve their own titles and canonical links, `/sitemap.xml` (77 addresses), `/robots.txt`, old `#/…` links convert, old domain forwards with the path. An address with a trailing slash (`/course/x/`) answers 404 but the app still draws the page; nothing links there. To do (Blain): add the sitemap in Google Search Console.
