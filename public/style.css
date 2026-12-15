@@ -820,8 +820,11 @@ body.in-chat main { padding-top: 0; padding-bottom: 0; max-width: 760px; }
 .profile-editor select, .profile-editor textarea { width: 100%; max-width: 360px; }
 .profile-editor textarea { max-width: 100%; display: block; margin-bottom: .25rem; }
 .chip-btn:disabled { opacity: .4; cursor: default; }
-.switch-row { display: flex; align-items: center; gap: .6rem; cursor: pointer; }
-.switch-row input { width: 20px; height: 20px; accent-color: var(--md-sys-color-primary, #ff7a1a); }
+.settings-card .switch-row, .switch-row { display: flex; flex-direction: row; align-items: center; gap: .6rem; cursor: pointer; font-size: .95rem; color: var(--md-sys-color-on-surface); }
+/* A checkbox, not a text box: none of the text-box border, padding or focus ring. */
+.switch-row input[type="checkbox"] { width: 20px; height: 20px; min-height: 0; margin: 0; padding: 0; flex: none; border: 0; border-radius: 4px; box-shadow: none; accent-color: var(--md-sys-color-primary, #ff7a1a); cursor: pointer; }
+.switch-row input[type="checkbox"]:focus { box-shadow: none; outline: none; }
+.switch-row input[type="checkbox"]:focus-visible { outline: 2px solid var(--md-sys-color-primary); outline-offset: 2px; }
 .swatches { display: flex; gap: .6rem; flex-wrap: wrap; }
 .swatch { width: 36px; height: 36px; border-radius: 50%; border: 0; cursor: pointer; background: linear-gradient(135deg, var(--pf), var(--pf2)); }
 .swatch[aria-checked="true"] { box-shadow: 0 0 0 3px var(--md-sys-color-surface, #111318), 0 0 0 5px var(--md-sys-color-on-surface, #e4e5ea); }
