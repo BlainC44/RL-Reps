@@ -3385,4 +3385,203 @@ for (const [key, spec] of Object.entries(PASS_INPUTS)) {
   const [course, name] = key.split('/');
   write(`${course}/media/${name}-inputs-clip.svg`, inputsClip(key, spec));
 }
+// ---------- kickoffs: spawns, fast kickoff, speed flip, 50/50 ----------
+// Real kickoff spawns (one team); the other team is mirrored through the ball.
+const KICKOFF_SPAWNS = { diagL: [-2048, -2560], diagR: [2048, -2560], offL: [-256, -3840], offR: [256, -3840], back: [0, -4608] };
+const headTo = (X1, Y1, X2, Y2) => { const [a, b] = px(X1, Y1); const [c, d] = px(X2, Y2); return r2((Math.atan2(c - a, -(d - b)) * 180) / Math.PI); };
+const pitchCar = (X, Y, deg, op = 1, id = 'tcar') => { const [x, y] = px(X, Y); return `<g opacity="${op}" transform="translate(${x} ${y}) rotate(${deg}) scale(.7)"><use href="#${id}"/></g>`; };
+const pitchSpawn = ([X, Y], op = 1, id = 'tcar') => pitchCar(X, Y, headTo(X, Y, 0, 0), op, id);
+const theirSpawn = ([X, Y]) => pitchSpawn([-X, -Y], 0.35, 'tcarRed');
+
+function kickoffsExplained() {
+  const spawns = Object.values(KICKOFF_SPAWNS);
+  const H = Math.ceil(PITCH_BOTTOM + 30 + 4 * 24 + 22);
+  const [lx, ly] = px(...KICKOFF_SPAWNS.diagL);
+  const [rx, ry] = px(...KICKOFF_SPAWNS.diagR);
+  const parts = [pitch(),
+    ...spawns.map(theirSpawn),
+    pathLine([[-1800, -2250], [-330, -410]]),
+    ...spawns.map((p) => pitchSpawn(p)),
+    topBall(0, 0),
+    note(lx, ly - 22, 'left', 'middle', C.text, 11, 700), note(rx, ry + 30, 'right', 'middle', C.text, 11, 700),
+    badge(r2(lx - 30), ly, 1), badge(r2(rx - 30), ry, 1),
+    fieldBadge(-256, -3840, 2, -2, -24), fieldBadge(0, -4608, 3, 0, 26),
+    fieldBadge(-1100, -1380, 4, 14, -16),
+    pitchNotes([
+      'Diagonal: the closest spots, one each side',
+      'Off-center: a bit further back',
+      'Back center: the furthest, in front of your goal',
+      'Closest goes. Two tied? Left goes (the other team is mirrored)',
+    ]),
+    note(W - 12, H - 8, 'View from above · real kickoff spots', 'end', C.muted, 11, 400),
+  ];
+  return svgDoc(W, H, NEW_DEFS, parts.join('\n'), 'Kickoff spots from above: where you start and who goes');
+}
+
+// A kickoff from the left diagonal, on the real field, zoomed in on the path.
+const KZ = 1.5;
+const KOX = 116;
+const KOY = 78;
+const KSH = Math.round((392 - KOY) * KZ);
+const kz = (X, Y) => { const [x, y] = px(X, Y); return [r2((x - KOX) * KZ), r2((y - KOY) * KZ)]; };
+function kickoffRun(m) {
+  const H = Math.ceil(KSH + 30 + m.notes.length * 24 + 4);
+  const field = [pitch(m.hot || []),
+    theirSpawn(KICKOFF_SPAWNS.diagL), pathLine([[1800, 2250], [700, 870]], C.muted, '4 8'),
+    pathLine([[-1820, -2275], [-330, -410]]),
+    ...m.cars.map(([X, Y, d, op]) => pitchCar(X, Y, d, op)),
+    topBall(0, 0),
+  ].join('\n');
+  const parts = [
+    `<defs><clipPath id="kzclip"><rect width="${W}" height="${KSH}"/></clipPath></defs>`,
+    `<rect width="${W}" height="${KSH}" fill="${C.bg}"/>`,
+    `<g clip-path="url(#kzclip)"><g transform="scale(${KZ}) translate(${-KOX} ${-KOY})">${field}</g></g>`,
+    ...m.badges.map(([X, Y, dx, dy], i) => { const [x, y] = kz(X, Y); return badge(r2(x + dx), r2(y + dy), i + 1); }),
+    ...(m.labels || []).map(([X, Y, dx, dy, t, color, anchor]) => { const [x, y] = kz(X, Y); return note(r2(x + dx), r2(y + dy), t, anchor || 'middle', color, 12, 700); }),
+    note(...kz(0, 0).map((v, i) => r2(v + (i ? 40 : 0))), 'ball', 'middle', C.muted, 11, 600),
+    note(...kz(2048, 2560).map((v, i) => r2(v + (i ? 40 : 0))), 'them', 'middle', '#ef4444', 12, 700),
+    pitchNotes(m.notes, KSH + 30),
+    note(W - 12, H - 8, 'View from above · real kickoff spot, simplified', 'end', C.muted, 11, 400),
+  ];
+  return svgDoc(W, H, NEW_DEFS, parts.join('\n'), `${m.title}: step by step`);
+}
+
+const KICK_DIR = headTo(-2048, -2560, 0, 0);
+function fastKickoffSteps() {
+  return kickoffRun({
+    title: 'The fast kickoff',
+    hot: [[-1788, -2300]],
+    cars: [[-2048, -2560, KICK_DIR, 1], [-1350, -1690, KICK_DIR, 0.45], [-800, -1000, KICK_DIR, 0.45], [-380, -475, KICK_DIR, 1]],
+    badges: [[-2048, -2560, -40, -16], [-1788, -2300, 26, -30], [-1350, -1690, 26, -34], [-800, -1000, 26, -34], [-380, -475, 26, -34]],
+    labels: [[-1788, -2300, -14, 40, 'small pad', '#ffd166', 'end'], [-1350, -1690, -22, 40, 'flip', C.accent, 'end'], [-800, -1000, -22, 40, 'land', C.text, 'end'], [-380, -475, -22, 44, 'flip', C.accent, 'end']],
+    notes: [
+      'Boost and throttle from the start: hold boost all the way',
+      'Drive over the small pad in front of you',
+      'About a third of the way: jump and front flip for speed',
+      'Land on your wheels, still boosting, aimed at the middle',
+      'One car length away: flip into the ball',
+    ],
+  });
+}
+
+function speedFlipSteps() {
+  return kickoffRun({
+    title: 'The speed flip',
+    cars: [[-2048, -2560, KICK_DIR + 18, 1], [-1500, -1875, KICK_DIR - 40, 0.45], [-720, -900, KICK_DIR, 0.45], [-380, -475, KICK_DIR, 1]],
+    badges: [[-2048, -2560, -40, -16], [-1500, -1875, 26, -36], [-1110, -1390, 26, -34], [-720, -900, 26, -34], [-380, -475, 26, -34]],
+    labels: [[-2048, -2560, -84, 42, 'nose a little away', C.muted, 'start'], [-1500, -1875, -24, 42, 'diagonal flip', C.accent, 'end'], [-1110, -1390, -22, 34, 'cancel', C.accent, 'end'], [-720, -900, -22, 40, 'land flat', C.text, 'end'], [-380, -475, -22, 44, 'flip', C.accent, 'end']],
+    notes: [
+      'Boost from the start, nose turned a little away',
+      'Jump, then flip diagonally forward toward the ball',
+      'Straight away, pull the stick back: the flip cancels',
+      'Hold air roll, land flat on your wheels, keep boosting',
+      'Flip into the ball, as in the fast kickoff',
+    ],
+  });
+}
+
+function winTheFiftySteps() {
+  return topSteps({
+    title: 'Win the 50/50',
+    body: [
+      tCar(320, 96, 180, 0.8, 'tcarRed'), note(346, 92, 'them', 'start', '#ef4444', 12, 700),
+      tCar(320, 296, 0, 0.4), dashed([[320, 274], [320, 256]], C.text, 0.4),
+      tCar(320, 232, 0),
+      tBall(320, 160),
+      `<path d="M290,176 L290,208 M284,176 h12 M284,208 h12" stroke="${C.muted}" stroke-width="2"/>`,
+      note(278, 196, 'about a car length', 'end', C.muted, 12, 600),
+      arrowTo(306, 146, 214, 40),
+      note(204, 30, 'their side', 'end', C.good, 12, 700),
+      note(296, 300, 'you', 'end', C.text, 12, 700),
+    ].join('\n'),
+    badges: [[358, 286], [312, 192], [358, 232], [246, 96]],
+    labels: [
+      'Line up with the middle of the ball, head-on',
+      'Wait until you are about one car length away',
+      'Flip straight in: the whole car hits the ball',
+      'Through the middle, it goes to their side: follow it',
+    ],
+  });
+}
+
+function kickoffRoles() {
+  const H = Math.ceil(PITCH_BOTTOM + 30 + 3 * 24 + 22);
+  const { diagL, diagR, back } = KICKOFF_SPAWNS;
+  const parts = [pitch([[3072, -4096], [0, -2816]]),
+    ...[diagL, diagR, back].map(theirSpawn),
+    pathLine([[-1800, -2250], [-330, -410]]),
+    pathLine([[0, -4300], [0, -2500]], C.accent, '6 6'),
+    pathLine([[2200, -2800], [2900, -3800]], C.accent, '6 6'),
+    pitchSpawn(diagL), pitchSpawn(diagR), pitchSpawn(back),
+    pitchCar(0, -2300, 90, 0.45), pitchCar(3000, -3950, 150, 0.45),
+    topBall(0, 0),
+    fieldBadge(-1100, -1380, 1, 14, -16), fieldBadge(0, -3300, 2, 0, -22), fieldBadge(2600, -3300, 3, 18, 6),
+    pitchNotes([
+      'Go: the closest player takes the kickoff',
+      'Cheat up: a little toward the middle, ready for the ball',
+      'Get boost: the big pad in the back corner, then back to the net',
+    ]),
+    note(W - 12, H - 8, 'View from above · a 3v3 kickoff, simplified', 'end', C.muted, 11, 400),
+  ];
+  return svgDoc(W, H, NEW_DEFS, parts.join('\n'), 'Kickoff roles: go, cheat up, get boost');
+}
+
+const KICKOFF_INPUTS = {
+  'kickoffs/fast-kickoff': { title: 'The fast kickoff', D: 4.0, slow: 1.5,
+    steps: [
+      { label: 'Boost and throttle', from: 0, to: 1.0 },
+      { label: 'Jump, front flip for speed', from: 1.0, to: 1.6 },
+      { label: 'Land, keep boosting', from: 1.6, to: 3.0 },
+      { label: 'Flip into the ball', from: 3.0, to: 4.0 },
+    ],
+    stick: [[0, { x: 0, y: 0 }], [1.12, {}], [1.15, { y: -1 }], [1.35, {}], [1.4, { y: 0 }], [3.12, {}], [3.15, { y: -1 }], [3.35, {}], [3.4, { y: 0 }]],
+    buttons: [{ label: 'Throttle', on: [[0, 4.0]] }, { label: 'Boost', on: [[0, 3.4]] }, { label: 'Jump', on: [[1.0, 1.08], [1.15, 1.22], [3.0, 3.08], [3.15, 3.22]] }],
+    notes: [
+      { from: 0, to: 1.0, text: 'Hold boost from the very start' },
+      { from: 1.0, to: 1.6, text: 'Jump, then stick forward + jump: front flip' },
+      { from: 1.6, to: 3.0, text: 'Wheels down, boost still held' },
+      { from: 3.0, to: 4.0, text: 'Close to the ball: flip into its middle' },
+    ] },
+  'kickoffs/speed-flip': { title: 'The speed flip', D: 3.2, slow: 2,
+    steps: [
+      { label: 'Boost, nose a little away', from: 0, to: 0.6 },
+      { label: 'Jump, flip diagonally', from: 0.6, to: 0.85 },
+      { label: 'Pull back: cancel', from: 0.85, to: 1.3 },
+      { label: 'Air roll, land flat', from: 1.3, to: 2.2 },
+      { label: 'Keep boosting', from: 2.2, to: 3.2 },
+    ],
+    stick: [[0, { x: 0, y: 0 }], [0.1, { x: 0.35 }], [0.5, {}], [0.6, { x: 0 }], [0.7, {}], [0.74, { x: -0.7, y: -0.7 }], [0.82, {}], [0.86, { x: 0, y: 1 }], [1.25, {}], [1.3, { y: 0 }], [1.35, {}], [1.4, { x: -0.5 }], [2.1, {}], [2.2, { x: 0 }]],
+    buttons: [{ label: 'Throttle', on: [[0, 3.2]] }, { label: 'Boost', on: [[0, 3.2]] }, { label: 'Jump', on: [[0.6, 0.68], [0.74, 0.82]] }, { label: 'Air roll', on: [[1.3, 2.2]] }],
+    notes: [
+      { from: 0, to: 0.6, text: 'Boost on, turn the nose a little right' },
+      { from: 0.6, to: 0.85, text: 'Jump, then stick forward-left + jump' },
+      { from: 0.85, to: 1.3, text: 'At once: stick straight back' },
+      { from: 1.3, to: 2.2, text: 'Air roll to keep the car level' },
+      { from: 2.2, to: 3.2, text: 'Wheels down, still boosting' },
+    ] },
+  'kickoffs/win-the-fifty': { title: 'Win the 50/50', D: 3.0, slow: 1.5,
+    steps: [
+      { label: 'Boost, aim at the middle', from: 0, to: 1.6 },
+      { label: 'Wait: one car length', from: 1.6, to: 2.0 },
+      { label: 'Flip straight in', from: 2.0, to: 2.4 },
+      { label: 'Follow it up', from: 2.4, to: 3.0 },
+    ],
+    stick: [[0, { x: 0, y: 0 }], [2.1, {}], [2.12, { y: -1 }], [2.35, {}], [2.4, { y: 0 }]],
+    buttons: [{ label: 'Throttle', on: [[0, 3.0]] }, { label: 'Boost', on: [[0, 1.6], [2.4, 3.0]] }, { label: 'Jump', on: [[2.0, 2.08], [2.12, 2.2]] }],
+    notes: [
+      { from: 0, to: 1.6, text: 'Head-on, lined up with the middle' },
+      { from: 1.6, to: 2.0, text: 'Not yet: let them commit first' },
+      { from: 2.0, to: 2.4, text: 'Jump, stick forward + jump: front flip' },
+      { from: 2.4, to: 3.0, text: 'Watch where it goes, chase it' },
+    ] },
+};
+write('kickoffs/media/kickoffs-explained.svg', kickoffsExplained());
+write('kickoffs/media/fast-kickoff-steps.svg', fastKickoffSteps());
+write('kickoffs/media/speed-flip-steps.svg', speedFlipSteps());
+write('kickoffs/media/win-the-fifty-steps.svg', winTheFiftySteps());
+write('kickoffs/media/kickoff-roles.svg', kickoffRoles());
+for (const [key, spec] of Object.entries(KICKOFF_INPUTS)) {
+  const [course, name] = key.split('/');
+  write(`${course}/media/${name}-inputs-clip.svg`, inputsClip(key, spec));
+}
 console.log('Done.');

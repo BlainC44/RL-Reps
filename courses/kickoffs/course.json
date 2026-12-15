@@ -1,0 +1,21 @@
+{
+  "title": "Kickoffs",
+  "game": "Rocket League",
+  "level": "Beginner–Intermediate",
+  "order": 18,
+  "section": "Intermediate",
+  "category": "boost-recovery",
+  "cover": "media/cover.jpg",
+  "coverAlt": "A car boosting at the ball in the middle of the field as GO! appears at the start of a kickoff",
+  "coverClip": "media/cover-clip.mp4",
+  "estimatedMinutes": 45,
+  "summary": "Get to the ball first at every kickoff: the fast kickoff, the speed flip, winning the 50/50, and what your teammates do meanwhile.",
+  "description": "Every goal is followed by a kickoff, so you take dozens a night. Learn who goes, get there faster with the fast kickoff and the speed flip, win the hit itself, and know what to do when it isn't your turn. A basic front flip is enough to start; the half flip in Recovery & Movement helps for the speed flip.",
+  "units": [
+    { "id": "how-kickoffs-work", "title": "How kickoffs work (read first)", "type": "text", "minutes": 4, "file": "01-how-kickoffs-work.md" },
+    { "id": "fast-kickoff", "title": "The fast kickoff", "type": "drill", "reps": 20, "minutes": 10, "file": "02-fast-kickoff.md" },
+    { "id": "speed-flip", "title": "The speed flip", "type": "drill", "reps": 30, "minutes": 15, "file": "03-speed-flip.md" },
+    { "id": "win-the-fifty", "title": "Win the 50/50", "type": "drill", "reps": 20, "minutes": 10, "file": "04-win-the-fifty.md" },
+    { "id": "kickoff-roles", "title": "Kickoff roles in 2s and 3s", "type": "text", "minutes": 4, "file": "05-kickoff-roles.md" }
+  ]
+}
