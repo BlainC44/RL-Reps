@@ -1890,9 +1890,7 @@ async function profileView(name) {
         avatar(p.username, 'big'),
         h('div', {},
           h('h1', {}, p.username),
-          pr.rank ? h('p', { class: 'pf-rank-line' },
-            h('span', { class: `rank-badge rank-${pr.rankTier}` }, pr.rank),
-            pr.goalRank ? h('span', { class: 'muted small' }, ' → aiming for ', h('strong', {}, pr.goalRank)) : null) : null,
+          pr.rank ? h('p', { class: 'pf-rank-line' }, h('span', { class: `rank-badge rank-${pr.rankTier}` }, pr.rank)) : null,
           p.discord ? h('p', {}, 'Discord: ', discordBadge(p.discord)) : null,
           p.memberSince ? h('p', { class: 'muted small' }, `Member since ${new Date(`${p.memberSince}T12:00:00`).toLocaleDateString([], { month: 'long', year: 'numeric' })}`) : null),
         mine && filled ? h('a', { class: 'btn small ghost pf-edit', href: '/profile' }, 'Edit profile') : null),
@@ -1916,9 +1914,9 @@ async function profileView(name) {
 }
 
 // /profile: pick your rank, goals, playstyle and so on (choices from GET /profile-options).
-const PROFILE_SHOWN = ['rank', 'goalRank', 'playlist', 'goals', 'playstyle', 'platform', 'region', 'hitbox', 'lookingForTeam', 'bio'];
+const PROFILE_SHOWN = ['rank', 'playlist', 'goals', 'playstyle', 'platform', 'region', 'hitbox', 'lookingForTeam', 'bio'];
 const PROFILE_GROUPS = [
-  ['Your rank', ['rank', 'goalRank', 'playlist']],
+  ['Your rank', ['rank', 'playlist']],
   ['How you play', ['goals', 'playstyle', 'lookingForTeam']],
   ['Your setup', ['platform', 'region', 'hitbox']],
   ['About you', ['bio', 'color']],
@@ -1979,7 +1977,7 @@ async function profileEditView() {
     return group;
   }
   function control(f) {
-    if (f.name === 'rank' || f.name === 'goalRank') return rankSelect(f);
+    if (f.name === 'rank') return rankSelect(f);
     if (f.name === 'color') return colorPick(f);
     if (f.kind === 'one') return chipsOne(f);
     if (f.kind === 'many') return chipsMany(f);

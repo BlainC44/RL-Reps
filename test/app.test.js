@@ -1470,13 +1470,13 @@ test('profiles: pick rank, goals and more; others see them with practice stats',
     assert.equal((await anon('GET', '/api/v1/users/me/profile')).status, 401);
     assert.equal((await anon('PUT', '/api/v1/users/me/profile', { rank: 'Gold I' })).status, 401);
 
-    const good = { rank: 'Champion II', goalRank: 'Grand Champion I', playlist: '2v2 Doubles', goals: ['Air dribbles', 'Rotations'], playstyle: 'Playmaker', platform: 'PC', region: 'US East', hitbox: 'Octane', lookingForTeam: true, bio: '  Main since 2017 <b>hi</b>\r\n\r\n\r\nup for 2s  ', color: 'blue' };
+    const good = { rank: 'Champion II', playlist: '2v2 Doubles', goals: ['Air dribbles', 'Rotations'], playstyle: 'Playmaker', platform: 'PC', region: 'US East', hitbox: 'Octane', lookingForTeam: true, bio: '  Main since 2017 <b>hi</b>\r\n\r\n\r\nup for 2s  ', color: 'blue' };
     let r = await ann('PUT', '/api/v1/users/me/profile', good);
     assert.equal(r.status, 200);
     assert.equal(r.body.profile.bio, 'Main since 2017 <b>hi</b>\n\nup for 2s', 'trimmed, kept as plain text');
 
     // Bad choices are refused, and nothing is saved.
-    for (const bad of [{ rank: 'Grand Champ' }, { goals: ['Flicks', 'Kickoffs', 'Rotations', 'Flip resets', 'Wave dashes'] }, { goals: ['Hacking'] }, { bio: 'x'.repeat(201) }, { lookingForTeam: 'yes' }, { favouriteFood: 'pizza' }, { color: '#fff' }]) {
+    for (const bad of [{ rank: 'Grand Champ' }, { goals: ['Flicks', 'Kickoffs', 'Rotations', 'Flip resets', 'Wave dashes'] }, { goals: ['Hacking'] }, { bio: 'x'.repeat(201) }, { lookingForTeam: 'yes' }, { favouriteFood: 'pizza' }, { goalRank: 'Grand Champion I' }, { color: '#fff' }]) {
       r = await ann('PUT', '/api/v1/users/me/profile', bad);
       assert.equal(r.status, 422, JSON.stringify(bad));
     }
