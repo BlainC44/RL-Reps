@@ -154,6 +154,8 @@ Every label must go through `esc()`, since a raw `&` breaks the SVG. After chang
 
 ## Status (2026-12-04)
 
+- 2026-12-15: "Make a course" live (`8fdd84d`; Amplify job number not checked, the AWS connector needed reconnecting). Checked on rlreps.net: `/create` shows the guide, `GET /api/v1/course-templates` answers, `/users/me/courses` needs sign-in (401), robots.txt blocks `/made/` and `/create`. Amplify redirects `/made/<id>` and `/create/<id>` to a trailing-slash address served with status 404, but the app still draws the page (same as `/course/x/`).
+
 - 2026-12-11: clean page addresses + SEO pages live (`f2f1813`, Amplify job 24). Checked on rlreps.net: `/course/<id>` and `/course/<id>/<unit>` serve their own titles and canonical links, `/sitemap.xml` (77 addresses), `/robots.txt`, old `#/…` links convert, old domain forwards with the path. An address with a trailing slash (`/course/x/`) answers 404 but the app still draws the page; nothing links there. To do (Blain): add the sitemap in Google Search Console.
 
 - **Live on AWS Amplify** since 2026-12-04 (~09:21 ET): theblaincollege.com and www serve the Amplify app; checked pages, pictures, API, search, docs, sign-in checks, reset email, http→https.
