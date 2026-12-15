@@ -3,6 +3,7 @@
 //          /account  ·  /forgot-password  ·  /reset-password?token=…  ·  /advertise  ·  /founder
 //          /create (make a course: your courses + the guide)  ·  /create/:id (editor)
 //          /made/:id  ·  /made/:id/:n   (member-made courses, shared by link)
+//          /packs?q=&category=&tier=&featured=1&page=   (the training pack finder)
 // Real addresses (history API), so every page can be found by search engines. The
 // server sends each page ready-made (lib/pages.js); this script then takes over.
 // Old #/ links (bookmarks, emails) are turned into the new addresses on load.
@@ -121,6 +122,7 @@ async function refreshMe() {
   }
   nav.replaceChildren(
     // filter(Boolean): replaceChildren() would render a null entry as the text "null"
+    h('a', { class: 'nav-link', href: '/packs' }, 'Pack finder'),
     h('a', { class: 'nav-link', href: '/create' }, 'Make a course'),
     h('a', { class: 'nav-link', href: '/founder' }, 'Founder'),
     ...(me.user
@@ -350,7 +352,8 @@ function resultGroup(type, group, query, terms) {
       : type === 'lessons' ? h('div', { class: 'results' }, g.items.map((l) => lessonResult(l, terms)))
         : h('div', { class: 'results' }, g.items.map((p) => packResult(p, terms)));
     fill(section,
-      h('h3', { class: 'group-title' }, GROUPS[type].title),
+      h('h3', { class: 'group-title' }, GROUPS[type].title,
+        type === 'packs' ? h('a', { class: 'group-link', href: `/packs?q=${encodeURIComponent(query)}` }, 'Open in the pack finder →') : null),
       list,
       pager(g.pagination, go, `${GROUPS[type].title} pages`));
   }
@@ -383,6 +386,7 @@ function packResult(p, terms) {
       p.featured ? h('span', { class: 'tag featured' }, 'Featured by Psyonix') : null),
     h('strong', { class: 'result-title' }, hl(p.name, terms), p.creator ? h('span', { class: 'pack-by' }, ' by ', hl(p.creator, terms)) : null),
     h('div', { class: 'pack-code' }, h('code', {}, p.code), h('button', { type: 'button', class: 'btn small copy-code', 'data-code': p.code, 'aria-label': `Copy code ${p.code}` }, 'Copy')),
+    p.usedIn.find((u) => u.why) ? h('p', { class: 'result-why' }, hl(p.usedIn.find((u) => u.why).why, terms)) : null,
     h('p', { class: 'result-used muted' }, 'Used in ', p.usedIn.flatMap((u, i) => [
       i ? ', ' : null,
       h('a', { href: `/course/${encodeURIComponent(u.courseId)}/${encodeURIComponent(u.unitId)}` }, `${u.courseTitle}: ${u.unitTitle}`),
@@ -768,6 +772,108 @@ function repCounter(target, status, hitMessage) {
         repCount.textContent = reps;
         if (target && reps === target) status.textContent = hitMessage;
       } }, '+1 rep')));
+}
+
+// ---------- training pack finder ----------
+// /packs: search every training pack on the site by what you want to train, with
+// filters for category, difficulty tier and Psyonix-featured packs. The address keeps
+// the search (/packs?q=saves&tier=beginner), so it can be shared and Back works.
+const PACKS_TITLE = 'Rocket League Training Pack Codes by Skill';
+const PACKS_PER_PAGE = 12;
+const PACK_QUICK_PICKS = ['Aerials', 'Fast aerials', 'Air dribbles', 'Flip resets', 'Shooting', 'Power shots', 'Saves', 'Backboard', 'Dribbles', 'Flicks', 'Double taps', 'Redirects', 'Half flips', 'Wall clears'];
+const TIER_OPTIONS = [{ value: '', label: 'Any' }, ...['beginner', 'intermediate', 'advanced', 'expert'].map((t) => ({ value: t, label: t[0].toUpperCase() + t.slice(1) }))];
+
+async function packsView() {
+  setPage(PACKS_TITLE, 'Find free Rocket League custom training pack codes for the skill you want to practice: aerials, air dribbles, flip resets, shooting, saves and more. Copy the code and go.');
+  const params = new URLSearchParams(location.search);
+  const state = {
+    q: params.get('q') || '',
+    category: params.get('category') || '',
+    tier: params.get('tier') || '',
+    featured: params.get('featured') === '1',
+    page: Math.max(1, Number.parseInt(params.get('page'), 10) || 1),
+  };
+  const input = h('input', { type: 'search', class: 'search-input', autocomplete: 'off', spellcheck: 'false', value: state.q || null,
+    placeholder: 'What do you want to train? e.g. saves, air dribbles, flip resets', 'aria-label': 'What do you want to train?' });
+  const results = h('div', { class: 'pack-results', 'aria-live': 'polite' });
+  let timer;
+  let seq = 0;
+
+  async function update({ resetPage = true } = {}) {
+    if (resetPage) state.page = 1;
+    state.q = input.value.trim();
+    const qs = new URLSearchParams();
+    if (state.q) qs.set('q', state.q);
+    if (state.category) qs.set('category', state.category);
+    if (state.tier) qs.set('tier', state.tier);
+    if (state.featured) qs.set('featured', '1');
+    if (state.page > 1) qs.set('page', state.page);
+    history.replaceState(null, '', `/packs${qs.size ? `?${qs}` : ''}`);
+    const api_qs = new URLSearchParams({ perPage: PACKS_PER_PAGE, page: state.page });
+    if (state.q) api_qs.set('q', state.q);
+    if (state.category) api_qs.set('category', state.category);
+    if (state.tier) api_qs.set('tier', state.tier);
+    if (state.featured) api_qs.set('featured', 'true');
+    const mine = ++seq;
+    results.classList.add('loading');
+    try {
+      const r = await api(`/packs?${api_qs}`);
+      if (mine !== seq) return;
+      const terms = state.q.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+      const filtered = state.category || state.tier || state.featured;
+      if (!r.pagination.total) {
+        fill(results, h('div', { class: 'search-empty' },
+          h('p', {}, state.q ? `No packs for “${state.q}”${filtered ? ' with these filters' : ''} yet.` : 'No packs match these filters.'),
+          h('p', { class: 'muted' }, 'Try a shorter word (“aerial”, “save”, “dribble”) or one of the quick picks above.'),
+          filtered ? h('button', { class: 'btn ghost small', type: 'button', onclick: clearFilters }, 'Clear filters') : null));
+        return;
+      }
+      fill(results,
+        h('p', { class: 'search-summary muted' }, `${plural(r.pagination.total, 'pack')}${state.q ? ` for “${state.q}”` : ''}${state.q ? ', best match first' : ', in course order'}`),
+        h('div', { class: 'results pack-grid' }, r.packs.map((p) => packResult(p, terms))),
+        pager(r.pagination, (n) => { state.page = n; update({ resetPage: false }).then(() => results.scrollIntoView({ block: 'start' })); }, 'Pack pages'));
+    } catch (err) {
+      if (mine === seq) fill(results, h('p', { class: 'error' }, err.message));
+    } finally {
+      if (mine === seq) results.classList.remove('loading');
+    }
+  }
+
+  const filtersBox = h('div', { class: 'pack-filters' });
+  function drawFilters() {
+    fill(filtersBox,
+      h('div', { class: 'question' },
+        h('p', { class: 'question-label', id: 'pf-cat' }, 'What it trains'),
+        chipGroup([{ value: '', label: 'Any' }, ...CATEGORY_OPTIONS], state.category, (v) => { state.category = v; update(); }, 'pf-cat')),
+      h('div', { class: 'question' },
+        h('p', { class: 'question-label', id: 'pf-tier' }, 'Difficulty'),
+        chipGroup(TIER_OPTIONS, state.tier, (v) => { state.tier = v; update(); }, 'pf-tier')),
+      h('label', { class: 'check-row' },
+        h('input', { type: 'checkbox', checked: state.featured, onchange: (e) => { state.featured = e.target.checked; update(); } }),
+        'Only packs featured by Psyonix'));
+  }
+  function clearFilters() {
+    Object.assign(state, { category: '', tier: '', featured: false });
+    drawFilters();
+    update();
+  }
+  drawFilters();
+
+  input.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(update, 150); });
+  input.addEventListener('keydown', (e) => { if (e.key === 'Escape' && input.value) { e.preventDefault(); input.value = ''; update(); } });
+
+  render(h('div', { class: 'pack-finder' },
+    h('section', { class: 'maker-head' },
+      h('h1', {}, 'Training pack finder'),
+      h('p', { class: 'lead' }, 'Type what you want to get better at and get the training pack codes that train it. Every pack here is used in an RL Reps lesson.'),
+      h('p', { class: 'muted small' }, 'In Rocket League: ', h('strong', {}, 'Training → Custom Training → Enter code'), ', then paste. Codes work on every platform.')),
+    h('form', { class: 'search', role: 'search', onsubmit: (e) => { e.preventDefault(); clearTimeout(timer); update(); } },
+      input, h('kbd', { class: 'search-kbd', 'aria-hidden': 'true', title: 'Press / to search' }, '/')),
+    h('div', { class: 'quick-picks', 'aria-label': 'Quick picks' },
+      PACK_QUICK_PICKS.map((label) => h('button', { type: 'button', class: 'chip-btn', onclick: () => { input.value = label.toLowerCase(); update(); } }, label))),
+    filtersBox,
+    results));
+  await update({ resetPage: false });
 }
 
 // ---------- make a course ----------
@@ -1215,7 +1321,7 @@ async function founderView() {
 }
 
 // ---------- router ----------
-const PAGE_TITLES = { create: 'Make your own course', made: 'Member-made course', login: 'Log in', register: 'Sign up', account: 'Account settings', 'forgot-password': 'Forgot password', 'reset-password': 'Choose a new password', advertise: 'Advertise on RL Reps', founder: 'Blain College, Founder of RL Reps', course: 'Course' };
+const PAGE_TITLES = { packs: 'Rocket League Training Pack Codes by Skill', create: 'Make your own course', made: 'Member-made course', login: 'Log in', register: 'Sign up', account: 'Account settings', 'forgot-password': 'Forgot password', 'reset-password': 'Choose a new password', advertise: 'Advertise on RL Reps', founder: 'Blain College, Founder of RL Reps', course: 'Course' };
 // The first page comes ready-made from the server (lib/pages.js). If the API
 // can't be reached at all on that first load, keep that page instead of an
 // error: search engines obey robots.txt's "Disallow: /api/", so their API calls
@@ -1241,6 +1347,7 @@ async function route() {
     if (parts[0] === 'reset-password') return resetView();
     if (parts[0] === 'advertise') return advertiseView();
     if (parts[0] === 'founder') return await founderView();
+    if (parts[0] === 'packs') return await packsView();
     if (parts[0] === 'create' && parts[1]) return await courseEditorView(parts[1]);
     if (parts[0] === 'create') return await createView();
     if (parts[0] === 'made' && parts[2]) return await madeUnitView(parts[1], parts[2]);

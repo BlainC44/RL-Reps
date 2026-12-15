@@ -954,6 +954,51 @@ test('question bot model clients: Nova Micro on Bedrock by default, Claude by na
   assert.equal(bodies[1].fallbacks, undefined);
 });
 
+test('pack finder: search packs by what they train, with filters', async () => {
+  const { server, base } = await startServer();
+  const get = async (p) => { const r = await fetch(`${base}/api/v1${p}`); return { status: r.status, body: await r.json() }; };
+  try {
+    const all = (await get('/packs?perPage=100')).body;
+    assert.ok(all.pagination.total >= 50);
+    for (const p of all.packs) {
+      assert.ok(p.categories.length > 0, `${p.code} has a category`);
+      assert.ok(p.usedIn.every((u) => u.courseTitle && u.unitTitle && u.category), `${p.code} lessons have titles`);
+      assert.ok(p.tier === null || ['beginner', 'intermediate', 'advanced', 'expert'].includes(p.tier));
+    }
+
+    // Skill words find packs whose names don't contain them, through the lessons that use them.
+    let r = await get('/packs?q=saves');
+    assert.ok(r.body.packs.length > 0);
+    assert.ok(r.body.packs.every((p) => p.categories.includes('defense')), 'saves → defense packs');
+    r = await get('/packs?q=flip+reset');
+    assert.ok(r.body.packs.some((p) => /reset/i.test(p.name)));
+    assert.match(r.body.packs[0].name, /reset/i, 'best match first');
+    for (const pick of ['aerials', 'fast aerials', 'air dribbles', 'flip resets', 'shooting', 'power shots', 'saves', 'backboard', 'dribbles', 'flicks', 'double taps', 'redirects', 'half flips', 'wall clears']) {
+      assert.ok((await get(`/packs?q=${encodeURIComponent(pick)}`)).body.pagination.total > 0, `quick pick "${pick}" finds packs`);
+    }
+
+    r = await get('/packs?category=defense&perPage=100');
+    assert.ok(r.body.packs.length > 0 && r.body.packs.every((p) => p.categories.includes('defense')));
+    r = await get('/packs?tier=beginner&perPage=100');
+    assert.ok(r.body.packs.length > 0 && r.body.packs.every((p) => p.tier === 'beginner'));
+    r = await get('/packs?featured=true&q=aerial&perPage=100');
+    assert.ok(r.body.packs.length > 0 && r.body.packs.every((p) => p.featured));
+    assert.equal((await get('/packs?q=zzzzqqq')).body.pagination.total, 0);
+    for (const bad of ['/packs?category=nope', '/packs?tier=pro', '/packs?featured=yes']) assert.equal((await get(bad)).status, 422, bad);
+
+    // Its own indexable page, listing every code for search engines.
+    const res = await fetch(`${base}/packs`);
+    assert.equal(res.status, 200);
+    const html = await res.text();
+    assert.match(html, /<title>Rocket League Training Pack Codes by Skill \| RL Reps<\/title>/);
+    assert.doesNotMatch(html, /noindex/);
+    for (const p of all.packs) assert.ok(html.includes(p.code), `${p.code} is on the ready-made page`);
+    assert.match(await (await fetch(`${base}/sitemap.xml`)).text(), /<loc>https:\/\/rlreps\.net\/packs<\/loc>/);
+  } finally {
+    server.close();
+  }
+});
+
 test('make a course: guide templates, private courses shared by link, maker-only edits', async () => {
   const { server, base } = await startServer();
   try {
