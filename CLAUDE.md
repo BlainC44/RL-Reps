@@ -164,6 +164,8 @@ Every label must go through `esc()`, since a raw `&` breaks the SVG. After chang
 
 ## Status (2026-12-04)
 
+- 2026-12-15: friends, group chats and the text-message look live (`7e151b1`, built in ~75 s). Checked on rlreps.net: `/friends` serves, `/players`, `/users/me/friends` and `/users/me/groups` answer (401/405 signed out), robots blocks `/friends`, spec lists the routes; signed in as BlainC44, searching `likewisse` finds his own account. Added `DISCORDNAME#likewisse` → blainc44 by hand (his Discord link predates the name index). `/messages/new` hits the trailing-slash quirk but the app draws it.
+
 - 2026-12-15: Kickoffs course live (`6367236`, Amplify job 53). Checked on rlreps.net: `/course/kickoffs` has its title and cover, 5 lessons, cover picture/clip/diagram serve, in the sitemap, pack finder `?q=kickoff` finds its 3 packs.
 
 - 2026-12-15: Connect Discord switched on and working. Discord app "RL Reps Connection" (id 1582406364133593170, Blain's Discord account), redirect `https://rlreps.net/api/v1/discord/callback`. Lambda `rl-reps-api` env has `DISCORD_CLIENT_ID`, `DISCORD_REDIRECT_URI`, and `DISCORD_CLIENT_SECRET` (pasted by Blain), set by hand in the console: **a CloudFormation stack update must fill the Discord parameters or it wipes them.** First live try failed (`owner` is a DynamoDB reserved word); fixed in `a70f62e` (Amplify job 52) and the fake DynamoDB now refuses reserved words. Blain's account BlainC44 is linked (Discord likewisse).
