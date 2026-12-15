@@ -639,7 +639,7 @@ async function accountView() {
       h('h1', {}, 'Account settings'),
       h('p', { class: 'muted' }, 'Logged in as ', h('strong', {}, me.user.username)),
       flash ? h('p', { class: 'form-status ok' }, flash) : null,
-      h('p', {}, h('a', { href: `/u/${encodeURIComponent(me.user.username)}` }, 'See your public profile →')),
+      h('p', { class: 'row' }, h('a', { class: 'btn small', href: '/profile' }, 'Edit your profile'), h('a', { href: `/u/${encodeURIComponent(me.user.username)}` }, 'See your public profile →')),
       discordCard(), emailForm, passwordForm, forgotCard));
   if (location.hash === '#discord' || new URLSearchParams(location.search).has('discord')) document.getElementById('discord')?.scrollIntoView();
 }
@@ -1850,6 +1850,8 @@ async function friendsView() {
 // ---------- /u/:name ----------
 async function profileView(name) {
   const p = await api(`/users/${enc(name)}`);
+  const flash = sessionStorage.getItem('rlreps_flash');
+  if (flash && isMe(p.username)) { sessionStorage.removeItem('rlreps_flash'); setTimeout(() => app.querySelector('.profile-head')?.after(h('p', { class: 'form-status ok' }, flash)), 0); }
   setPage(`${p.username} on RL Reps`);
   const mine = isMe(p.username);
   let action = null;
@@ -1876,19 +1878,147 @@ async function profileView(name) {
       msgBox);
   }
   const reportSlot = h('div', {});
+  const pr = p.profile || {};
+  const filled = PROFILE_SHOWN.some((k) => pr[k] != null && pr[k] !== '' && !(Array.isArray(pr[k]) && !pr[k].length));
+  const details = [['playlist', 'Main playlist'], ['playstyle', 'Playstyle'], ['platform', 'Platform'], ['region', 'Region'], ['hitbox', 'Hitbox']]
+    .filter(([k]) => pr[k]).map(([k, label]) => h('div', { class: 'pf-detail' }, h('span', { class: 'muted small' }, label), h('strong', {}, pr[k])));
+  const st = p.stats || {};
   render(
-    h('div', { class: 'profile-page' },
+    h('div', { class: `profile-page pf-color-${pr.color || 'orange'}` },
+      h('div', { class: 'pf-banner' }),
       h('header', { class: 'profile-head' },
         avatar(p.username, 'big'),
         h('div', {},
           h('h1', {}, p.username),
-          p.discord ? h('p', {}, 'Discord: ', discordBadge(p.discord)) : h('p', { class: 'muted small' }, 'No Discord connected'),
-          p.memberSince ? h('p', { class: 'muted small' }, `Member since ${new Date(`${p.memberSince}T12:00:00`).toLocaleDateString([], { month: 'long', year: 'numeric' })}`) : null)),
+          pr.rank ? h('p', { class: 'pf-rank-line' },
+            h('span', { class: `rank-badge rank-${pr.rankTier}` }, pr.rank),
+            pr.goalRank ? h('span', { class: 'muted small' }, ' → aiming for ', h('strong', {}, pr.goalRank)) : null) : null,
+          p.discord ? h('p', {}, 'Discord: ', discordBadge(p.discord)) : null,
+          p.memberSince ? h('p', { class: 'muted small' }, `Member since ${new Date(`${p.memberSince}T12:00:00`).toLocaleDateString([], { month: 'long', year: 'numeric' })}`) : null),
+        mine && filled ? h('a', { class: 'btn small ghost pf-edit', href: '/profile' }, 'Edit profile') : null),
+      pr.lookingForTeam ? h('p', { class: 'lft-pill' }, '🤝 Looking for teammates') : null,
+      pr.bio ? h('p', { class: 'pf-bio' }, pr.bio) : null,
+      h('div', { class: 'pf-stats' },
+        h('div', {}, h('strong', {}, String(st.lessonsDone || 0)), h('span', {}, st.lessonsDone === 1 ? 'lesson done' : 'lessons done')),
+        h('div', {}, h('strong', {}, String(st.coursesFinished || 0)), h('span', {}, st.coursesFinished === 1 ? 'course finished' : 'courses finished')),
+        h('div', {}, h('strong', {}, `${st.streak || 0}${st.streak ? ' 🔥' : ''}`), h('span', {}, 'day streak'))),
+      pr.goals && pr.goals.length ? h('section', { class: 'pf-section' }, h('h2', {}, 'Working on'), h('div', { class: 'chips' }, pr.goals.map((g) => h('span', { class: 'goal-chip' }, g)))) : null,
+      details.length ? h('section', { class: 'pf-section' }, h('div', { class: 'pf-details' }, details)) : null,
+      mine && !filled ? h('section', { class: 'pf-empty' },
+        h('h2', {}, 'Make your profile yours'),
+        h('p', { class: 'muted' }, 'Add your rank, what you’re working on and how you play, so friends and teammates know who they’re practicing with.'),
+        h('a', { class: 'btn', href: '/profile' }, 'Set up my profile')) : null,
       action,
       me.user && !mine ? h('div', { class: 'safety-row' },
         h('button', { type: 'button', class: 'link-btn', onclick: async () => { if (await toggleBlock(p.username, p.youBlocked)) route(); } }, p.youBlocked ? 'Unblock' : 'Block'),
         h('button', { type: 'button', class: 'link-btn', onclick: () => fill(reportSlot, reportSlot.childElementCount ? [] : reportForm(p.username, { hasChat: Boolean(p.conversation) })) }, 'Report')) : null,
       reportSlot));
+}
+
+// /profile: pick your rank, goals, playstyle and so on (choices from GET /profile-options).
+const PROFILE_SHOWN = ['rank', 'goalRank', 'playlist', 'goals', 'playstyle', 'platform', 'region', 'hitbox', 'lookingForTeam', 'bio'];
+const PROFILE_GROUPS = [
+  ['Your rank', ['rank', 'goalRank', 'playlist']],
+  ['How you play', ['goals', 'playstyle', 'lookingForTeam']],
+  ['Your setup', ['platform', 'region', 'hitbox']],
+  ['About you', ['bio', 'color']],
+];
+let profileOptionsCache = null;
+async function profileEditView() {
+  if (!me.user) {
+    sessionStorage.setItem('rlreps_after_login', '/profile');
+    navigate('/login');
+    return;
+  }
+  const [{ profile }, opts] = await Promise.all([api('/users/me/profile'), profileOptionsCache || api('/profile-options')]);
+  profileOptionsCache = opts;
+  const field = Object.fromEntries(opts.fields.map((f) => [f.name, f]));
+  const value = { ...profile };
+  const status = h('p', { class: 'form-status', role: 'status' });
+  const dirty = () => { status.className = 'form-status'; status.textContent = ''; };
+
+  function chipsOne(f) {
+    const group = h('div', { class: 'chips', role: 'radiogroup', 'aria-label': f.label });
+    const draw = () => fill(group, f.choices.map((c) => h('button', {
+      type: 'button', class: 'chip-btn', role: 'radio', 'aria-checked': String(value[f.name] === c),
+      onclick: () => { value[f.name] = value[f.name] === c ? null : c; draw(); dirty(); },
+    }, c)));
+    draw();
+    return group;
+  }
+  function chipsMany(f) {
+    const note = h('span', { class: 'muted small' });
+    const group = h('div', { class: 'chips', role: 'group', 'aria-label': f.label });
+    const draw = () => {
+      const picked = value[f.name] || [];
+      note.textContent = `${picked.length} of ${f.max} picked`;
+      fill(group, f.choices.map((c) => {
+        const on = picked.includes(c);
+        return h('button', {
+          type: 'button', class: 'chip-btn', role: 'checkbox', 'aria-checked': String(on), disabled: !on && picked.length >= f.max,
+          onclick: () => { value[f.name] = on ? picked.filter((x) => x !== c) : [...picked, c]; draw(); dirty(); },
+        }, c);
+      }));
+    };
+    draw();
+    return [group, note];
+  }
+  function rankSelect(f) {
+    return h('select', { 'aria-label': f.label, onchange: (e) => { value[f.name] = e.target.value || null; dirty(); } },
+      h('option', { value: '' }, 'Not set'),
+      f.choices.map((c) => h('option', { value: c, selected: value[f.name] === c }, c)));
+  }
+  function colorPick(f) {
+    const group = h('div', { class: 'swatches', role: 'radiogroup', 'aria-label': f.label });
+    const draw = () => fill(group, f.choices.map((c) => h('button', {
+      type: 'button', class: `swatch pf-color-${c}`, role: 'radio', 'aria-label': c, title: c,
+      'aria-checked': String((value[f.name] || 'orange') === c),
+      onclick: () => { value[f.name] = c; draw(); dirty(); },
+    })));
+    draw();
+    return group;
+  }
+  function control(f) {
+    if (f.name === 'rank' || f.name === 'goalRank') return rankSelect(f);
+    if (f.name === 'color') return colorPick(f);
+    if (f.kind === 'one') return chipsOne(f);
+    if (f.kind === 'many') return chipsMany(f);
+    if (f.kind === 'flag') {
+      return h('label', { class: 'switch-row' },
+        h('input', { type: 'checkbox', checked: Boolean(value[f.name]), onchange: (e) => { value[f.name] = e.target.checked; dirty(); } }),
+        h('span', {}, 'Show a “Looking for teammates” tag on my profile'));
+    }
+    const count = h('span', { class: 'muted small' }, `${(value.bio || '').length}/${f.max}`);
+    return [h('textarea', { 'aria-label': f.label, rows: 3, maxlength: f.max, placeholder: 'Main since 2017, grinding for GC, always up for 2s after 8pm.', oninput: (e) => { value[f.name] = e.target.value; count.textContent = `${e.target.value.length}/${f.max}`; dirty(); } }, value[f.name] || ''), count];
+  }
+
+  const save = h('button', { class: 'btn', type: 'submit' }, 'Save profile');
+  const form = h('form', { class: 'profile-editor', onsubmit: async (e) => {
+    e.preventDefault();
+    save.disabled = true;
+    try {
+      const body = {};
+      for (const f of opts.fields) if (value[f.name] != null) body[f.name] = value[f.name];
+      await api('/users/me/profile', { method: 'PUT', body });
+      sessionStorage.setItem('rlreps_flash', 'Profile saved.');
+      navigate(`/u/${enc(me.user.username)}`);
+    } catch (err) {
+      status.className = 'form-status error';
+      status.textContent = err.message;
+    } finally {
+      save.disabled = false;
+    }
+  } },
+  PROFILE_GROUPS.map(([title, names]) => h('section', { class: 'settings-card' },
+    h('h2', {}, title),
+    names.filter((n) => field[n]).map((n) => h('div', { class: 'pf-field' }, h('h3', {}, field[n].label), control(field[n]))))),
+  h('div', { class: 'row pf-save' }, save, h('a', { class: 'btn ghost', href: `/u/${enc(me.user.username)}` }, 'Cancel')),
+  status);
+
+  render(h('div', { class: 'settings' },
+    h('h1', {}, 'Your profile'),
+    h('p', { class: 'muted' }, 'Pick what fits. Everything is optional, and anyone who opens your profile can see it.'),
+    form));
 }
 
 // Account page: connect or disconnect Discord (verified by signing in with Discord).
@@ -1936,7 +2066,7 @@ app.addEventListener('click', (e) => {
 });
 
 // ---------- router ----------
-const PAGE_TITLES = { messages: 'Messages', friends: 'Friends', u: 'Player profile', packs: 'Rocket League Training Pack Codes by Skill', create: 'Make your own course', made: 'Member-made course', login: 'Log in', register: 'Sign up', account: 'Account settings', 'forgot-password': 'Forgot password', 'reset-password': 'Choose a new password', advertise: 'Advertise on RL Reps', founder: 'Blain College, Founder of RL Reps', course: 'Course' };
+const PAGE_TITLES = { messages: 'Messages', friends: 'Friends', profile: 'Your profile', u: 'Player profile', packs: 'Rocket League Training Pack Codes by Skill', create: 'Make your own course', made: 'Member-made course', login: 'Log in', register: 'Sign up', account: 'Account settings', 'forgot-password': 'Forgot password', 'reset-password': 'Choose a new password', advertise: 'Advertise on RL Reps', founder: 'Blain College, Founder of RL Reps', course: 'Course' };
 // The first page comes ready-made from the server (lib/pages.js). If the API
 // can't be reached at all on that first load, keep that page instead of an
 // error: search engines obey robots.txt's "Disallow: /api/", so their API calls
@@ -1969,6 +2099,7 @@ async function route() {
     if (parts[0] === 'messages' && parts[1] === 'g' && parts[2]) return await groupView(parts[2]);
     if (parts[0] === 'messages' && parts[1]) return await chatView(parts[1]);
     if (parts[0] === 'friends') return await friendsView();
+    if (parts[0] === 'profile' && !parts[1]) return await profileEditView();
     if (parts[0] === 'messages') return await messagesView();
     if (parts[0] === 'u' && parts[1]) return await profileView(parts[1]);
     if (parts[0] === 'create' && parts[1]) return await courseEditorView(parts[1]);

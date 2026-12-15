@@ -1453,3 +1453,56 @@ test('Claude client sends the documented request', async () => {
   await assert.rejects(failing.messages({}), (err) => err instanceof ClaudeError && err.status === 429 && err.type === 'rate_limit_error');
   assert.equal(createClaude({ apiKey: '' }).configured, false);
 });
+
+test('profiles: pick rank, goals and more; others see them with practice stats', async () => {
+  const { server, base } = await startServer();
+  const [ann, bob, anon] = [client(base), client(base), client(base)];
+  try {
+    for (const [c, name] of [[ann, 'ann_pf'], [bob, 'bob_pf']]) {
+      assert.equal((await c('POST', '/api/v1/users', { username: name, password: 'longenough1', email: `${name}@example.com` })).status, 201);
+    }
+    const opts = (await anon('GET', '/api/v1/profile-options')).body;
+    const field = Object.fromEntries(opts.fields.map((f) => [f.name, f]));
+    assert.ok(field.rank.choices.includes('Supersonic Legend'));
+    assert.equal(field.goals.kind, 'many');
+
+    assert.deepEqual((await ann('GET', '/api/v1/users/me/profile')).body.profile, {});
+    assert.equal((await anon('GET', '/api/v1/users/me/profile')).status, 401);
+    assert.equal((await anon('PUT', '/api/v1/users/me/profile', { rank: 'Gold I' })).status, 401);
+
+    const good = { rank: 'Champion II', goalRank: 'Grand Champion I', playlist: '2v2 Doubles', goals: ['Air dribbles', 'Rotations'], playstyle: 'Playmaker', platform: 'PC', region: 'US East', hitbox: 'Octane', lookingForTeam: true, bio: '  Main since 2017 <b>hi</b>\r\n\r\n\r\nup for 2s  ', color: 'blue' };
+    let r = await ann('PUT', '/api/v1/users/me/profile', good);
+    assert.equal(r.status, 200);
+    assert.equal(r.body.profile.bio, 'Main since 2017 <b>hi</b>\n\nup for 2s', 'trimmed, kept as plain text');
+
+    // Bad choices are refused, and nothing is saved.
+    for (const bad of [{ rank: 'Grand Champ' }, { goals: ['Flicks', 'Kickoffs', 'Rotations', 'Flip resets', 'Wave dashes'] }, { goals: ['Hacking'] }, { bio: 'x'.repeat(201) }, { lookingForTeam: 'yes' }, { favouriteFood: 'pizza' }, { color: '#fff' }]) {
+      r = await ann('PUT', '/api/v1/users/me/profile', bad);
+      assert.equal(r.status, 422, JSON.stringify(bad));
+    }
+    assert.equal((await ann('GET', '/api/v1/users/me/profile')).body.profile.rank, 'Champion II');
+
+    // Practice shows up as stats.
+    await ann('PUT', '/api/v1/users/me/progress/aerial-foundations/how-to-practice');
+    r = await bob('GET', '/api/v1/users/ann_pf');
+    assert.equal(r.body.profile.rank, 'Champion II');
+    assert.equal(r.body.profile.rankTier, 'champion');
+    assert.deepEqual(r.body.profile.goals, ['Air dribbles', 'Rotations']);
+    assert.equal(r.body.profile.lookingForTeam, true);
+    assert.equal(r.body.stats.lessonsDone, 1);
+    assert.equal(r.body.stats.streak, 1);
+    assert.equal(r.body.email, undefined);
+    assert.equal((await anon('GET', '/api/v1/users/ann_pf')).body.profile.hitbox, 'Octane', 'public');
+
+    // Clearing: an empty profile saves.
+    assert.deepEqual((await ann('PUT', '/api/v1/users/me/profile', {})).body.profile, {});
+    assert.equal((await bob('GET', '/api/v1/users/ann_pf')).body.profile.rank, undefined);
+
+    // The editor page is served (not indexed).
+    const page = await fetch(`${base}/profile`);
+    assert.equal(page.status, 200);
+    assert.match(await page.text(), /noindex/);
+  } finally {
+    server.close();
+  }
+});
