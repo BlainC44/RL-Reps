@@ -34,6 +34,7 @@ Use the training packs below. In Free Play, you can also pop the ball onto your 
 :::packs
 F1D5-36FA-257C-80A8 | Backboard Clears | WayProtein |  | Clears off your backboard, made for the half-volley boom.
 B1BB-45DA-0741-FB32 | Backboard Clears Exercise | Droogans | Diamond | More backboard clear reps once the first pack feels easy. | featured
+5053-597D-C47B-B5B0 | Powerclears on wall | Wa eeuuuuh | Champion | Power clears off the wall, for when the boom feels easy. | featured
 :::
 
 # A rep counts when…

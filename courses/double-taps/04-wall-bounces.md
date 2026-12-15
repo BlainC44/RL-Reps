@@ -34,6 +34,9 @@ AA45-95EE-F113-CC22 | Wall reads (from the video) | Cracked Zac |  | The pack fr
 85B9-2469-C941-1176 | Clears - Backboard Reads | Poquito | Diamond | Read balls off your backboard and clear them. | featured
 7EEC-AFC2-FFEB-5B14 | Defensive backboard reads | CJCJ |  | A pro player's pack of backboard reads from your own goal. | featured
 E994-A449-A1D9-4B08 | Complex Rebounds | Coach Ryuu |  | Harder rebounds off more than one surface. | featured
+9F6D-4387-4C57-2E4B | Wall Shots |  | Platinum | Wall shots: meet the ball off the side wall and put it on target.
+5CF8-898D-E2CE-201A | Side Wall Reads | Tylacto |  | A pro player's pack of reads off the side wall. | featured
+D68F-3BD8-6DFD-4A51 | Ceiling Bounces | WayProtein | Platinum | Balls that bounce off the ceiling: read where they come down. | featured
 :::
 
 # A rep counts when…
