@@ -28,8 +28,12 @@ Free Play: roll the ball out from the middle and shoot from different angles. Th
 # Training packs
 
 :::packs
-6CF3-4C0B-32B4-1AC7 | Strength and Accuracy | Virge |  | From the video above: shots that reward power *and* placement.
+2D89-9321-42D2-48BA | Bronze/Silver Training |  | Silver | Beginner ground shooting for Bronze and Silver players.
+7C94-D3A7-46A9-82DC | Ground shots v1 | Coach Ryuu | Gold | Simple ground shots for new players. | featured
+42BF-686D-E047-574B | Shots You Shouldn't Miss |  | Gold | Open shots to finish every time.
 4912-A5C9-9A56-555D | Shooting Consistency | WayProtein | Platinum | Simple ground shots to build a repeatable approach. | featured
+6CF3-4C0B-32B4-1AC7 | Strength and Accuracy | Virge |  | From the video above: shots that reward power *and* placement.
+1B69-2B20-19E0-CFEF | Ground Shots 2 |  |  | A harder follow-up to the Ground Shots pack.
 :::
 
 # A rep counts when…

@@ -29,6 +29,7 @@ Free Play. Pop the ball up with a jump-hit or let it bounce high, then back off 
 
 :::packs
 0A40-E21D-61C1-49C6 | Novice Aerials | WayProtein | Beginner | Start here: slow, reachable first aerials. | featured
+57AA-3994-71EC-7BCD | Carl's Aerial Training | Carl Spangler | Silver | More beginner aerials between Novice and Basic. | featured
 F0BD-E416-D47D-AF28 | Basic Aerials |  | Platinum | The next step once novice aerials feel easy.
 :::
 

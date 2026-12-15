@@ -27,6 +27,8 @@ Turn your car around 180° quickly while keeping momentum — the fastest way to
 :::packs
 549A-4BDE-CDB4-C6F5 | Half Flips | Lazord | Intermediate | Focused reps of the half-flip itself.
 306E-237A-053E-BE1E | Cancel/Half Flip Shots | Yeeza | Advanced | Half-flip straight into a shot, like in a real game.
+936E-C293-5DF5-2D5C | Speed Flip |  | Diamond | Next step after the half flip: the speed flip uses the same flip cancel, and it's how you win kickoffs.
+BFAA-45A5-7A56-73CC | Fast Kickoff | VaporGB | Champion | Kickoff practice: get to the ball first with a fast kickoff. | featured
 :::
 
 # A rep counts when…

@@ -31,6 +31,7 @@ Free Play, standing still. Then do it while driving, then off a double jump for 
 :::packs
 E5A4-4C29-BBCF-1F9D | Freestyle Confidence Booster | PLEXICRAFT | Gold | Simple air-control shots that get you comfortable rolling before you touch the ball. | featured
 5A4C-C195-64C7-557A | Sensitive Freestyle Training | SENS. FER | Platinum | Shots that need small, controlled rolls rather than big spins. | featured
+A3E1-92C2-8757-4195 | Aerial Car Control | Kevpert | Gold | Aerial car control, with a video from the creator on how to train it. | featured
 :::
 
 # A rep counts when…

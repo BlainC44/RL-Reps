@@ -34,8 +34,14 @@ Use the training packs below.
 # Training packs
 
 :::packs
-859E-5768-6175-235B | Big D's Backboard D | Deifik |  | Backboard defense scenarios, including cutting balls off from the ground.
+6AFE-E510-BAA3-CB43 | Bush's Progressive Saves Pack | Bush | Bronze | Start here for saves and goalie practice: the saves get harder as you go. | featured
 87E7-773A-CBE5-B2C3 | Novice Defender | WayProtein | Gold | Easier saves to build the basics of defending from your net. | featured
+2E23-ABD5-20C6-DBD4 | Saves |  |  | Nearly 50 saves of different difficulty, for goalie reps.
+859E-5768-6175-235B | Big D's Backboard D | Deifik |  | Backboard defense scenarios, including cutting balls off from the ground.
+6A8C-7B90-2AAA-B6B5 | Shadow Saves | WayProtein | Platinum | Shadow defense: drop back goal-side of the attacker, then make the save. | featured
+9EF6-3C57-C7BD-96C8 | Shadow Defence | Timbo2k | Platinum | More shadow defense reps: stay between the ball and your net instead of diving in. | featured
+5CCE-FB29-7B05-A0B1 | Shadow Defense | Orangepie | Diamond | Harder shadow defense once the Platinum packs feel easy. | featured
+6726-51F1-6B0D-9540 | Shadow Defense |  | Champion | The hardest shadow defense pack here.
 :::
 
 # A rep counts when…

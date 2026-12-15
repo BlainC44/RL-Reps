@@ -32,6 +32,7 @@ Start with the advanced pack from Wayton Pilkin's video, then the pro pack. In g
 :::packs
 41BA-E310-EBFD-F32F | Advanced flip reset pack (from Wayton Pilkin's video) | Wayton Pilkin |  | The advanced pack from this course's flip reset video. |
 2186-5167-B7C8-C46F | Flip Reset Shots | Torment |  | A pro player's flip reset shot pack, the hardest on its Psyonix list. | featured
+86BB-9444-FFD6-D610 | Advanced Ceiling Shots |  | Grand Champion | Ceiling shots: your wheels touch the ceiling instead of the ball, and you keep a flip for the shot, like a reset.
 :::
 
 # A rep counts when…

@@ -34,6 +34,7 @@ Free Play: hit the ball toward your own backwall from midfield, then race back a
 :::packs
 9274-D4A2-967B-0D7A | Wall Clears | JSTN | Pro pack | Fast shots into your backboard: get up the wall and meet them. | featured
 D7F8-FD53-98D1-DAFE | Backboard Saves |  | Diamond | Saves on balls headed for your backboard.
+C98A-5DC3-7B3C-E1D4 | Lobbed Saves | Ashboio | Diamond | Aerial saves on high, lobbed balls dropping toward your goal. | featured
 :::
 
 # A rep counts when…

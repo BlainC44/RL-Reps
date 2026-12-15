@@ -37,6 +37,7 @@ Free Play: pop the ball onto your car (drive into it slowly, or drop it on yours
 C28F-E8B5-5F0B-742D | Dribble Training For Beginners | Filip Jestem | Silver | Get the ball on your car and keep it there. Do this first if dribbling is shaky. | featured
 FF26-4FC6-7505-26AD | Beesting's Dribble Progression | Beesting | Gold | Step-by-step dribbles, harder each shot. | featured
 7067-44F0-A1C8-7DAC | Dribble Flick Playground | Wayprotein | Gold | Dribble, then flick it in. | featured
+3337-A6D5-AFF9-C2C6 | Delayed Flicks | Yeeza | Platinum | Hold the ball on your car a moment longer, then flick. | featured
 :::
 
 # A rep counts when…

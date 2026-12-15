@@ -31,9 +31,11 @@ Free Play: hit the ball into the corner so it comes back across the goal, then m
 # Training packs
 
 :::packs
+F5CA-64AE-7FE1-F4F7 | Receiving Passes | Stormclord | Gold | Start here: receiving passes, with a good first touch. | featured
+77FA-2EE6-E7D3-2670 | Aerial shots from passes | Holocene |  | Meet a pass in the air and score. |
+C14C-036C-7DAD-1FD5 | Non-perfect passes | Onkel_Gustav | Diamond | Passes that don't arrive perfectly, like in a real game. | featured
 5E3A-FC4A-3AD7-0BBD | Redirects (50 shots) | Kevpert |  | 50 passes to redirect in, from the creator's redirect tutorial. |
 5628-4705-8379-C12F | Redirect pack | James RL |  | From the "How to Redirect FASTER" video. |
-77FA-2EE6-E7D3-2670 | Aerial shots from passes | Holocene |  | Meet a pass in the air and score. |
 C272-B586-A45A-3675 | Redirects [XXL Pack, Hard] |  |  | A big, hard set of redirects. |
 :::
 
