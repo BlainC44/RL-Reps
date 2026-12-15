@@ -160,6 +160,8 @@ Every label must go through `esc()`, since a raw `&` breaks the SVG. After chang
 
 ## Status (2026-12-04)
 
+- 2026-12-15: messages between players live (`8e8d4f2`; built in ~105 s, Amplify job number not checked, the AWS connector needs reconnecting). Checked on rlreps.net: `/messages` serves (signed out → login), `/users/me/conversations` and `/users/me/blocks` answer 401 signed out, unknown player 404, `/discord/connect` signed out → `/login`, robots blocks `/messages` and `/u/`, spec lists the new routes. `/u/<name>` hits the same trailing-slash 404 quirk as `/made/<id>` but the app draws the page. Not done yet: Discord app + keys (Blain), and a real Discord round trip after that.
+
 - 2026-12-15: 26 more sourced training packs live (`77753ff`, 116 packs in all; sources in Psyonix featured lists on rocketleague.com and two Dignitas guides). Kickoff packs sit in the Half flip lesson and ceiling packs in Double Taps / Flip Resets lessons, since no lesson teaches those yet. No allowed source had musty flick or catching packs.
 
 - 2026-12-15: training pack finder live (`f5c436e`). Checked on rlreps.net: `/packs` has its own title and lists every code, is in the sitemap, `?q=flip+resets` finds 5 packs, `?q=saves&tier=advanced` shows 2 in the page, bad filters answer 422.
