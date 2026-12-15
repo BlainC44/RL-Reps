@@ -79,6 +79,31 @@ To set it: the same stack update as above (it can be done together with the bot 
 address into **AdsInbox**. Until then, messages are only saved; find them in DynamoDB → Explore items →
 `rl-reps`, filter `pk` begins with `ADINQ#`, or in CloudWatch (`Ad inquiry … saved`).
 
+## Messages and "Connect Discord"
+
+Members can message each other (message requests, block, report) with nothing to set up. Chats live in the
+table (`CONV#…`, messages `MSG#…`); reports are saved as `REPORT#…` (kept 2 years) and emailed to
+**ReportsInbox** (or **AdsInbox** if that's blank). Until one is set, find reports in DynamoDB
+(`pk` begins with `REPORT#`) or CloudWatch (`Report … saved`).
+
+"Connect Discord" stays off (the account page says "isn't switched on yet") until the function has a Discord app's
+id and secret. One-time setup, about 5 minutes:
+
+1. Go to https://discord.com/developers/applications, sign in with Discord, click **New Application**, name it
+   `RL Reps`, accept Discord's terms (Blain does this: it's his Discord account).
+2. Open **OAuth2**. Under **Redirects** click **Add Redirect** and paste exactly
+   `https://rlreps.net/api/v1/discord/callback`, then **Save Changes**.
+3. On the same page copy the **Client ID**, then click **Reset Secret** and copy the **Client Secret**
+   (Blain pastes it in step 4; it's never put in the repo or a chat).
+4. AWS console → Lambda → `rl-reps-api` → Configuration → Environment variables → Edit → add
+   `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET` and `DISCORD_REDIRECT_URI` (= the address in step 2) → Save.
+   Optionally `REPORTS_INBOX` = where reports should go.
+
+Careful: a later CloudFormation stack update rewrites the function's environment from the template. The repo
+template has these as parameters (**DiscordClientId**, **DiscordClientSecret**, **DiscordRedirectUri**,
+**ReportsInbox**); fill them in on that update, or they'll be wiped. Members only share their Discord name
+(scope `identify`); the site never sees their messages, servers or email.
+
 ## Deploying after the move
 
 Push to `main`. Amplify runs `npm test`, builds the site, and (with `API_FUNCTION_NAME` set) uploads the API code.

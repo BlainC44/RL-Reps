@@ -954,6 +954,170 @@ test('question bot model clients: Nova Micro on Bedrock by default, Claude by na
   assert.equal(bodies[1].fallbacks, undefined);
 });
 
+test('messages: requests, accept, packs, blocks, reports and profiles', async () => {
+  const sent = [];
+  const { server, base } = await startServer({ mailer: { configured: true, async send(m) { sent.push(m); } } });
+  const ann = client(base);
+  const bob = client(base);
+  const cat = client(base);
+  const anon = client(base);
+  try {
+    for (const [c, name] of [[ann, 'ann_dm'], [bob, 'bob_dm'], [cat, 'cat_dm']]) {
+      assert.equal((await c('POST', '/api/v1/users', { username: name, password: 'longenough1', email: `${name}@example.com` })).status, 201);
+    }
+    assert.equal((await anon('GET', '/api/v1/users/me/conversations')).status, 401);
+
+    // Public profile: no email.
+    let r = await anon('GET', '/api/v1/users/BOB_DM');
+    assert.equal(r.status, 200);
+    assert.equal(r.body.username, 'bob_dm');
+    assert.equal(r.body.email, undefined);
+    assert.equal(r.body.discord, null);
+    assert.equal((await anon('GET', '/api/v1/users/nobody_here')).status, 404);
+
+    // A message request: one message, then wait.
+    assert.equal((await ann('POST', '/api/v1/users/me/conversations', { to: 'ann_dm', text: 'me' })).status, 422);
+    assert.equal((await ann('POST', '/api/v1/users/me/conversations', { to: 'bob_dm' })).status, 422, 'needs text or a pack');
+    r = await ann('POST', '/api/v1/users/me/conversations', { to: 'Bob_DM', text: 'Want to run some packs?', pack: { code: '0a40-e21d-61c1-49c6' } });
+    assert.equal(r.status, 201);
+    assert.equal(r.body.conversation.status, 'request-sent');
+    assert.equal(r.body.messages[0].pack.name, 'Novice Aerials', 'a site pack gets its name');
+    assert.equal((await ann('POST', '/api/v1/users/me/conversations', { to: 'bob_dm', text: 'again' })).status, 409);
+    assert.equal((await ann('POST', '/api/v1/users/me/conversations/bob_dm/messages', { text: 'hello??' })).status, 403, 'wait for accept');
+
+    r = await bob('GET', '/api/v1/users/me');
+    assert.equal(r.body.unreadMessages, 1);
+    r = await bob('GET', '/api/v1/users/me/conversations');
+    assert.equal(r.body.requests, 1);
+    assert.equal(r.body.conversations[0].status, 'request-received');
+    assert.equal(r.body.conversations[0].with, 'ann_dm');
+    assert.equal((await bob('POST', '/api/v1/users/me/conversations/ann_dm/messages', { text: 'hi' })).status, 409, 'accept first');
+    assert.equal((await ann('PATCH', '/api/v1/users/me/conversations/bob_dm', { status: 'accepted' })).status, 409, 'only the receiver accepts');
+    assert.equal((await cat('GET', '/api/v1/users/me/conversations/ann_dm')).status, 404, 'others can\'t read it');
+
+    r = await bob('PATCH', '/api/v1/users/me/conversations/ann_dm', { status: 'accepted' });
+    assert.equal(r.body.conversation.status, 'accepted');
+    r = await bob('POST', '/api/v1/users/me/conversations/ann_dm/messages', { text: '<b>sure</b>', pack: { code: 'ABCD-ABCD-ABCD-ABCD', name: 'My own pack' } });
+    assert.equal(r.status, 201);
+    assert.equal(r.body.pack.name, 'My own pack');
+    assert.equal(r.body.pack.onSite, false);
+    assert.equal((await bob('POST', '/api/v1/users/me/conversations/ann_dm/messages', { pack: { code: 'nope' } })).status, 422);
+
+    r = await ann('GET', '/api/v1/users/me/conversations/bob_dm');
+    assert.equal(r.body.messages.length, 2);
+    assert.equal(r.body.messages[1].text, '<b>sure</b>', 'stored as plain text; the page shows it as text');
+    assert.equal(r.body.with.username, 'bob_dm');
+    assert.equal((await ann('GET', '/api/v1/users/me')).body.unreadMessages, 0, 'opening it marks it read');
+    const after = r.body.messages[1].createdAt;
+    await bob('POST', '/api/v1/users/me/conversations/ann_dm/messages', { text: 'new one' });
+    r = await ann('GET', `/api/v1/users/me/conversations/bob_dm?after=${encodeURIComponent(after)}`);
+    assert.deepEqual(r.body.messages.map((m) => m.text), ['new one']);
+    assert.equal((await ann('DELETE', '/api/v1/users/me/conversations/bob_dm')).status, 409, 'accepted chats are blocked, not deleted');
+
+    // Declining a request removes it.
+    await cat('POST', '/api/v1/users/me/conversations', { to: 'ann_dm', text: 'hey' });
+    assert.equal((await ann('DELETE', '/api/v1/users/me/conversations/cat_dm')).status, 204);
+    assert.equal((await cat('GET', '/api/v1/users/me/conversations')).body.conversations.length, 0);
+
+    // Blocking stops messages both ways.
+    assert.equal((await ann('PUT', '/api/v1/users/me/blocks/cat_dm')).status, 204);
+    assert.equal((await cat('POST', '/api/v1/users/me/conversations', { to: 'ann_dm', text: 'hey again' })).status, 403);
+    assert.equal((await ann('POST', '/api/v1/users/me/conversations', { to: 'cat_dm', text: 'hi' })).status, 403);
+    assert.deepEqual((await ann('GET', '/api/v1/users/me/blocks')).body.blocked.map((b) => b.username), ['cat_dm']);
+    assert.equal((await ann('GET', '/api/v1/users/cat_dm')).body.youBlocked, true);
+    assert.equal((await ann('DELETE', '/api/v1/users/me/blocks/cat_dm')).status, 204);
+    assert.equal((await cat('POST', '/api/v1/users/me/conversations', { to: 'ann_dm', text: 'hey again' })).status, 201);
+
+    // Reports go to the owner, with the chat if asked.
+    process.env.REPORTS_INBOX = 'owner@example.com';
+    assert.equal((await ann('POST', '/api/v1/reports', { username: 'bob_dm', reason: 'nope' })).status, 422);
+    r = await ann('POST', '/api/v1/reports', { username: 'bob_dm', reason: 'spam', details: 'test', includeMessages: true });
+    assert.equal(r.status, 202);
+    assert.equal(sent.at(-1).to, 'owner@example.com');
+    assert.match(sent.at(-1).subject, /ann_dm reported bob_dm \(Spam\)/);
+    assert.match(sent.at(-1).text, /bob_dm: new one/);
+    delete process.env.REPORTS_INBOX;
+
+    // Discord isn't set up in tests: connecting says so.
+    assert.equal((await ann('GET', '/api/v1/users/me')).body.discordAvailable, false);
+    const res = await fetch(`${base}/api/v1/discord/connect`, { redirect: 'manual' });
+    assert.equal(res.status, 302, 'signed out: off to log in');
+    assert.equal(res.headers.get('location'), '/login');
+
+    // Pages load (and stay out of search engines).
+    for (const p of ['/messages', '/messages/bob_dm', '/u/bob_dm']) {
+      const page = await fetch(base + p);
+      assert.equal(page.status, 200, p);
+      assert.match(await page.text(), /<meta name="robots" content="noindex">/, p);
+    }
+  } finally {
+    server.close();
+  }
+});
+
+test('Discord: connect by signing in with Discord; state is checked; one account each', async () => {
+  const calls = [];
+  const fakeDiscord = async (url, opts = {}) => {
+    calls.push({ url, opts });
+    if (url.endsWith('/oauth2/token')) {
+      const body = new URLSearchParams(opts.body);
+      if (body.get('code') !== 'good-code') return new Response('{}', { status: 400 });
+      return Response.json({ access_token: 'tok', token_type: 'Bearer' });
+    }
+    if (url.endsWith('/users/@me')) return Response.json({ id: '80351110224678912', username: 'nelly', global_name: 'Nelly' });
+    return new Response('', { status: 404 });
+  };
+  const discord = { clientId: 'cid', clientSecret: 'shh', redirectUri: 'https://rlreps.test/api/v1/discord/callback', fetch: fakeDiscord };
+  const { server, base } = await startServer({ discord });
+  const signUp = async (name) => {
+    const res = await fetch(`${base}/api/v1/users`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: name, password: 'longenough1', email: `${name}@example.com` }) });
+    return res.headers.get('set-cookie').split(';')[0];
+  };
+  const go = (path, cookie) => fetch(base + path, { redirect: 'manual', headers: { Cookie: cookie } });
+  try {
+    const sess = await signUp('discord_one');
+    let res = await go('/api/v1/discord/connect', sess);
+    assert.equal(res.status, 302);
+    const to = new URL(res.headers.get('location'));
+    assert.equal(to.origin + to.pathname, 'https://discord.com/oauth2/authorize');
+    assert.equal(to.searchParams.get('scope'), 'identify');
+    assert.equal(to.searchParams.get('redirect_uri'), discord.redirectUri);
+    const state = to.searchParams.get('state');
+    const stateCookie = res.headers.get('set-cookie').split(';')[0];
+    assert.match(res.headers.get('set-cookie'), /HttpOnly/);
+
+    // A wrong state (someone else's link) is refused.
+    res = await go(`/api/v1/discord/callback?code=good-code&state=forged`, `${sess}; ${stateCookie}`);
+    assert.equal(res.headers.get('location'), '/account?discord=error');
+    res = await go(`/api/v1/discord/callback?error=access_denied&state=${state}`, `${sess}; ${stateCookie}`);
+    assert.equal(res.headers.get('location'), '/account?discord=cancelled');
+    res = await go(`/api/v1/discord/callback?code=good-code&state=${state}`, `${sess}; ${stateCookie}`);
+    assert.equal(res.headers.get('location'), '/account?discord=linked');
+    assert.equal(new URLSearchParams(calls.find((c) => c.url.endsWith('/token')).opts.body).get('client_secret'), 'shh');
+
+    let me = await (await go('/api/v1/users/me', sess)).json();
+    assert.deepEqual(me.discord, { username: 'nelly', globalName: 'Nelly', verified: true });
+    assert.equal(me.discordAvailable, true);
+    const profile = await (await fetch(`${base}/api/v1/users/discord_one`)).json();
+    assert.equal(profile.discord.username, 'nelly');
+    assert.equal(JSON.stringify(profile).includes('80351110224678912'), false, 'the Discord id stays private');
+
+    // The same Discord account can't go on a second RL Reps account.
+    const sess2 = await signUp('discord_two');
+    res = await go('/api/v1/discord/connect', sess2);
+    const state2 = new URL(res.headers.get('location')).searchParams.get('state');
+    res = await go(`/api/v1/discord/callback?code=good-code&state=${state2}`, `${sess2}; ${res.headers.get('set-cookie').split(';')[0]}`);
+    assert.equal(res.headers.get('location'), '/account?discord=taken');
+
+    // Disconnect frees it.
+    assert.equal((await fetch(`${base}/api/v1/users/me/discord`, { method: 'DELETE', headers: { Cookie: sess } })).status, 204);
+    me = await (await go('/api/v1/users/me', sess)).json();
+    assert.equal(me.discord, null);
+  } finally {
+    server.close();
+  }
+});
+
 test('pack finder: search packs by what they train, with filters', async () => {
   const { server, base } = await startServer();
   const get = async (p) => { const r = await fetch(`${base}/api/v1${p}`); return { status: r.status, body: await r.json() }; };

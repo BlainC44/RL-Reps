@@ -32,6 +32,27 @@
       "Type": "String",
       "Default": "",
       "Description": "Email address that receives messages from the Advertise form. Leave blank to only save them (in the table, pk ADINQ#...)."
+    },
+    "DiscordClientId": {
+      "Type": "String",
+      "Default": "",
+      "Description": "Discord app's Client ID (Discord Developer Portal > your app > OAuth2), for 'Connect Discord'. Leave blank to keep it off."
+    },
+    "DiscordClientSecret": {
+      "Type": "String",
+      "Default": "",
+      "NoEcho": true,
+      "Description": "Discord app's Client Secret (same page). Leave blank to keep 'Connect Discord' off."
+    },
+    "DiscordRedirectUri": {
+      "Type": "String",
+      "Default": "https://rlreps.net/api/v1/discord/callback",
+      "Description": "Must match the Redirect you add in the Discord app's OAuth2 settings, exactly."
+    },
+    "ReportsInbox": {
+      "Type": "String",
+      "Default": "",
+      "Description": "Email address that receives reports about players. Blank = use AdsInbox; both blank = only saved (pk REPORT#...)."
     }
   },
   "Resources": {
@@ -229,6 +250,18 @@
             },
             "ADS_INBOX": {
               "Ref": "AdsInbox"
+            },
+            "DISCORD_CLIENT_ID": {
+              "Ref": "DiscordClientId"
+            },
+            "DISCORD_CLIENT_SECRET": {
+              "Ref": "DiscordClientSecret"
+            },
+            "DISCORD_REDIRECT_URI": {
+              "Ref": "DiscordRedirectUri"
+            },
+            "REPORTS_INBOX": {
+              "Ref": "ReportsInbox"
             }
           }
         },

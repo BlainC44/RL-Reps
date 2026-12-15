@@ -47,7 +47,7 @@ function buildSite() {
   const courses = loadCourses(path.join(ROOT, 'courses'));
   const { list } = courses;
   const template = fs.readFileSync(path.join(ROOT, 'public', 'index.html'), 'utf8');
-  const paths = [...sitePaths(courses), '/login', '/register', '/account', '/forgot-password', '/reset-password', '/create'];
+  const paths = [...sitePaths(courses), '/login', '/register', '/account', '/forgot-password', '/reset-password', '/create', '/messages'];
   for (const p of paths) {
     const file = path.join(out, p === '/' ? 'index.html' : `${p.slice(1)}.html`);
     fs.mkdirSync(path.dirname(file), { recursive: true });
