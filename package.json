@@ -10,7 +10,8 @@
     "serve": "node server.js",
     "db": "node --no-warnings scripts/build-db.js",
     "build:amplify": "node scripts/build-amplify.js",
-    "migrate:dynamo": "node scripts/migrate-to-dynamo.js"
+    "migrate:dynamo": "node scripts/migrate-to-dynamo.js",
+    "build:replay-reader": "sh scripts/build-replay-reader.sh"
   },
   "engines": {
     "node": ">=22"

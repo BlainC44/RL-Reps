@@ -1506,3 +1506,169 @@ test('profiles: pick rank, goals and more; others see them with practice stats',
     server.close();
   }
 });
+
+// The Replay lab's browser code (public/replay-lab.js), loaded into Node so a track
+// it packs can be checked against what the server accepts.
+function loadReplayLab() {
+  const vm = require('node:vm');
+  const ctx = vm.createContext({ window: {}, Blob, Response, CompressionStream, DecompressionStream, TextDecoder, DataView, Uint8Array, Uint16Array, Int16Array, btoa, atob, String, Math });
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'public', 'replay-lab.js'), 'utf8'), ctx);
+  return ctx.window.ReplayLab;
+}
+
+// A small made-up game: the ball and two cars moving, one car demolished for a while.
+function fakeReplay(lab, { frames = 120, players = 2 } = {}) {
+  const W = 1 + (players + 1) * 5;
+  const data = new Int16Array(frames * W);
+  for (let f = 0; f < frames; f++) {
+    data[f * W] = 300 - Math.floor(f / 10);
+    for (let e = 0; e <= players; e++) {
+      const o = f * W + 1 + e * 5;
+      if (e === 2 && f > 50 && f < 80) { data.fill(-32768, o, o + 5); continue; }
+      data.set([e * 1000 - 2000 + f * 7, -4000 + f * 50, 17 + (e === 0 ? 76 + (f % 40) * 20 : 0), e ? Math.round(Math.sin(f / 10) * 31415) : 0, e ? (f * 2) % 256 + (f % 3 === 0 ? 256 : 0) : 0], o);
+    }
+  }
+  return { data, W, frames };
+}
+
+test('Replay lab: upload, share by link, notes and drawings, owner-only changes', async () => {
+  const lab = loadReplayLab();
+  const { server, base } = await startServer();
+  const owner = client(base);
+  const other = client(base);
+  const anon = client(base);
+  try {
+    // The browser packs the track; unpacking gives the same numbers back.
+    const { data, W, frames } = fakeReplay(lab);
+    const track = await lab.packTrack(data, W);
+    assert.deepEqual(Array.from(await lab.unpackTrack(track, frames, W)), Array.from(data));
+
+    const upload = {
+      title: '', rate: 10, frames, track, me: 1,
+      meta: { map: 'Stadium_P', date: '2026-12-16 10-00-00', matchType: 'Online', recordedBy: 'blue_guy', teamSize: 1, score: [1, 0] },
+      players: [{ name: 'blue_guy', team: 0, platform: 'Epic', score: 300, goals: 1, assists: 0, saves: 2, shots: 3 }, { name: 'orange<b>', team: 1, score: 120 }],
+      goals: [{ t: 8.4, team: 0, player: 'blue_guy' }],
+    };
+    assert.equal((await anon('POST', '/api/v1/users/me/replays', upload)).status, 401);
+    assert.equal((await owner('POST', '/api/v1/users', { username: 'replayer', password: 'longenough1', email: 'replayer@example.com' })).status, 201);
+    assert.equal((await other('POST', '/api/v1/users', { username: 'watcher', password: 'longenough1', email: 'watcher@example.com' })).status, 201);
+
+    // A track that doesn't match its players and length is refused.
+    const short = await lab.packTrack(data.subarray(0, (frames - 1) * W), W);
+    assert.equal((await owner('POST', '/api/v1/users/me/replays', { ...upload, track: short })).status, 422);
+    assert.equal((await owner('POST', '/api/v1/users/me/replays', { ...upload, track: 'not base64!' })).status, 422);
+    assert.equal((await owner('POST', '/api/v1/users/me/replays', { ...upload, players: [] })).status, 422);
+    assert.equal((await owner('POST', '/api/v1/users/me/replays', { ...upload, me: 5 })).status, 422);
+
+    let r = await owner('POST', '/api/v1/users/me/replays', upload);
+    assert.equal(r.status, 201);
+    const id = r.body.id;
+    assert.match(id, /^[\w-]{11}$/);
+    assert.equal(r.body.title, 'blue_guy vs orange<b>', 'a blank title is made from the teams');
+    assert.equal(r.body.duration, 12);
+    assert.equal(r.body.mine, true);
+    assert.equal(r.body.me, 1);
+
+    // Anyone with the link watches; only the owner lists it.
+    r = await anon('GET', `/api/v1/replays/${id}`);
+    assert.equal(r.status, 200);
+    assert.equal(r.body.mine, false);
+    assert.equal(r.body.owner, 'replayer');
+    assert.deepEqual(Array.from(await lab.unpackTrack(r.body.track, r.body.frames, W)), Array.from(data));
+    assert.equal((await owner('GET', '/api/v1/users/me/replays')).body.replays.length, 1);
+    assert.equal((await owner('GET', '/api/v1/users/me/replays')).body.replays[0].track, undefined, 'lists leave the track out');
+    assert.equal((await other('GET', '/api/v1/users/me/replays')).body.replays.length, 0);
+    assert.equal((await anon('GET', '/api/v1/replays/aaaaaaaaaaa')).status, 404);
+    assert.equal((await anon('GET', '/api/v1/replays/..%2Fx')).status, 404);
+
+    // Notes: pinned to moments, with drawings in field units.
+    const notes = [
+      { id: 'n2', t: 9.5, text: 'Should have rotated back post here', shapes: [{ type: 'arrow', color: '#4da3ff', points: [[0, 0], [-1000, -4000]] }] },
+      { t: 2, text: '', shapes: [{ type: 'pen', color: '#nope', points: [[10, 10], [200, 300], [400, 350]] }, { type: 'circle', color: '#ffd23f', points: [[0, 0], [500, 0]] }] },
+    ];
+    assert.equal((await other('PUT', `/api/v1/replays/${id}/notes`, { notes })).status, 403);
+    assert.equal((await anon('PUT', `/api/v1/replays/${id}/notes`, { notes })).status, 401);
+    r = await owner('PUT', `/api/v1/replays/${id}/notes`, { notes });
+    assert.equal(r.status, 200);
+    assert.deepEqual(r.body.notes.map((n) => n.t), [2, 9.5], 'sorted by time');
+    assert.equal(r.body.notes[0].shapes[0].color, '#ff7a1a', 'unknown colours fall back');
+    assert.match(r.body.notes[0].id, /^[\w-]{1,16}$/);
+    for (const bad of [
+      [{ t: 1, text: '', shapes: [] }],
+      [{ t: 99, text: 'past the end' }],
+      [{ t: 1, text: 'x'.repeat(501) }],
+      [{ t: 1, shapes: [{ type: 'laser', points: [[0, 0], [1, 1]] }] }],
+      [{ t: 1, shapes: [{ type: 'line', points: [[0, 0], [1, 1], [2, 2]] }] }],
+      [{ t: 1, shapes: [{ type: 'line', points: [[0, 0], [99999, 1]] }] }],
+      Array.from({ length: 151 }, () => ({ t: 1, text: 'x' })),
+    ]) assert.equal((await owner('PUT', `/api/v1/replays/${id}/notes`, { notes: bad })).status, 422, JSON.stringify(bad).slice(0, 80));
+    r = await anon('GET', `/api/v1/replays/${id}`);
+    assert.equal(r.body.notes.length, 2, 'refused saves change nothing');
+    assert.equal(r.body.noteCount, 2);
+
+    // Rename and "which one is me": owner only.
+    assert.equal((await other('PATCH', `/api/v1/replays/${id}`, { title: 'mine now' })).status, 403);
+    r = await owner('PATCH', `/api/v1/replays/${id}`, { title: '  Ranked 1s, game 3 ', me: null });
+    assert.equal(r.status, 200);
+    assert.equal(r.body.title, 'Ranked 1s, game 3');
+    assert.equal(r.body.me, null);
+
+    // Pages: the lab is indexable, single replays aren't.
+    let res = await fetch(`${base}/replays`);
+    assert.equal(res.status, 200);
+    assert.match(await res.text(), /<title>Replay lab: Rocket League Replay Analysis \| RL Reps<\/title>/);
+    res = await fetch(`${base}/replays/${id}`);
+    assert.match(await res.text(), /<meta name="robots" content="noindex">/);
+    assert.match(await (await fetch(`${base}/robots.txt`)).text(), /Disallow: \/replays\//);
+    assert.match(await (await fetch(`${base}/sitemap.xml`)).text(), /<loc>https:\/\/rlreps\.net\/replays<\/loc>/);
+    res = await fetch(`${base}/replay-lab.js`);
+    assert.equal(res.status, 200);
+
+    // Delete: owner only, notes go too.
+    assert.equal((await other('DELETE', `/api/v1/replays/${id}`)).status, 403);
+    assert.equal((await owner('DELETE', `/api/v1/replays/${id}`)).status, 204);
+    assert.equal((await anon('GET', `/api/v1/replays/${id}`)).status, 404);
+    assert.equal((await owner('GET', '/api/v1/users/me/replays')).body.replays.length, 0);
+  } finally {
+    server.close();
+  }
+});
+
+test('Replay lab: a full-length 3v3 track fits the upload and DynamoDB limits', async () => {
+  const lab = loadReplayLab();
+  const { LIMITS } = require('../lib/replays');
+  // 7 minutes (5 + overtime) at 10 a second, ball + 6 cars, with some noise so gzip can't cheat.
+  const frames = 7 * 60 * 10;
+  const players = 6;
+  const W = 1 + (players + 1) * 5;
+  const data = new Int16Array(frames * W);
+  let seed = 7;
+  const rnd = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
+  const pos = Array.from({ length: players + 1 }, () => [0, 0, 17, 0, 85]);
+  for (let f = 0; f < frames; f++) {
+    data[f * W] = Math.max(0, 300 - Math.floor(f / 10));
+    pos.forEach((p, e) => {
+      p[0] = Math.max(-4000, Math.min(4000, p[0] + Math.round((rnd() - 0.5) * 300)));
+      p[1] = Math.max(-5000, Math.min(5000, p[1] + Math.round((rnd() - 0.5) * 400)));
+      p[2] = Math.max(17, Math.min(2000, p[2] + Math.round((rnd() - 0.45) * 80)));
+      p[3] = Math.round((rnd() - 0.5) * 62830);
+      p[4] = Math.floor(rnd() * 256);
+      data.set(p, f * W + 1 + e * 5);
+    });
+  }
+  const track = await lab.packTrack(data, W);
+  assert.ok(track.length < LIMITS.trackChars, `track is ${track.length} characters`);
+});
+
+test('Replay lab: the replay reader (WebAssembly) loads and refuses a file that isn\'t a replay', async () => {
+  const wasm = fs.readFileSync(path.join(__dirname, '..', 'public', 'vendor', 'replay-reader.wasm'));
+  const { instance } = await WebAssembly.instantiate(wasm, {});
+  const ex = instance.exports;
+  for (const name of ['memory', 'alloc', 'parse', 'result_ptr', 'result_len']) assert.ok(ex[name], name);
+  const junk = Buffer.from('this is not a rocket league replay file'.repeat(50));
+  const ptr = ex.alloc(junk.length);
+  new Uint8Array(ex.memory.buffer, ptr, junk.length).set(junk);
+  assert.equal(ex.parse(ptr, junk.length), 1);
+  assert.ok(ex.result_len() > 0, 'says why');
+  assert.match(fs.readFileSync(path.join(__dirname, '..', 'public', 'vendor', 'replay-reader.LICENSE.txt'), 'utf8'), /boxcars[^]*Permission is hereby granted/);
+});

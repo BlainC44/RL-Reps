@@ -4,3 +4,4 @@ data/
 *.log
 CLAUDE.local.md
 dist/
+tools/replay-reader/target/

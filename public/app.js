@@ -4,6 +4,7 @@
 //          /create (make a course: your courses + the guide)  ·  /create/:id (editor)
 //          /made/:id  ·  /made/:id/:n   (member-made courses, shared by link)
 //          /packs?q=&category=&tier=&featured=1&page=   (the training pack finder)
+//          /replays  ·  /replays/new  ·  /replays/:id   (Replay lab, public/replay-lab.js)
 //          /messages  ·  /messages/new[?pack=CODE&to=name]  ·  /messages/:name  ·  /messages/g/:id  ·  /friends  ·  /u/:name
 // Real addresses (history API), so every page can be found by search engines. The
 // server sends each page ready-made (lib/pages.js); this script then takes over.
@@ -125,6 +126,7 @@ async function refreshMe() {
     // filter(Boolean): replaceChildren() would render a null entry as the text "null"
     h('a', { class: 'nav-link', href: '/packs' }, 'Pack finder'),
     h('a', { class: 'nav-link', href: '/create' }, 'Make a course'),
+    h('a', { class: 'nav-link replays-link', href: '/replays' }, 'Replay lab'),
     ...(me.user
       ? [
           me.streak && me.streak.days > 0
@@ -2110,7 +2112,7 @@ app.addEventListener('click', (e) => {
 });
 
 // ---------- router ----------
-const PAGE_TITLES = { messages: 'Messages', friends: 'Friends', profile: 'Your profile', u: 'Player profile', packs: 'Rocket League Training Pack Codes by Skill', create: 'Make your own course', made: 'Member-made course', login: 'Log in', register: 'Sign up', account: 'Account settings', 'forgot-password': 'Forgot password', 'reset-password': 'Choose a new password', advertise: 'Advertise on RL Reps', founder: 'Blain College, Founder of RL Reps', course: 'Course' };
+const PAGE_TITLES = { replays: 'Replay lab', messages: 'Messages', friends: 'Friends', profile: 'Your profile', u: 'Player profile', packs: 'Rocket League Training Pack Codes by Skill', create: 'Make your own course', made: 'Member-made course', login: 'Log in', register: 'Sign up', account: 'Account settings', 'forgot-password': 'Forgot password', 'reset-password': 'Choose a new password', advertise: 'Advertise on RL Reps', founder: 'Blain College, Founder of RL Reps', course: 'Course' };
 // The first page comes ready-made from the server (lib/pages.js). If the API
 // can't be reached at all on that first load, keep that page instead of an
 // error: search engines obey robots.txt's "Disallow: /api/", so their API calls
@@ -2118,11 +2120,22 @@ const PAGE_TITLES = { messages: 'Messages', friends: 'Friends', profile: 'Your p
 let firstLoad = true;
 const keepReadyPage = (err) => err.status == null && app.childElementCount > 0;
 
+// The Replay lab's code (public/replay-lab.js) loads only when it's needed.
+let replayLabLoading = null;
+function loadReplayLab() {
+  if (window.ReplayLab) return Promise.resolve();
+  replayLabLoading ||= new Promise((resolve, reject) => {
+    document.head.append(h('script', { src: '/replay-lab.js', onload: resolve, onerror: () => { replayLabLoading = null; reject(new Error('The Replay lab didn’t load. Check your connection and reload the page.')); } }));
+  });
+  return replayLabLoading;
+}
+
 async function route() {
   const first = firstLoad;
   firstLoad = false;
   const parts = location.pathname.split('/').filter(Boolean).map(decodeURIComponent);
   document.body.classList.toggle('on-advertise', parts[0] === 'advertise');
+  document.body.classList.toggle('wide-page', parts[0] === 'replays' && Boolean(parts[1]));
   setPage(PAGE_TITLES[parts[0]] || null);
   if (parts[0] !== 'create' || !parts[1]) editorDirty = false;
   stopChatTimer();
@@ -2139,6 +2152,10 @@ async function route() {
     if (parts[0] === 'advertise') return advertiseView();
     if (parts[0] === 'founder') return await founderView();
     if (parts[0] === 'packs') return await packsView();
+    if (parts[0] === 'replays') {
+      await loadReplayLab();
+      return parts[1] ? await ReplayLab.replayView(parts[1]) : await ReplayLab.listView();
+    }
     if (parts[0] === 'messages' && parts[1] === 'new') return await newMessageView();
     if (parts[0] === 'messages' && parts[1] === 'g' && parts[2]) return await groupView(parts[2]);
     if (parts[0] === 'messages' && parts[1]) return await chatView(parts[1]);

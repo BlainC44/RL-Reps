@@ -1,0 +1,23 @@
+# The Replay lab's replay reader: boxcars (MIT, github.com/nickbabcock/boxcars)
+# compiled to WebAssembly, so a .replay file is read in the visitor's own browser.
+# Build: npm run build:replay-reader  →  public/vendor/replay-reader.wasm
+[package]
+name = "replay-reader"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+path = "src/lib.rs"
+
+[dependencies]
+boxcars = "0.13"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

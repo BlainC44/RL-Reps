@@ -37,6 +37,7 @@ const MIME = {
   '.webm': 'video/webm',
   '.mov': 'video/quicktime',
   '.ico': 'image/x-icon',
+  '.wasm': 'application/wasm',
 };
 
 // store: where accounts and progress live. Defaults to the JSON file (DATA_FILE);
@@ -55,13 +56,14 @@ function createApp({ coursesDir = COURSES_DIR, dataFile = DATA_FILE, mailer = cr
     res.end(isJson ? JSON.stringify(body) : body);
   }
 
-  function readJson(req) {
+  // limit: most bodies are small; a Replay lab upload is a few hundred KB (lib/replays.js).
+  function readJson(req, limit = 64 * 1024) {
     return new Promise((resolve, reject) => {
       let size = 0;
       const chunks = [];
       req.on('data', (c) => {
         size += c.length;
-        if (size > 64 * 1024) {
+        if (size > limit) {
           reject(Object.assign(new Error('Request body too large'), { status: 413 }));
           req.destroy();
           return;
