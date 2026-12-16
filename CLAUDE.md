@@ -166,6 +166,8 @@ Every label must go through `esc()`, since a raw `&` breaks the SVG. After chang
 
 ## Status (2026-12-04)
 
+- 2026-12-16: Google Analytics live (`134e0a0`). Google Tag Manager container `GTM-P489PG2L` (holds the GA4 tag `G-Q6WTZ6TWXS`), standard GTM snippet after the footer in `public/index.html`, the template for every page. Blain's first version (added on GitHub) loaded `app.js` twice and sent no page views; fixed. Checked on rlreps.net: one `app.js`, a `page_view` goes to `G-Q6WTZ6TWXS`, and in-app page changes send their own (GTM history-change). No cookie banner yet.
+
 - 2026-12-15: goal rank taken out of profiles (`8da1f47`) and a plain checkbox for "Looking for teammates" (`daa6a2e`; the general text-box focus outline was showing around it) live. Checked: `/profile-options` has no `goalRank`, live style.css has the checkbox rule.
 
 - 2026-12-15: player profiles live (`7c144c2`, Amplify job 59). Checked on rlreps.net: `/profile` serves (noindex, robots `Disallow`), `/profile-options` answers, `/users/me/profile` 401 signed out, `/users/BlainC44` returns `profile` + `stats`; signed in, BlainC44's page shows the banner, stats and the "Make your profile yours" card.
