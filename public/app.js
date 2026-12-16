@@ -2327,7 +2327,60 @@ function setupChat() {
 const AD_HIDDEN_KEY = 'rlreps_ad_hidden_until';
 const AD_DELAY_MS = 20000;
 
+// ---------- cookie banner ----------
+// Google Analytics (through Tag Manager, see index.html) starts with consent mode set
+// to "denied": no analytics cookies until the visitor picks "Accept". The choice is
+// kept in localStorage; "Cookie settings" in the footer brings the banner back.
+const COOKIE_KEY = 'rlreps_cookie_consent'; // 'granted' | 'denied' (same name as index.html)
+
+function cookieChoice() {
+  try { return localStorage.getItem(COOKIE_KEY); } catch { return null; }
+}
+
+function setCookieChoice(choice) {
+  try { localStorage.setItem(COOKIE_KEY, choice); } catch { /* private mode: ask again next visit */ }
+  if (typeof window.gtag === 'function') window.gtag('consent', 'update', { analytics_storage: choice });
+  if (choice === 'denied') {
+    // Clear Google Analytics cookies set before the visitor said no.
+    const host = location.hostname;
+    for (const name of document.cookie.split(';').map((c) => c.split('=')[0].trim())) {
+      if (!/^_ga/.test(name)) continue;
+      for (const domain of ['', `; domain=${host}`, `; domain=.${host.replace(/^www\./, '')}`]) {
+        document.cookie = `${name}=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/${domain}`;
+      }
+    }
+  }
+}
+
+function showCookieBanner() {
+  document.querySelector('.cookie-banner')?.remove();
+  const close = (choice) => {
+    setCookieChoice(choice);
+    banner.classList.remove('shown');
+    setTimeout(() => banner.remove(), 300);
+    setupAd();
+  };
+  const banner = h('aside', { class: 'cookie-banner', role: 'region', 'aria-label': 'Cookie choice' },
+    h('p', { class: 'cookie-title' }, 'Cookies'),
+    h('p', { class: 'cookie-text' },
+      'We’d like to use Google Analytics cookies to see which lessons people use, so we can make better ones. ',
+      'No ads, nothing sold. Your sign-in cookie is always on, since the site needs it.'),
+    h('div', { class: 'cookie-actions' },
+      h('button', { class: 'btn ghost', type: 'button', onclick: () => close('denied') }, 'No thanks'),
+      h('button', { class: 'btn', type: 'button', onclick: () => close('granted') }, 'Accept')));
+  document.body.append(banner);
+  requestAnimationFrame(() => requestAnimationFrame(() => banner.classList.add('shown')));
+}
+
+function setupCookieBanner() {
+  document.getElementById('cookie-settings')?.addEventListener('click', showCookieBanner);
+  if (cookieChoice() !== 'granted' && cookieChoice() !== 'denied') showCookieBanner();
+}
+
+let adStarted = false;
 function setupAd() {
+  if (adStarted || !cookieChoice()) return; // the ad card waits until the cookie banner is answered
+  adStarted = true;
   if (Number(localStorage.getItem(AD_HIDDEN_KEY) || 0) > Date.now()) return;
   setTimeout(() => {
     const card = h('aside', { class: 'ad-card', 'aria-label': 'Advertisement' },
@@ -2365,6 +2418,7 @@ window.addEventListener('popstate', route);
 // API unreachable (no status): carry on signed out; route() keeps the ready-made page.
 refreshMe().catch((err) => { if (err.status != null) throw err; }).then(route, errorView).then(() => liveCheck());
 setupChat();
+setupCookieBanner();
 setupAd();
 
 // ---------- live updates ----------

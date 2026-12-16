@@ -873,3 +873,15 @@ body.in-chat main { padding-top: 0; padding-bottom: 0; max-width: 760px; }
   .pf-edit { position: absolute; top: -44px; right: 1rem; margin: 0; }
   .pf-stats strong { font-size: 1.25rem; }
 }
+
+/* Cookie banner (setupCookieBanner in app.js). Bottom left, clear of the chat button. */
+.cookie-banner { position: fixed; left: 24px; bottom: 24px; z-index: 35; width: min(400px, calc(100vw - 48px)); padding: 1.1rem 1.25rem 1rem; background: var(--md-sys-color-surface-container-highest); color: var(--md-sys-color-on-surface); border-radius: var(--md-sys-shape-lg); box-shadow: var(--md-sys-elevation-3); transform: translateY(calc(100% + 40px)); opacity: 0; transition: transform .45s var(--md-sys-motion-standard), opacity .3s; }
+.cookie-banner.shown { transform: none; opacity: 1; }
+.cookie-title { margin: 0; font-size: 1.05rem; font-weight: 500; }
+.cookie-text { margin: .35rem 0 0; font-size: .8125rem; line-height: 1.5; color: var(--md-sys-color-on-surface-variant); }
+.cookie-actions { display: flex; justify-content: flex-end; gap: .5rem; margin-top: .9rem; }
+.footer-link { border: 0; padding: 0; background: none; font: inherit; color: var(--md-sys-color-primary); cursor: pointer; }
+.footer-link:hover { text-decoration: underline; }
+@media (max-width: 600px) {
+  .cookie-banner { left: 16px; right: 16px; width: auto; bottom: 96px; }
+}
