@@ -279,7 +279,7 @@ window.ReplayLab = (() => {
         footageTimer = setTimeout(async () => {
           try {
             await api(`/replays/${saved.id}`, { method: 'PATCH', body: { footage } });
-            saveStatus.textContent = footage ? 'Footage saved' : 'Footage removed';
+            saveStatus.textContent = footage ? 'Gameplay video saved' : 'Gameplay video removed';
             resolve();
           } catch (err) { saveStatus.textContent = err.message; reject(err); }
         }, footage ? 600 : 0);
@@ -328,7 +328,7 @@ window.ReplayLab = (() => {
   }
 
   // ---------- the viewer ----------
-  const VIEWS = [['field', 'Overhead'], ['3d', '3D'], ['footage', 'Footage']];
+  const VIEWS = [['field', 'Overhead'], ['3d', '3D'], ['footage', 'Gameplay']];
   const VIEW_LABEL = Object.fromEntries(VIEWS);
   const CAM_MODES = [['ball', 'Ball cam'], ['car', 'Car cam'], ['free', 'Free']];
 
@@ -434,11 +434,11 @@ window.ReplayLab = (() => {
     const kickSelect = h('select', { class: 'rl-me', 'aria-label': 'Which kickoff' }, (kickoffs.length ? kickoffs : [0]).map((k, i) => h('option', { value: String(k) }, kickoffs.length ? `Kickoff ${i + 1} (${clockText(clockAt(k))})` : 'Start of the replay')));
     const nudge = (d, label) => h('button', { class: 'rl-chip', type: 'button', title: `Move the footage ${Math.abs(d)} s ${d < 0 ? 'earlier' : 'later'} against the replay`, onclick: () => setOffset(footage.offset + d) }, label);
     const syncBar = h('div', { class: 'rl-sync', hidden: true },
-      h('p', { class: 'small' }, h('strong', {}, 'Line up the footage: '), 'pause the video right when a kickoff starts (the moment it says GO), pick that kickoff, and press “Video is here”. Then check the mini-map and nudge if needed.'),
+      h('p', { class: 'small' }, h('strong', {}, 'Line up the video: '), 'pause the video right when a kickoff starts (the moment it says GO), pick that kickoff, and press “Video is here”. Then check the mini-map and nudge if needed.'),
       h('div', { class: 'rl-row' }, kickSelect,
         h('button', { class: 'btn small', type: 'button', onclick: () => { if (!ytReady()) return; setOffset(yt.getCurrentTime() - Number(kickSelect.value)); } }, 'Video is here'),
         h('span', { class: 'muted small' }, 'Nudge'), nudge(-1, '−1 s'), nudge(-0.1, '−0.1'), nudge(0.1, '+0.1'), nudge(1, '+1 s'),
-        h('button', { class: 'linkish small', type: 'button', onclick: () => { if (confirm('Remove the footage link from this replay?')) setFootage(null); } }, 'Remove footage')));
+        h('button', { class: 'linkish small', type: 'button', onclick: () => { if (confirm('Remove the gameplay video from this replay?')) setFootage(null); } }, 'Remove video')));
 
     const controls = h('div', { class: 'rl-controls' },
       camBar, syncBar,
@@ -786,16 +786,16 @@ window.ReplayLab = (() => {
         const input = h('input', { class: 'rl-yt-input', type: 'url', placeholder: 'https://youtu.be/…', 'aria-label': 'YouTube link of this game' });
         const err = h('p', { class: 'small rl-err', role: 'alert' });
         footEmpty.replaceChildren(
-          h('h3', {}, 'Watch the real game footage'),
-          h('p', { class: 'small' }, 'Link a recording of this game from YouTube and switch between the real footage, the overhead map and the 3D view, with the same pause, slow-mo and drawing tools.'),
+          h('h3', {}, 'Watch the real gameplay'),
+          h('p', { class: 'small' }, 'See this game exactly as it looked in Rocket League: the real cars, decals and goal explosions. Record the replay in the game, link the video from YouTube, and switch between it, the overhead map and the 3D view with the same pause, slow-mo and drawing tools.'),
           editable
             ? h('form', { class: 'rl-row', onsubmit: (e) => {
               e.preventDefault();
               const id = youtubeId(input.value);
               if (!id) { err.textContent = 'That isn’t a YouTube link. Paste the video’s address, like https://youtu.be/…'; return; }
               setFootage({ youtube: id, offset: 0 }).catch(() => {});
-            } }, input, h('button', { class: 'btn small', type: 'submit' }, 'Add footage'))
-            : h('p', { class: 'muted small' }, 'The uploader hasn’t linked footage for this replay.'),
+            } }, input, h('button', { class: 'btn small', type: 'submit' }, 'Add gameplay video'))
+            : h('p', { class: 'muted small' }, 'The uploader hasn’t added a gameplay video for this replay yet.'),
           err,
           editable ? h('details', { class: 'rl-howto' }, h('summary', {}, 'How do I record it?'),
             h('ol', { class: 'small' },
@@ -840,7 +840,7 @@ window.ReplayLab = (() => {
         const off = vt - footage.offset;
         if (!footMsg.textContent.startsWith('This video')) {
           footMsg.hidden = off >= -0.05 && off <= duration + 0.05;
-          footMsg.textContent = off < 0 ? 'The footage is before the replay starts' : 'The footage is past the end of the replay';
+          footMsg.textContent = off < 0 ? 'The video is before the replay starts' : 'The video is past the end of the replay';
         }
       } else if (!footMsg.textContent.startsWith('This video')) footMsg.hidden = true;
       // ink
