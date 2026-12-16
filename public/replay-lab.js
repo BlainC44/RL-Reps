@@ -432,16 +432,31 @@ window.ReplayLab = (() => {
 
     // Footage sync bar (uploader only)
     const kickSelect = h('select', { class: 'rl-me', 'aria-label': 'Which kickoff' }, (kickoffs.length ? kickoffs : [0]).map((k, i) => h('option', { value: String(k) }, kickoffs.length ? `Kickoff ${i + 1} (${clockText(clockAt(k))})` : 'Start of the replay')));
-    const nudge = (d, label) => h('button', { class: 'rl-chip', type: 'button', title: `Move the footage ${Math.abs(d)} s ${d < 0 ? 'earlier' : 'later'} against the replay`, onclick: () => setOffset(footage.offset + d) }, label);
+    const nudge = (d, label) => h('button', { class: 'rl-chip', type: 'button', title: `Move the footage ${Math.abs(d)} s ${d < 0 ? 'earlier' : 'later'} against the replay`, onclick: () => setOffset(offsetNow() + d) }, label);
     const syncBar = h('div', { class: 'rl-sync', hidden: true },
       h('p', { class: 'small' }, h('strong', {}, 'Line up the video: '), 'pause the video right when a kickoff starts (the moment it says GO), pick that kickoff, and press “Video is here”. Then check the mini-map and nudge if needed.'),
       h('div', { class: 'rl-row' }, kickSelect,
-        h('button', { class: 'btn small', type: 'button', onclick: () => { if (!ytReady()) return; setOffset(yt.getCurrentTime() - Number(kickSelect.value)); } }, 'Video is here'),
+        h('button', { class: 'btn small', type: 'button', onclick: () => { if (!vidReady() || !seekable()) return; setOffset(vid.time() - Number(kickSelect.value)); } }, 'Video is here'),
         h('span', { class: 'muted small' }, 'Nudge'), nudge(-1, '−1 s'), nudge(-0.1, '−0.1'), nudge(0.1, '+0.1'), nudge(1, '+1 s'),
-        h('button', { class: 'linkish small', type: 'button', onclick: () => { if (confirm('Remove the gameplay video from this replay?')) setFootage(null); } }, 'Remove video')));
+        h('button', { class: 'linkish small rl-remove-video', type: 'button', onclick: () => { if (confirm('Remove the gameplay video from this replay?')) setFootage(null); } }, 'Remove video')));
 
+    // Gameplay tab bars (the player itself is set up further down)
+    const localVideo = h('video', { class: 'rl-local-video', playsinline: true, muted: true, hidden: true });
+    localVideo.muted = true;
+    const liveBadge = h('span', { class: 'rl-live-badge' }, '● LIVE');
+    const recTime = h('span', { class: 'small rl-rec-time' });
+    const recBtn = h('button', { class: 'btn small', type: 'button', onclick: () => (recorder ? stopRecording() : startRecording()) }, 'Record');
+    const liveBar = h('div', { class: 'rl-sync rl-livebar', hidden: true },
+      h('p', { class: 'small' }, h('strong', {}, 'Mirroring Rocket League. '), 'Play the replay in the game. Pause here to freeze the picture and draw on it. Record to get a clip you can rewind, slow down and line up with this replay.'),
+      h('div', { class: 'rl-row' }, liveBadge, recBtn, recTime,
+        h('button', { class: 'linkish small', type: 'button', onclick: () => stopVideo() }, 'Stop mirroring')));
+    const clipBar = h('div', { class: 'rl-row rl-clipbar', hidden: true },
+      h('span', { class: 'small muted rl-clip-name' }),
+      h('button', { class: 'btn ghost small', type: 'button', onclick: () => { if (!clipUrl) return; const a = h('a', { href: clipUrl, download: clipName || 'rocket-league-clip.webm' }); document.body.append(a); a.click(); a.remove(); } }, 'Download clip'),
+      h('button', { class: 'linkish small', type: 'button', onclick: () => stopVideo() }, 'Close clip'));
+    footBox.append(localVideo);
     const controls = h('div', { class: 'rl-controls' },
-      camBar, syncBar,
+      camBar, liveBar, clipBar, syncBar,
       h('div', { class: 'rl-timeline' }, marks, scrub),
       h('div', { class: 'rl-row' },
         stepBtn('5s', 'Back 5 seconds (J)', 'M11 17 6 12l5-5M18 17l-5-5 5-5', -5),
@@ -517,7 +532,7 @@ window.ReplayLab = (() => {
       sizeCanvas(ink, boxW, boxH);
       const mw = Math.round(Math.min(260, Math.max(140, boxW * 0.26)));
       sizeCanvas(minimap, mw, Math.round((mw * VIEW.h) / VIEW.w));
-      minimap.hidden = view === 'field' || !opts.minimap || (view === 'footage' && !footage);
+      minimap.hidden = view === 'field' || !opts.minimap || (view === 'footage' && !hasVideo());
       if (scene3d) scene3d.resize(boxW, boxH);
       draw({ snap: true });
     }
@@ -760,62 +775,208 @@ window.ReplayLab = (() => {
       camBar.classList.toggle('free', cam.mode === 'free');
     }
 
-    // ----- footage (YouTube) -----
-    let yt = null;
-    let ytOk = false;
-    const ytReady = () => Boolean(yt && ytOk && yt.getCurrentTime);
+    // ----- gameplay video -----
+    // One player for every source: the saved YouTube link, a live mirror of the
+    // Rocket League window (screen sharing), or a clip recorded from the mirror or
+    // opened from this computer. The last two stay in this browser only.
+    let vid = null; // { kind: 'youtube' | 'live' | 'file', ready, time, seek, play, pause, rate, destroy }
+    let localOffset = 0; // video time − replay time for a clip (not saved)
+    let recorder = null;
+    let recChunks = [];
+    let recStart = 0;
+    let clipUrl = null;
+    let clipName = '';
+    const vidReady = () => Boolean(vid && vid.ready());
+    const hasVideo = () => Boolean(vid || footage);
+    const canMirror = Boolean(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia && window.isSecureContext);
+    const offsetNow = () => (vid && vid.kind !== 'youtube' ? localOffset : footage ? footage.offset : 0);
+    const seekable = () => vid && vid.kind !== 'live';
+
     function setOffset(o) {
-      if (!footage) return;
-      footage = { ...footage, offset: Math.round(o * 100) / 100 };
-      if (onFootageChange) onFootageChange(footage);
-      if (ytReady()) t = Math.max(0, Math.min(duration, yt.getCurrentTime() - footage.offset));
+      const off = Math.round(o * 100) / 100;
+      if (vid && vid.kind !== 'youtube') localOffset = off;
+      else if (footage) {
+        footage = { ...footage, offset: off };
+        if (onFootageChange) onFootageChange(footage);
+      } else return;
+      if (vidReady() && seekable()) t = Math.max(0, Math.min(duration, vid.time() - off));
       draw();
     }
     async function setFootage(f) {
       footage = f;
       if (onFootageChange) await onFootageChange(f);
-      if (yt) { try { yt.destroy(); } catch { /* already gone */ } yt = null; ytOk = false; }
+      if (vid && vid.kind === 'youtube') { vid.destroy(); vid = null; }
       buildFootage();
       resize();
     }
+    function stopVideo() {
+      if (recorder) stopRecording();
+      if (vid && vid.kind !== 'youtube') { vid.destroy(); vid = null; }
+      buildFootage();
+      resize();
+    }
+
+    // A <video> on this page: a live stream or a clip file.
+    function videoSource(kind, src) {
+      localVideo.hidden = false;
+      localVideo.srcObject = kind === 'live' ? src : null;
+      if (kind === 'file') localVideo.src = src;
+      let ok = false;
+      const onMeta = () => {
+        // Clips recorded in the browser often don't know their length; asking for
+        // the far end makes the browser work it out.
+        if (kind === 'file' && localVideo.duration === Infinity) {
+          localVideo.currentTime = 1e101;
+          localVideo.addEventListener('timeupdate', function fix() { localVideo.removeEventListener('timeupdate', fix); localVideo.currentTime = Math.max(0, t + localOffset); ok = true; }, { once: false });
+          return;
+        }
+        ok = true;
+        if (kind === 'file') localVideo.currentTime = Math.max(0, t + localOffset);
+        localVideo.playbackRate = speed;
+        if (kind === 'live') localVideo.play().catch(() => {});
+      };
+      localVideo.addEventListener('loadedmetadata', onMeta, { once: true });
+      localVideo.onended = () => { if (view === 'footage' && kind === 'file') setPlaying(false); };
+      return {
+        kind,
+        ready: () => ok,
+        time: () => localVideo.currentTime,
+        seek: (x) => { if (kind === 'file') localVideo.currentTime = Math.max(0, x); },
+        play: () => localVideo.play().catch(() => {}),
+        pause: () => localVideo.pause(),
+        rate: (r) => { if (kind === 'file') localVideo.playbackRate = r; },
+        destroy: () => {
+          localVideo.pause();
+          if (kind === 'live') src.getTracks().forEach((tr) => tr.stop());
+          localVideo.srcObject = null;
+          localVideo.removeAttribute('src');
+          localVideo.load();
+          localVideo.hidden = true;
+        },
+      };
+    }
+
+    async function startMirror() {
+      let stream;
+      try {
+        stream = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: { ideal: 60 }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false, selfBrowserSurface: 'exclude', surfaceSwitching: 'include' });
+      } catch (err) {
+        if (err && err.name !== 'NotAllowedError' && err.name !== 'AbortError') footErr(`Screen sharing didn’t start (${err.message}).`);
+        return;
+      }
+      if (vid) { if (recorder) stopRecording(); vid.destroy(); }
+      vid = videoSource('live', stream);
+      // the browser's own "Stop sharing" button
+      stream.getVideoTracks()[0].addEventListener('ended', () => { if (vid && vid.kind === 'live') stopVideo(); });
+      buildFootage();
+      resize();
+    }
+    function footErr(msg) { footMsg.hidden = false; footMsg.textContent = msg; setTimeout(() => { if (footMsg.textContent === msg) footMsg.hidden = true; }, 5000); }
+
+    function startRecording() {
+      if (!vid || vid.kind !== 'live' || typeof MediaRecorder === 'undefined') return;
+      const type = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm', 'video/mp4'].find((m) => MediaRecorder.isTypeSupported(m)) || '';
+      recChunks = [];
+      try { recorder = new MediaRecorder(localVideo.srcObject, type ? { mimeType: type, videoBitsPerSecond: 8e6 } : undefined); } catch (err) { footErr(`Recording didn’t start (${err.message}).`); recorder = null; return; }
+      recorder.ondataavailable = (e) => { if (e.data && e.data.size) recChunks.push(e.data); };
+      recorder.onstop = () => {
+        const blob = new Blob(recChunks, { type: recorder ? recorder.mimeType : type || 'video/webm' });
+        recorder = null;
+        recBtn.textContent = 'Record';
+        recTime.textContent = '';
+        if (!blob.size) return;
+        openClip(blob, `rocket-league-${new Date().toISOString().slice(0, 19).replace(/[T:]/g, '-')}.${/mp4/.test(blob.type) ? 'mp4' : 'webm'}`);
+      };
+      recorder.start(1000);
+      recStart = performance.now();
+      recBtn.textContent = '■ Stop & use clip';
+      const tick = () => { if (!recorder) return; recTime.textContent = `Recording ${mmss((performance.now() - recStart) / 1000)}`; setTimeout(tick, 500); };
+      tick();
+    }
+    function stopRecording() {
+      if (recorder && recorder.state !== 'inactive') recorder.stop();
+    }
+    function openClip(blob, name) {
+      if (vid) { vid.destroy(); vid = null; }
+      if (clipUrl) URL.revokeObjectURL(clipUrl);
+      clipUrl = URL.createObjectURL(blob);
+      clipName = name;
+      localOffset = 0;
+      vid = videoSource('file', clipUrl);
+      setPlaying(false);
+      buildFootage();
+      resize();
+    }
+
     function buildFootage() {
-      footEmpty.hidden = Boolean(footage);
-      ytHolder.hidden = !footage;
-      syncBar.hidden = !(footage && editable && view === 'footage');
+      const live = vid && vid.kind === 'live';
+      const clip = vid && vid.kind === 'file';
+      const showYt = Boolean(footage) && (!vid || vid.kind === 'youtube');
+      footEmpty.hidden = hasVideo();
+      ytHolder.hidden = !showYt;
+      liveBar.hidden = !(live && view === 'footage');
+      clipBar.hidden = !(clip && view === 'footage');
+      if (clip) clipBar.querySelector('.rl-clip-name').textContent = `Your clip (only on this computer) · ${clipName}`;
+      // lining up: the saved video for its uploader, a clip for whoever has it
+      syncBar.hidden = !(view === 'footage' && (clip || (showYt && editable)));
+      syncBar.querySelector('.rl-remove-video').hidden = !(showYt && editable);
+      if (live || clip) return;
       if (!footage) {
         const input = h('input', { class: 'rl-yt-input', type: 'url', placeholder: 'https://youtu.be/…', 'aria-label': 'YouTube link of this game' });
         const err = h('p', { class: 'small rl-err', role: 'alert' });
+        const fileIn = h('input', { type: 'file', accept: 'video/*', hidden: true, onchange: () => { const f = fileIn.files[0]; if (f) openClip(f, f.name); } });
         footEmpty.replaceChildren(
           h('h3', {}, 'Watch the real gameplay'),
-          h('p', { class: 'small' }, 'See this game exactly as it looked in Rocket League: the real cars, decals and goal explosions. Record the replay in the game, link the video from YouTube, and switch between it, the overhead map and the 3D view with the same pause, slow-mo and drawing tools.'),
+          h('p', { class: 'small' }, 'See this game exactly as it looks in Rocket League: the real cars, decals and goal explosions, with the same pause, slow-mo and drawing tools.'),
+          canMirror ? h('div', { class: 'rl-mirror' },
+            h('button', { class: 'btn', type: 'button', onclick: () => startMirror() }, 'Mirror Rocket League'),
+            h('p', { class: 'small muted' }, 'Open this replay in Rocket League (Replays → your replay → Watch), then click and pick the Rocket League window. It shows here live; nothing is uploaded. Record to rewind and line it up.')) : null,
+          h('div', { class: 'rl-row' },
+            h('button', { class: 'btn ghost small', type: 'button', onclick: () => fileIn.click() }, 'Open a video file'), fileIn,
+            h('span', { class: 'small muted' }, 'A recording of this game on your computer.')),
+          editable ? h('h4', { class: 'rl-or' }, 'Or share a video with everyone who opens this replay') : null,
           editable
             ? h('form', { class: 'rl-row', onsubmit: (e) => {
               e.preventDefault();
               const id = youtubeId(input.value);
               if (!id) { err.textContent = 'That isn’t a YouTube link. Paste the video’s address, like https://youtu.be/…'; return; }
               setFootage({ youtube: id, offset: 0 }).catch(() => {});
-            } }, input, h('button', { class: 'btn small', type: 'submit' }, 'Add gameplay video'))
+            } }, input, h('button', { class: 'btn small', type: 'submit' }, 'Add YouTube video'))
             : h('p', { class: 'muted small' }, 'The uploader hasn’t added a gameplay video for this replay yet.'),
           err,
-          editable ? h('details', { class: 'rl-howto' }, h('summary', {}, 'How do I record it?'),
+          editable ? h('details', { class: 'rl-howto' }, h('summary', {}, 'How do I record it for YouTube?'),
             h('ol', { class: 'small' },
               h('li', {}, 'In Rocket League, open ', h('strong', {}, 'Replays'), ' and play this replay (or record while you play).'),
-              h('li', {}, 'Record it: on PC with Xbox Game Bar (', h('kbd', {}, 'Win+Alt+R'), '), NVIDIA ShadowPlay or OBS; on PlayStation, Xbox or Switch with the console’s capture button.'),
+              h('li', {}, 'Record it: here with Mirror → Record → Download clip, or on PC with Xbox Game Bar (', h('kbd', {}, 'Win+Alt+R'), '), NVIDIA ShadowPlay or OBS; on PlayStation, Xbox or Switch with the console’s capture button.'),
               h('li', {}, 'Upload it to YouTube. ', h('strong', {}, 'Unlisted'), ' is fine: only people with the link can see it.'),
               h('li', {}, 'Paste the link above, then line it up with a kickoff.'))) : null);
         return;
       }
-      if (yt) return;
+      if ((vid && vid.kind === 'youtube') || view !== 'footage') return;
       const holder = h('div');
       ytHolder.replaceChildren(holder);
+      let ok = false;
+      let player = null;
+      const source = {
+        kind: 'youtube',
+        ready: () => ok && player && player.getCurrentTime,
+        time: () => player.getCurrentTime(),
+        seek: (x) => player.seekTo(Math.max(0, x), true),
+        play: () => player.playVideo(),
+        pause: () => player.pauseVideo(),
+        rate: (r) => player.setPlaybackRate(r),
+        destroy: () => { try { player && player.destroy(); } catch { /* already gone */ } },
+      };
+      vid = source;
       loadYouTube().then(() => {
-        yt = new window.YT.Player(holder, {
+        if (vid !== source) return;
+        player = new window.YT.Player(holder, {
           host: 'https://www.youtube-nocookie.com',
           videoId: footage.youtube,
           width: '100%', height: '100%',
           playerVars: { controls: 0, disablekb: 1, rel: 0, playsinline: 1, modestbranding: 1, iv_load_policy: 3, fs: 0, start: Math.max(0, Math.floor(t + footage.offset)) },
           events: {
-            onReady: () => { ytOk = true; yt.setPlaybackRate(speed); if (view === 'footage') { yt.seekTo(Math.max(0, t + footage.offset), true); if (playing) yt.playVideo(); else yt.pauseVideo(); } },
+            onReady: () => { ok = true; player.setPlaybackRate(speed); if (view === 'footage') { player.seekTo(Math.max(0, t + footage.offset), true); if (playing) player.playVideo(); else player.pauseVideo(); } },
             onStateChange: (e) => { if (e.data === window.YT.PlayerState.ENDED && view === 'footage') setPlaying(false); },
             onError: () => { footMsg.hidden = false; footMsg.textContent = 'This video can’t be played here. Check it’s public or unlisted, and that embedding is allowed.'; },
           },
@@ -835,9 +996,9 @@ window.ReplayLab = (() => {
       }
       if (!minimap.hidden) drawOverhead(minimap, true);
       // footage outside the replay
-      if (view === 'footage' && footage) {
-        const vt = ytReady() ? yt.getCurrentTime() : t + footage.offset;
-        const off = vt - footage.offset;
+      if (view === 'footage' && seekable()) {
+        const vt = vidReady() ? vid.time() : t + offsetNow();
+        const off = vt - offsetNow();
         if (!footMsg.textContent.startsWith('This video')) {
           footMsg.hidden = off >= -0.05 && off <= duration + 0.05;
           footMsg.textContent = off < 0 ? 'The video is before the replay starts' : 'The video is past the end of the replay';
@@ -872,7 +1033,7 @@ window.ReplayLab = (() => {
       if (v === view) return;
       if (draft) commitDraft();
       const wasPlaying = playing;
-      if (view === 'footage' && ytReady()) yt.pauseVideo();
+      if (view === 'footage' && vidReady()) vid.pause();
       view = v;
       tabs.forEach((b, i) => { const on = VIEWS[i][0] === v; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); });
       fieldCanvas.hidden = v !== 'field';
@@ -883,9 +1044,9 @@ window.ReplayLab = (() => {
       if (v === '3d') load3d();
       if (v === 'footage') {
         buildFootage();
-        if (ytReady() && footage) { yt.setPlaybackRate(speed); yt.seekTo(Math.max(0, t + footage.offset), true); if (wasPlaying) yt.playVideo(); }
+        if (vidReady()) { vid.rate(speed); if (seekable()) vid.seek(t + offsetNow()); if (wasPlaying || vid.kind === 'live') vid.play(); }
       }
-      syncBar.hidden = !(footage && editable && v === 'footage');
+      buildFootage();
       updateDraftUi();
       resize();
     }
@@ -893,13 +1054,13 @@ window.ReplayLab = (() => {
     // ----- playback -----
     let last = 0;
     let raf = 0;
-    const footageDriving = () => view === 'footage' && footage && ytReady();
+    const footageDriving = () => view === 'footage' && vidReady() && seekable();
     function frame(now) {
       raf = 0;
       if (!root.isConnected) return destroy();
       if (!playing) return;
       let next;
-      if (footageDriving()) next = yt.getCurrentTime() - footage.offset;
+      if (footageDriving()) next = vid.time() - offsetNow();
       else next = t + Math.min(0.1, (now - last) / 1000) * speed;
       last = now;
       if (opts.stopAtNotes) {
@@ -917,25 +1078,26 @@ window.ReplayLab = (() => {
       playing = on;
       playBtn.replaceChildren(icon(on ? 'M8 5v14M16 5v14' : 'M7 5l12 7-12 7Z'));
       playBtn.setAttribute('aria-label', on ? 'Pause' : 'Play');
-      if (footageDriving()) {
-        if (on) yt.playVideo(); else yt.pauseVideo();
+      // live mirror: pause freezes the picture so it can be drawn on
+      if (view === 'footage' && vidReady() && (footageDriving() || vid.kind === 'live')) {
+        if (on) vid.play(); else vid.pause();
       }
       if (on && !raf) { last = performance.now(); raf = requestAnimationFrame(frame); }
     }
     function setSpeed(s) {
       speed = s;
       speedBtns.forEach((b, i) => b.classList.toggle('on', SPEEDS[i] === s));
-      if (ytReady()) yt.setPlaybackRate(s);
+      if (vidReady()) vid.rate(s);
     }
     function seek(to, { snap = true } = {}) {
       if (draft && Math.abs(to - draft.t) > 0.05) commitDraft();
       t = Math.max(0, Math.min(duration, to));
-      if (footageDriving()) yt.seekTo(Math.max(0, t + footage.offset), true);
+      if (footageDriving()) vid.seek(t + offsetNow());
       draw({ snap });
     }
     // Shows a note the way it was made: its view, and its camera in 3D.
     function showNote(n) {
-      if (n.view === 'footage' && !footage) return;
+      if (n.view === 'footage' && !hasVideo()) return;
       if (n.view !== view) setView(n.view);
       if (n.view === '3d' && n.cam) { cam = { ...cam, ...n.cam }; updateCamUi(); }
       draw({ snap: true });
@@ -954,7 +1116,7 @@ window.ReplayLab = (() => {
         ? `${editingId ? 'Editing the note' : 'New note'} at ${clockText(clockAt(draft.t))} (${mmss(draft.t)} in) · ${VIEW_LABEL[draft.view]}`
         : `Note at ${clockText(clockAt(t))} on ${where}: draw or type to start one.`;
       pinBtn.disabled = undoBtn.disabled = discardBtn.disabled = !draft;
-      const noFootage = view === 'footage' && !footage;
+      const noFootage = view === 'footage' && !hasVideo();
       toolBtns.forEach((b) => { b.disabled = noFootage; });
       if (noFootage && tool) setTool(null);
     }
@@ -1067,7 +1229,7 @@ window.ReplayLab = (() => {
         draw();
         return;
       }
-      if (press && !press.moved && !(view === 'footage' && !footage)) setPlaying(!playing);
+      if (press && !press.moved && !(view === 'footage' && !hasVideo())) setPlaying(!playing);
       press = null;
     };
     ink.addEventListener('pointerup', endPointer);
@@ -1100,7 +1262,9 @@ window.ReplayLab = (() => {
       document.removeEventListener('keydown', onKey);
       ro.disconnect();
       if (scene3d) scene3d.dispose();
-      if (yt) { try { yt.destroy(); } catch { /* gone */ } }
+      if (recorder) stopRecording();
+      if (vid) vid.destroy();
+      if (clipUrl) URL.revokeObjectURL(clipUrl);
     }
     document.addEventListener('keydown', onKey);
     ro.observe(field);

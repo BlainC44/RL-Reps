@@ -1628,7 +1628,7 @@ test('Replay lab: upload, share by link, notes and drawings, owner-only changes'
     assert.equal(res.status, 200);
 
     // Footage: a YouTube link lined up with the replay (owner only).
-    assert.equal((await owner('PUT', `/api/v1/replays/${id}/notes`, { notes: [{ t: 1, text: 'x', view: 'footage' }] })).status, 422, 'no footage linked yet');
+    assert.equal((await owner('PUT', `/api/v1/replays/${id}/notes`, { notes: [{ t: 1, text: 'drawn on a live mirror', view: 'footage' }] })).status, 200, 'gameplay notes need no linked video');
     assert.equal((await other('PATCH', `/api/v1/replays/${id}`, { footage: { youtube: 'dQw4w9WgXcQ', offset: 1 } })).status, 403);
     for (const bad of [{ youtube: 'https://vimeo.com/123' }, { youtube: 'dQw4w9WgXcQ', offset: 99999 }, 'dQw4w9WgXcQ']) {
       assert.equal((await owner('PATCH', `/api/v1/replays/${id}`, { footage: bad })).status, 422, JSON.stringify(bad));
