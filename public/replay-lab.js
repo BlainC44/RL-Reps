@@ -69,7 +69,7 @@ window.ReplayLab = (() => {
     }
     return {
       title: r.meta.title || '',
-      meta: { map: r.meta.map, date: r.meta.date, matchType: r.meta.matchType, recordedBy: r.meta.recordedBy, teamSize: r.meta.teamSize, score: r.meta.score },
+      meta: { map: r.meta.map, date: r.meta.date, matchType: r.meta.matchType, recordedBy: r.meta.recordedBy, teamSize: r.meta.teamSize, score: r.meta.score, fileName: String(file.name || '').replace(/\.replay$/i, '').replace(/[^\w-]/g, '').slice(0, 80) },
       players: r.players.map((p) => ({ name: p.name, team: p.team === 1 ? 1 : 0, platform: p.platform || '', score: p.score || 0, goals: p.goals || 0, assists: p.assists || 0, saves: p.saves || 0, shots: p.shots || 0, bot: Boolean(p.bot) })),
       goals: r.goals.filter((g) => g.t >= 0),
       rate: r.rate, channels: CH, frames: r.frames, duration: r.frames / r.rate, data, W, footage: null,
@@ -327,6 +327,148 @@ window.ReplayLab = (() => {
     return /^[A-Za-z0-9_-]{11}$/.test(id || '') ? id : null;
   }
 
+  // ---------- Rocket League's own Stats API (the game link) ----------
+  // The game (not a mod) can open a WebSocket on the player's computer that reports
+  // what's happening and accepts replay commands: LoadReplay, SeekReplay,
+  // SetGameSpeed, SetMatchPaused, ChangePOV, SetHUDVisibility
+  // (https://www.rocketleague.com/developer/stats-api). Nothing is pressed for the
+  // player and nothing is installed.
+  //
+  // Safety rule (Blain's): the site only controls saved replays. Commands are locked
+  // until the game says a saved replay is open (ReplayCreated) and is playing it
+  // (UpdateState with Elapsed). Leaving it (MatchDestroyed), or any sign of a live
+  // game, cuts the connection at once; reconnecting takes a click.
+  const GAME_PORT = 49124;
+  const GAME_SETUP = '[TAGame.MatchStatsExporter_TA]\nPacketSendRate=30\nPort=49123\nWebPort=49124';
+  const LOAD_GRACE = 15000; // ms the game may take to open a replay we asked for
+
+  function gameGateStart(now = 0) {
+    return { replay: false, elapsed: null, fileName: '', loadingSince: 0, connectedAt: now, liveSeen: false, players: [], shutdown: null };
+  }
+  // One message from the game → the next lock state. Pure, so tests can drive it.
+  function gameGate(state, msg, now = 0) {
+    const s = { ...state };
+    const ev = msg && msg.Event;
+    const d = (msg && msg.Data) || {};
+    if (s.shutdown) return s;
+    if (ev === 'ReplayCreated') {
+      s.replay = true;
+      s.loadingSince = 0;
+      s.fileName = String(d.FileName || '');
+      return s;
+    }
+    if (ev === 'MatchDestroyed') {
+      s.replay = false;
+      s.elapsed = null;
+      s.shutdown = 'left';
+      return s;
+    }
+    if (ev === 'UpdateState') {
+      const g = d.Game || {};
+      s.players = Array.isArray(d.Players) ? d.Players.map((p) => ({ name: String(p.Name || ''), shortcut: Number(p.Shortcut), team: Number(p.TeamNum) })) : s.players;
+      s.elapsed = typeof g.Elapsed === 'number' ? g.Elapsed : null;
+      s.clock = typeof g.TimeSeconds === 'number' ? (g.bOvertime ? 10000 + g.TimeSeconds : g.TimeSeconds) : null;
+      if (!s.replay) {
+        // a game is running that isn't a saved replay we know of
+        const loading = s.loadingSince && now - s.loadingSince < LOAD_GRACE;
+        if (!loading) { s.liveSeen = true; s.shutdown = 'match'; }
+      }
+      return s;
+    }
+    // A real match being set up while no saved replay is open.
+    if (!s.replay && ['MatchCreated', 'MatchInitialized', 'CountdownBegin', 'RoundStarted', 'PlayerJoined'].includes(ev)) {
+      const loading = s.loadingSince && now - s.loadingSince < LOAD_GRACE;
+      if (!loading) { s.liveSeen = true; s.shutdown = 'match'; }
+    }
+    return s;
+  }
+  // May this command go to the game right now?
+  function gameAllows(state, command, now = 0) {
+    if (!state || state.shutdown) return false;
+    if (command === 'LoadReplay') {
+      // only from the menus: connected a moment with no live game reporting
+      return !state.replay && !state.liveSeen && now - state.connectedAt > 1500;
+    }
+    return state.replay && state.elapsed !== null && ['SeekReplay', 'SetGameSpeed', 'SetMatchPaused', 'ChangePOV', 'SetHUDVisibility'].includes(command);
+  }
+
+  // The game's Elapsed counts from its own start; the track counts from its first
+  // sample. Each time the game clock ticks down we know exactly where that happens
+  // in the track, which gives the gap between the two.
+  function clockTicks(data, W, rate, frames) {
+    const ticks = new Map();
+    for (let f = 1; f < frames; f++) {
+      const c = data[f * W];
+      if (c !== data[(f - 1) * W] && !ticks.has(c)) ticks.set(c, f / rate);
+    }
+    return ticks;
+  }
+
+  function connectGame({ onChange }) {
+    let ws = null;
+    let state = null;
+    let status = 'connecting';
+    let reason = '';
+    let lastClock = null;
+    const offsets = [];
+    const set = (st, why = '') => { status = st; reason = why; onChange(link); };
+    const link = {
+      get status() { return status; },
+      get reason() { return reason; },
+      get state() { return state; },
+      offset: null,
+      lastUpdate: 0,
+      ticks: null,
+      allows: (cmd) => gameAllows(state, cmd, performance.now()),
+      send(command, data) {
+        if (!ws || ws.readyState !== 1 || !gameAllows(state, command, performance.now())) return false;
+        ws.send(JSON.stringify({ Command: command, Data: data }));
+        if (command === 'LoadReplay') state = { ...state, loadingSince: performance.now() };
+        return true;
+      },
+      close(why = 'off') {
+        if (ws) { ws.onclose = null; try { ws.close(); } catch { /* already closed */ } }
+        ws = null;
+        set(why === 'off' ? 'off' : 'stopped', why);
+      },
+    };
+    try {
+      ws = new WebSocket(`ws://127.0.0.1:${GAME_PORT}`);
+    } catch {
+      set('failed', 'blocked');
+      return link;
+    }
+    const timer = setTimeout(() => { if (status === 'connecting') { link.close('off'); set('failed', 'noanswer'); } }, 6000);
+    ws.onopen = () => { clearTimeout(timer); state = gameGateStart(performance.now()); set('waiting'); };
+    ws.onerror = () => {};
+    ws.onclose = () => { clearTimeout(timer); ws = null; set(status === 'connecting' ? 'failed' : 'stopped', status === 'connecting' ? 'noanswer' : 'closed'); };
+    ws.onmessage = (e) => {
+      let msg;
+      try { msg = JSON.parse(e.data); } catch { return; }
+      // Some builds wrap Data as a JSON string.
+      if (msg && typeof msg.Data === 'string') { try { msg.Data = JSON.parse(msg.Data); } catch { /* leave it */ } }
+      state = gameGate(state, msg, performance.now());
+      if (state.shutdown) { link.close(state.shutdown); return; }
+      if (msg.Event === 'UpdateState') {
+        link.lastUpdate = performance.now();
+        // learn the gap between game time and track time from clock ticks
+        if (state.replay && state.elapsed !== null && state.clock !== null && link.ticks) {
+          if (lastClock !== null && state.clock !== lastClock && link.ticks.has(state.clock)) {
+            offsets.push(state.elapsed - link.ticks.get(state.clock));
+            if (offsets.length > 7) offsets.shift();
+            const sorted = [...offsets].sort((a, b) => a - b);
+            link.offset = sorted[sorted.length >> 1];
+          }
+          lastClock = state.clock;
+        }
+      }
+      const st = state.replay && state.elapsed !== null ? 'replay' : 'waiting';
+      if (st !== status) { status = st; reason = ''; }
+      onChange(link, msg);
+    };
+    return link;
+  }
+
   // ---------- the viewer ----------
   const VIEWS = [['field', 'Overhead'], ['3d', '3D'], ['footage', 'Gameplay']];
   const VIEW_LABEL = Object.fromEntries(VIEWS);
@@ -455,8 +597,95 @@ window.ReplayLab = (() => {
       h('button', { class: 'btn ghost small', type: 'button', onclick: () => { if (!clipUrl) return; const a = h('a', { href: clipUrl, download: clipName || 'rocket-league-clip.webm' }); document.body.append(a); a.click(); a.remove(); } }, 'Download clip'),
       h('button', { class: 'linkish small', type: 'button', onclick: () => stopVideo() }, 'Close clip'));
     footBox.append(localVideo);
+    // ----- the game link bar (Rocket League's Stats API) -----
+    let game = null;
+    let lastGameCmd = 0;
+    let gameHud = true;
+    const gameStatus = h('span', { class: 'small rl-game-status', role: 'status' });
+    const gameConnectBtn = h('button', { class: 'btn small', type: 'button', onclick: () => startGame() }, 'Connect your game');
+    const gameOpenBtn = h('button', { class: 'btn ghost small', type: 'button', hidden: true, onclick: () => {
+      if (!game || !replay.meta.fileName) return;
+      if (!game.send('LoadReplay', { FileName: replay.meta.fileName })) gameStatus.textContent = 'Go to the main menu in Rocket League first, then try again.';
+    } }, 'Open this replay in the game');
+    const gameFollow = h('select', { class: 'rl-me', hidden: true, 'aria-label': 'Camera in the game', onchange: () => {
+      const v = gameFollow.value;
+      if (game) game.send('ChangePOV', v === 'ball' ? { Focus: 'Ball', Perspective: 'SoftAttach' } : v === 'director' ? { Perspective: 'Camera_Director' } : v === 'fly' ? { Perspective: 'Fly' } : { Focus: v, Perspective: 'PlayerView' });
+    } });
+    const gameHudBtn = h('button', { class: 'rl-chip', type: 'button', hidden: true, onclick: () => { gameHud = !gameHud; if (game) game.send('SetHUDVisibility', { bVisible: gameHud }); gameHudBtn.textContent = gameHud ? 'Hide game HUD' : 'Show game HUD'; } }, 'Hide game HUD');
+    const gameOffBtn = h('button', { class: 'linkish small', type: 'button', hidden: true, onclick: () => { if (game) game.close('off'); } }, 'Disconnect');
+    const setupBox = h('pre', { class: 'rl-ini' }, GAME_SETUP);
+    const gameSetup = h('details', { class: 'rl-howto rl-game-setup' }, h('summary', {}, 'How to set it up (once, PC)'),
+      h('ol', { class: 'small' },
+        h('li', {}, 'Close Rocket League. In the folder you installed it to (Epic usually ', h('code', {}, 'C:\\Program Files\\Epic Games\\rocketleague'), ', Steam ', h('code', {}, '…\\steamapps\\common\\rocketleague'), '), open ', h('code', {}, 'TAGame\\Config\\TAStatsAPI.ini'), ' in Notepad (or ', h('code', {}, 'DefaultStatsAPI.ini'), ' if there isn’t one).'),
+        h('li', {}, 'Make sure it has these lines, then save:', setupBox,
+          h('button', { class: 'btn ghost small', type: 'button', onclick: async (e) => { e.target.textContent = (await copyText(GAME_SETUP)) ? 'Copied ✓' : 'Copy failed'; } }, 'Copy')),
+        h('li', {}, 'Start Rocket League, then press ', h('strong', {}, 'Connect your game'), ' here. If your browser asks to let this site reach devices on your computer, allow it.'),
+        h('li', {}, 'Open this replay in the game. Now pause, slow-mo, jumps, notes and the camera here control the game.')),
+      h('p', { class: 'small muted' }, 'This uses Rocket League’s own Stats API from Psyonix. Nothing is installed and no buttons are pressed for you. It only works on saved replays: the moment you leave the replay or a match starts, the link switches itself off.'));
+    const gameBar = h('div', { class: 'rl-gamebar' },
+      h('div', { class: 'rl-row' }, h('strong', { class: 'small' }, 'Rocket League'), gameConnectBtn, gameStatus, gameOpenBtn, gameFollow, gameHudBtn, gameOffBtn),
+      gameSetup);
+    const gameDriving = () => Boolean(game && game.status === 'replay');
+
+    function startGame() {
+      if (game) game.close('off');
+      game = connectGame({ onChange: onGame });
+      game.ticks = clockTicks(data, W, rate, frames);
+      onGame(game);
+    }
+    let gamePrev = null;
+    let gameStill = 0;
+    function onGame(link, msg) {
+      if (link !== game) return;
+      const st = link.status;
+      const on = st === 'waiting' || st === 'replay';
+      gameConnectBtn.hidden = on || st === 'connecting';
+      gameOpenBtn.hidden = !(st === 'waiting' && replay.meta.fileName);
+      gameFollow.hidden = gameHudBtn.hidden = st !== 'replay';
+      gameOffBtn.hidden = !on;
+      gameSetup.hidden = on;
+      const other = link.state && link.state.fileName && replay.meta.fileName && link.state.fileName !== replay.meta.fileName;
+      gameStatus.textContent = {
+        connecting: 'Connecting…',
+        waiting: replay.meta.fileName ? 'Connected. Open this replay in the game.' : 'Connected. Open this replay in the game (Replays menu).',
+        replay: other ? `Controlling the game, but it’s playing a different replay (${link.state.fileName}).` : link.offset === null ? 'Controlling the game ✓ (lining up: let the clock tick once)' : 'Controlling the game ✓',
+        off: '',
+        stopped: { match: 'Switched off: a match started, so the site let go of your game.', left: 'Switched off: you left the replay.', closed: 'Rocket League closed the link.' }[link.reason] || 'Switched off.',
+        failed: 'Couldn’t reach Rocket League. Check the setup below, that the game is running, and that you allowed this site to reach your computer.',
+      }[st] || '';
+      gameStatus.dataset.state = st;
+      if (st === 'replay') {
+        const players = (link.state && link.state.players) || [];
+        const key = players.map((p) => `${p.shortcut}:${p.name}`).join('|');
+        if (gameFollow.dataset.key !== key) {
+          gameFollow.dataset.key = key;
+          gameFollow.replaceChildren(h('option', { value: 'director' }, 'Game camera: Director'), h('option', { value: 'ball' }, 'Follow the ball'), h('option', { value: 'fly' }, 'Free camera'),
+            ...players.filter((p) => Number.isFinite(p.shortcut)).map((p) => h('option', { value: String(p.shortcut) }, `Follow ${p.name}`)));
+        }
+      }
+      if (st !== 'replay') { gamePrev = null; if (!on && playing && !raf) setPlaying(false); return; }
+      // the game's replay time drives the site
+      if (!msg || msg.Event !== 'UpdateState' || link.state.elapsed === null) return;
+      const e = link.state.elapsed;
+      const gameT = e - (link.offset || 0);
+      gameStill = gamePrev !== null && Math.abs(e - gamePrev) < 1e-4 ? gameStill + 1 : 0;
+      const gamePlaying = gameStill < 2;
+      if (performance.now() - lastGameCmd > 700) {
+        if (gamePlaying !== playing) { playing = gamePlaying; playBtn.replaceChildren(icon(playing ? 'M8 5v14M16 5v14' : 'M7 5l12 7-12 7Z')); playBtn.setAttribute('aria-label', playing ? 'Pause' : 'Play'); }
+        // stop at notes
+        if (opts.stopAtNotes && gamePlaying && gamePrev !== null) {
+          const prevT = gamePrev - (link.offset || 0);
+          const hit = notes.find((n) => n.pause !== false && n.t > prevT + 1e-6 && n.t <= gameT);
+          if (hit) { gamePrev = e; setPlaying(false); seek(hit.t); showNote(hit); return; }
+        }
+        t = Math.max(0, Math.min(duration, gameT));
+        draw();
+      }
+      gamePrev = e;
+    }
+
     const controls = h('div', { class: 'rl-controls' },
-      camBar, liveBar, clipBar, syncBar,
+      gameBar, camBar, liveBar, clipBar, syncBar,
       h('div', { class: 'rl-timeline' }, marks, scrub),
       h('div', { class: 'rl-row' },
         stepBtn('5s', 'Back 5 seconds (J)', 'M11 17 6 12l5-5M18 17l-5-5 5-5', -5),
@@ -1058,7 +1287,7 @@ window.ReplayLab = (() => {
     function frame(now) {
       raf = 0;
       if (!root.isConnected) return destroy();
-      if (!playing) return;
+      if (!playing || gameDriving()) return; // the game's own clock drives the site
       let next;
       if (footageDriving()) next = vid.time() - offsetNow();
       else next = t + Math.min(0.1, (now - last) / 1000) * speed;
@@ -1074,6 +1303,14 @@ window.ReplayLab = (() => {
     }
     function setPlaying(on) {
       if (on && draft) commitDraft();
+      if (gameDriving()) {
+        lastGameCmd = performance.now();
+        game.send('SetMatchPaused', { bPaused: !on });
+        playing = on;
+        playBtn.replaceChildren(icon(on ? 'M8 5v14M16 5v14' : 'M7 5l12 7-12 7Z'));
+        playBtn.setAttribute('aria-label', on ? 'Pause' : 'Play');
+        return;
+      }
       if (on && t >= duration - 0.01) seek(0);
       playing = on;
       playBtn.replaceChildren(icon(on ? 'M8 5v14M16 5v14' : 'M7 5l12 7-12 7Z'));
@@ -1086,12 +1323,24 @@ window.ReplayLab = (() => {
     }
     function setSpeed(s) {
       speed = s;
+      if (gameDriving()) game.send('SetGameSpeed', { Speed: s });
       speedBtns.forEach((b, i) => b.classList.toggle('on', SPEEDS[i] === s));
       if (vidReady()) vid.rate(s);
+    }
+    // Jumps go to the game at most ~8 times a second (dragging the timeline), plus the last one.
+    let seekTimer = 0;
+    let seekSent = 0;
+    function seekGame() {
+      lastGameCmd = performance.now();
+      const fire = () => { seekTimer = 0; seekSent = performance.now(); lastGameCmd = seekSent; if (gameDriving()) game.send('SeekReplay', { TimeSeconds: Math.max(0, t + (game.offset || 0)) }); };
+      clearTimeout(seekTimer);
+      const wait = 120 - (performance.now() - seekSent);
+      if (wait <= 0) fire(); else seekTimer = setTimeout(fire, wait);
     }
     function seek(to, { snap = true } = {}) {
       if (draft && Math.abs(to - draft.t) > 0.05) commitDraft();
       t = Math.max(0, Math.min(duration, to));
+      if (gameDriving()) seekGame();
       if (footageDriving()) vid.seek(t + offsetNow());
       draw({ snap });
     }
@@ -1262,6 +1511,7 @@ window.ReplayLab = (() => {
       document.removeEventListener('keydown', onKey);
       ro.disconnect();
       if (scene3d) scene3d.dispose();
+      if (game) game.close('off');
       if (recorder) stopRecording();
       if (vid) vid.destroy();
       if (clipUrl) URL.revokeObjectURL(clipUrl);
@@ -1288,5 +1538,5 @@ window.ReplayLab = (() => {
     };
   }
 
-  return { listView, replayView, readFile, packTrack, unpackTrack, youtubeId };
+  return { listView, replayView, readFile, packTrack, unpackTrack, youtubeId, gameGate, gameGateStart, gameAllows, clockTicks };
 })();

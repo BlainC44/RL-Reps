@@ -1755,3 +1755,65 @@ test('Replay lab: the replay reader (WebAssembly) loads and refuses a file that 
   assert.ok(ex.result_len() > 0, 'says why');
   assert.match(fs.readFileSync(path.join(__dirname, '..', 'public', 'vendor', 'replay-reader.LICENSE.txt'), 'utf8'), /boxcars[^]*Permission is hereby granted/);
 });
+
+test('Replay lab: the game link only controls saved replays and lets go when a match starts', () => {
+  const lab = loadReplayLab();
+  const ev = (Event, Data = {}) => ({ Event, Data });
+  const update = (game) => ev('UpdateState', { Players: [{ Name: 'blue_guy', Shortcut: 1, TeamNum: 0 }], Game: game });
+  const run = (msgs, start = lab.gameGateStart(0)) => msgs.reduce((s, [m, now]) => lab.gameGate(s, m, now), start);
+
+  // Connected in the menus: nothing allowed but opening a replay, and that only after a moment.
+  let s = lab.gameGateStart(0);
+  assert.equal(lab.gameAllows(s, 'SetMatchPaused', 100), false);
+  assert.equal(lab.gameAllows(s, 'LoadReplay', 500), false, 'not in the first moment (a match might be reporting)');
+  assert.equal(lab.gameAllows(s, 'LoadReplay', 2000), true);
+  assert.equal(lab.gameAllows(s, 'SomethingElse', 2000), false);
+
+  // A saved replay opens and plays: replay commands allowed, opening another isn't.
+  s = run([[ev('ReplayCreated', { FileName: 'ABC123' }), 2100], [update({ Elapsed: 12.5, TimeSeconds: 290, bReplay: true }), 2200]], s);
+  assert.equal(s.replay, true);
+  assert.equal(s.fileName, 'ABC123');
+  assert.equal(s.elapsed, 12.5);
+  for (const c of ['SeekReplay', 'SetGameSpeed', 'SetMatchPaused', 'ChangePOV', 'SetHUDVisibility']) assert.equal(lab.gameAllows(s, c, 2300), true, c);
+  assert.equal(lab.gameAllows(s, 'LoadReplay', 2300), false);
+  assert.equal(lab.gameAllows(s, 'Anything', 2300), false);
+  assert.equal(JSON.stringify(s.players), JSON.stringify([{ name: 'blue_guy', shortcut: 1, team: 0 }]));
+
+  // Leaving the replay switches the link off for good.
+  s = lab.gameGate(s, ev('MatchDestroyed'), 3000);
+  assert.equal(s.shutdown, 'left');
+  assert.equal(lab.gameAllows(s, 'SetMatchPaused', 3000), false);
+  assert.equal(lab.gameGate(s, ev('ReplayCreated', { FileName: 'X' }), 3100).replay, false, 'stays off until reconnected');
+
+  // Connecting while a real match is running: off at the first report, and on match set-up events.
+  for (const m of [update({ TimeSeconds: 200, bReplay: false }), update({ TimeSeconds: 200, bReplay: true }), ev('MatchCreated', { MatchGuid: 'G' }), ev('MatchInitialized'), ev('CountdownBegin'), ev('RoundStarted'), ev('PlayerJoined', { PlayerName: 'x' })]) {
+    const r = lab.gameGate(lab.gameGateStart(0), m, 5000);
+    assert.equal(r.shutdown, 'match', `${m.Event} ${JSON.stringify(m.Data.Game || {})}`);
+    assert.equal(lab.gameAllows(r, 'SetMatchPaused', 5000), false);
+  }
+
+  // After the site asks the game to open a replay, loading messages don't trip it for a while…
+  s = { ...lab.gameGateStart(0), loadingSince: 2000 };
+  s = run([[ev('MatchCreated'), 2500], [update({ TimeSeconds: 300 }), 3000], [ev('ReplayCreated', { FileName: 'ABC123' }), 3500]], s);
+  assert.equal(s.shutdown, null);
+  assert.equal(s.replay, true);
+  // …but not forever.
+  s = run([[update({ TimeSeconds: 300 }), 2000 + 16000]], { ...lab.gameGateStart(0), loadingSince: 2000 });
+  assert.equal(s.shutdown, 'match');
+
+  // A replay that's open but not reporting a replay time yet: still locked.
+  s = run([[ev('ReplayCreated', { FileName: 'A' }), 100], [update({ TimeSeconds: 300 }), 200]]);
+  assert.equal(lab.gameAllows(s, 'SetMatchPaused', 300), false);
+});
+
+test('Replay lab: game clock ticks are found in the track to line up game and site time', () => {
+  const lab = loadReplayLab();
+  const W = 1;
+  const clock = [300, 300, 300, 299, 299, 298, 298, 298, 297];
+  const data = Int16Array.from(clock);
+  const ticks = lab.clockTicks(data, W, 10, clock.length);
+  assert.equal(ticks.get(299), 0.3);
+  assert.equal(ticks.get(298), 0.5);
+  assert.equal(ticks.get(297), 0.8);
+  assert.equal(ticks.has(300), false, 'the starting value is not a tick');
+});
