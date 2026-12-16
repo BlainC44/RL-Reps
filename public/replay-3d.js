@@ -30,10 +30,13 @@ export function createScene(container, { teamColors }) {
   scene.background = new THREE.Color(0x0b1016);
   scene.fog = new THREE.Fog(0x0b1016, 9000, 22000);
   const camera = new THREE.PerspectiveCamera(70, 16 / 9, 10, 40000);
-  scene.add(new THREE.HemisphereLight(0xdde8ff, 0x223322, 1.6));
+  scene.add(new THREE.HemisphereLight(0xdde8ff, 0x2a3328, 2.2));
   const sun = new THREE.DirectionalLight(0xffffff, 1.4);
   sun.position.set(2000, 6000, -1500);
   scene.add(sun);
+  const fill = new THREE.DirectionalLight(0xbcd4ff, 0.6);
+  fill.position.set(-3000, 2500, 4000);
+  scene.add(fill);
 
   // ----- arena -----
   const outline = [[-F.x, -F.y + F.corner], [-F.x + F.corner, -F.y], [F.x - F.corner, -F.y], [F.x, -F.y + F.corner], [F.x, F.y - F.corner], [F.x - F.corner, F.y], [-F.x + F.corner, F.y], [-F.x, F.y - F.corner]];
@@ -121,35 +124,109 @@ export function createScene(container, { teamColors }) {
   scene.add(ballShadow);
 
   const cars = [];
+  // An original low-poly sports car (not a game model), sized to the Octane
+  // hitbox: 118 long, 84 wide, 36 tall. Local axes: +x forward, +y up, z across.
+  // The car's origin sits on the ground under the middle of its wheelbase.
+  const carParts = buildCarParts();
+  const teamPaint = [
+    { body: 0x1e6fe0, accent: 0x9fd0ff, flame: 0x7cc4ff },
+    { body: 0xf26a12, accent: 0xffd08a, flame: 0xffb347 },
+  ];
+
+  function buildCarParts() {
+    const extrude = (pts, depth, bevel) => {
+      const shape = new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x, y)));
+      const g = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 2, curveSegments: 4 });
+      g.translate(0, 0, -depth / 2);
+      g.computeVertexNormals();
+      return g;
+    };
+    // side profile of the lower body: low wedge nose, rising hood, flat rear deck
+    const body = extrude([[-57, 9], [50, 9], [61, 13], [62, 19], [40, 25], [18, 30], [-38, 33], [-58, 33], [-61, 26], [-60, 13]], CAR.w - 8, 4);
+    // glass cabin, set back like a sports car, narrower than the body
+    const glass = extrude([[-40, 32], [14, 31], [-6, 47], [-30, 49], [-44, 37]], CAR.w - 24, 3);
+    // roof panel in team paint over the glass
+    const roof = new THREE.BoxGeometry(22, 2.5, CAR.w - 30);
+    roof.translate(-18, 49.5, 0);
+    // side stripe
+    const stripe = new THREE.BoxGeometry(84, 3.5, CAR.w + 0.6);
+    stripe.translate(-4, 22, 0);
+    // rear wing on two posts
+    const wing = new THREE.BoxGeometry(12, 2.5, CAR.w - 6);
+    wing.translate(-56, 45, 0);
+    const posts = [-1, 1].map((sd) => { const g = new THREE.BoxGeometry(4, 11, 3); g.translate(-53, 38, sd * 22); return g; });
+    // lights
+    const head = [-1, 1].map((sd) => { const g = new THREE.BoxGeometry(3, 3.5, 14); g.translate(60.5, 17, sd * 26); return g; });
+    const tail = [-1, 1].map((sd) => { const g = new THREE.BoxGeometry(3, 4, 18); g.translate(-62, 27, sd * 24); return g; });
+    const exhaust = new THREE.CylinderGeometry(6, 7, 6, 12).rotateZ(Math.PI / 2).translate(-63, 20, 0);
+    // wheels: tyre + rim with spokes, so turning is visible
+    const wheel = (r, w) => {
+      const tyre = new THREE.CylinderGeometry(r, r, w, 18).rotateX(Math.PI / 2);
+      const rim = new THREE.CylinderGeometry(r * 0.62, r * 0.62, w + 0.8, 12).rotateX(Math.PI / 2);
+      const spokes = [0, 1, 2].map((i) => new THREE.BoxGeometry(r * 1.15, r * 0.16, w + 1.2).rotateZ((i * Math.PI) / 3));
+      return { tyre, rim, spokes, r };
+    };
+    return { body, glass, roof, stripe, wing, posts, head, tail, exhaust, front: wheel(12.5, 11), rear: wheel(15, 13) };
+  }
+
+  const glassMat = new THREE.MeshStandardMaterial({ color: 0x0c1118, metalness: 0.6, roughness: 0.15 });
+  const darkMat = new THREE.MeshStandardMaterial({ color: 0x14171c, roughness: 0.8 });
+  const tyreMat = new THREE.MeshStandardMaterial({ color: 0x0d0e10, roughness: 0.95 });
+  const rimMat = new THREE.MeshStandardMaterial({ color: 0xc9ced6, metalness: 0.8, roughness: 0.3 });
+  const headMat = new THREE.MeshBasicMaterial({ color: 0xfff6d8 });
+  const tailMat = new THREE.MeshBasicMaterial({ color: 0xff2a3a });
+
   function makeCar(team) {
+    const P = carParts;
+    const colors = teamPaint[team] || teamPaint[0];
+    const paint = new THREE.MeshStandardMaterial({ color: colors.body, metalness: 0.35, roughness: 0.35 });
+    const accent = new THREE.MeshStandardMaterial({ color: colors.accent, metalness: 0.2, roughness: 0.4 });
     const group = new THREE.Group();
-    const paint = new THREE.MeshLambertMaterial({ color: new THREE.Color(teamColors[team]) });
-    const dark = new THREE.MeshLambertMaterial({ color: 0x15181d });
-    const body = new THREE.Mesh(new THREE.BoxGeometry(CAR.l, CAR.h * 0.65, CAR.w), paint);
-    body.position.y = CAR.h * 0.45;
-    const cabin = new THREE.Mesh(new THREE.BoxGeometry(CAR.l * 0.45, CAR.h * 0.5, CAR.w * 0.8), dark);
-    cabin.position.set(-CAR.l * 0.08, CAR.h * 0.95, 0);
-    const nose = new THREE.Mesh(new THREE.BoxGeometry(CAR.l * 0.18, CAR.h * 0.3, CAR.w * 0.9), new THREE.MeshLambertMaterial({ color: 0xffffff }));
-    nose.position.set(CAR.l * 0.45, CAR.h * 0.5, 0);
-    group.add(body, cabin, nose);
-    const wheel = new THREE.CylinderGeometry(15, 15, 12, 14);
-    wheel.rotateX(Math.PI / 2);
-    for (const [x, z] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
-      const w = new THREE.Mesh(wheel, dark);
-      w.position.set(x * CAR.l * 0.33, 15, z * CAR.w * 0.48);
-      group.add(w);
+    group.add(new THREE.Mesh(P.body, paint), new THREE.Mesh(P.glass, glassMat), new THREE.Mesh(P.roof, paint),
+      new THREE.Mesh(P.stripe, accent), new THREE.Mesh(P.wing, accent), new THREE.Mesh(P.exhaust, darkMat),
+      ...P.posts.map((g) => new THREE.Mesh(g, darkMat)), ...P.head.map((g) => new THREE.Mesh(g, headMat)), ...P.tail.map((g) => new THREE.Mesh(g, tailMat)));
+    const wheels = [];
+    for (const [w, x] of [[P.front, 36], [P.rear, -38]]) {
+      for (const sd of [-1, 1]) {
+        const hub = new THREE.Group();
+        hub.add(new THREE.Mesh(w.tyre, tyreMat), new THREE.Mesh(w.rim, rimMat), ...w.spokes.map((g) => new THREE.Mesh(g, darkMat)));
+        hub.position.set(x, w.r, sd * (CAR.w / 2 - 3));
+        hub.userData.r = w.r;
+        group.add(hub);
+        wheels.push(hub);
+      }
     }
-    const flame = new THREE.Mesh(new THREE.ConeGeometry(16, 90, 10), new THREE.MeshBasicMaterial({ color: 0xffa93a, transparent: true, opacity: 0.85 }));
-    flame.rotation.z = Math.PI / 2;
-    flame.position.set(-CAR.l / 2 - 45, CAR.h * 0.45, 0);
+    // boost: a bright core inside a softer team-coloured flame
+    const flame = new THREE.Group();
+    const outer = new THREE.Mesh(new THREE.ConeGeometry(11, 70, 12, 1, true), new THREE.MeshBasicMaterial({ color: colors.flame, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
+    const core = new THREE.Mesh(new THREE.ConeGeometry(5, 40, 10), new THREE.MeshBasicMaterial({ color: 0xfff3d0, transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending }));
+    outer.rotation.z = core.rotation.z = Math.PI / 2;
+    outer.position.x = -35;
+    core.position.x = -20;
+    flame.add(outer, core);
+    flame.position.set(-64, 20, 0);
     group.add(flame);
-    const shadow = new THREE.Mesh(new THREE.PlaneGeometry(CAR.l, CAR.w).rotateX(-Math.PI / 2), shadowMat);
+    const shadow = new THREE.Mesh(new THREE.PlaneGeometry(CAR.l + 10, CAR.w).rotateX(-Math.PI / 2), shadowMat);
     scene.add(group, shadow);
     const label = document.createElement('div');
     label.className = 'rl-3d-label';
     label.innerHTML = '<span class="n"></span><span class="b"><i></i></span>';
     labels.append(label);
-    return { group, flame, shadow, label, name: label.querySelector('.n'), bar: label.querySelector('i') };
+    return { group, flame, outer, wheels, shadow, label, last: null, name: label.querySelector('.n'), bar: label.querySelector('i') };
+  }
+
+  // Wheels roll with the distance the car moved along its nose (not while flying).
+  const fwd = new THREE.Vector3();
+  function spinWheels(m, pos, grounded) {
+    if (m.last && grounded) {
+      fwd.set(1, 0, 0).applyQuaternion(m.group.quaternion);
+      const d = pos.clone().sub(m.last);
+      if (d.length() < 400) {
+        const along = d.dot(fwd);
+        for (const w of m.wheels) w.rotation.z -= along / w.userData.r;
+      }
+    }
+    m.last = pos.clone();
   }
 
   // ----- camera -----
@@ -187,7 +264,9 @@ export function createScene(container, { teamColors }) {
       if (!on) { m.label.style.display = 'none'; return; }
       m.group.position.copy(toV(c.s.x, c.s.y, c.s.z - 17));
       m.group.quaternion.copy(toQ(c.s.q));
+      spinWheels(m, m.group.position, c.s.z < 60 || Math.abs(c.s.x) > 3900 || Math.abs(c.s.y) > 4900 || c.s.z > 1950);
       m.flame.visible = c.s.boost >= 256;
+      if (m.flame.visible) m.outer.scale.set(1, 0.85 + Math.random() * 0.3, 1);
       m.shadow.position.copy(toV(c.s.x, c.s.y, 1));
       m.shadow.rotation.y = -yawOf(c.s.q); // field heading (cos, sin) is world (cos, 0, sin)
       m.name.textContent = c.name;
