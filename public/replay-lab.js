@@ -525,7 +525,16 @@ window.ReplayLab = (() => {
       const q = s0.q.map((v, i) => v + (sg * s1.q[i] - v) * a);
       const len = Math.hypot(...q) || 1;
       const qn = q.map((v) => v / len);
-      return { x: s0.x + (s1.x - s0.x) * a, y: s0.y + (s1.y - s0.y) * a, z: s0.z + (s1.z - s0.z) * a, q: qn, yaw: yawOf(qn), boost: a < 0.5 ? s0.boost : s1.boost };
+      // Positions follow a smooth curve through the samples on either side (Catmull-Rom),
+      // not straight lines, so turns and arcs don't look like corners at 10 a second.
+      const near = (g, from) => (g >= 0 && g < frames && at(g, e, 0) !== MISSING ? (() => { const v = sample(g, e); return Math.hypot(v.x - from.x, v.y - from.y) < 1500 ? v : from; })() : from);
+      const sA = near(f0 - 1, s0);
+      const sD = near(f1 + 1, s1);
+      const cr = (k) => {
+        const p0 = sA[k], p1 = s0[k], p2 = s1[k], p3 = sD[k];
+        return 0.5 * (2 * p1 + (p2 - p0) * a + (2 * p0 - 5 * p1 + 4 * p2 - p3) * a * a + (3 * p1 - p0 - 3 * p2 + p3) * a * a * a);
+      };
+      return { x: cr('x'), y: cr('y'), z: Math.max(0, cr('z')), q: qn, yaw: yawOf(qn), boost: a < 0.5 ? s0.boost : s1.boost };
     }
     const clockAt = (time) => data[Math.max(0, Math.min(frames - 1, Math.floor(time * rate))) * W];
 
@@ -570,7 +579,7 @@ window.ReplayLab = (() => {
       players.map((p, i) => h('option', { value: String(i) }, `${p.name} (${TEAM_NAME[p.team]})`)));
     const camBar = h('div', { class: 'rl-row rl-cambar', hidden: true },
       h('span', { class: 'muted small' }, 'Camera'), camBtns, h('span', { class: 'muted small rl-follow-label' }, 'following'), followSelect,
-      h('span', { class: 'muted small rl-free-hint' }, 'Drag to turn · scroll to zoom'));
+      h('span', { class: 'muted small rl-free-hint' }, 'Drag to turn · scroll to zoom (zoom in to circle the ball)'));
 
     // Footage sync bar (uploader only)
     const kickSelect = h('select', { class: 'rl-me', 'aria-label': 'Which kickoff' }, (kickoffs.length ? kickoffs : [0]).map((k, i) => h('option', { value: String(k) }, kickoffs.length ? `Kickoff ${i + 1} (${clockText(clockAt(k))})` : 'Start of the replay')));
@@ -1486,7 +1495,7 @@ window.ReplayLab = (() => {
     ink.addEventListener('wheel', (e) => {
       if (view !== '3d' || cam.mode !== 'free') return;
       e.preventDefault();
-      cam = { ...cam, orbit: [cam.orbit[0], cam.orbit[1], Math.max(1500, Math.min(16000, cam.orbit[2] * (e.deltaY > 0 ? 1.1 : 0.9)))] };
+      cam = { ...cam, orbit: [cam.orbit[0], cam.orbit[1], Math.max(450, Math.min(16000, cam.orbit[2] * (e.deltaY > 0 ? 1.1 : 0.9)))] };
       draw();
     }, { passive: false });
 

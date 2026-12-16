@@ -18,6 +18,77 @@ const toV = (x, y, z) => new THREE.Vector3(x, z, y);
 const toQ = (q) => new THREE.Quaternion(-q[0], -q[2], -q[1], q[3]);
 const yawOf = (q) => Math.atan2(2 * (q[3] * q[2] + q[0] * q[1]), 1 - 2 * (q[1] ** 2 + q[2] ** 2));
 
+// An original panelled ball in the style of the game's: light grey hexagon panels
+// (and the 12 pentagons any such ball needs) with dark seams between them. Built
+// from a subdivided icosahedron: each corner of it becomes one panel.
+function buildBall(R, n = 4) {
+  const t = (1 + Math.sqrt(5)) / 2;
+  const base = [[-1, t, 0], [1, t, 0], [-1, -t, 0], [1, -t, 0], [0, -1, t], [0, 1, t], [0, -1, -t], [0, 1, -t], [t, 0, -1], [t, 0, 1], [-t, 0, -1], [-t, 0, 1]]
+    .map((v) => new THREE.Vector3(...v).normalize());
+  const faces = [[0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11], [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8],
+    [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9], [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1]];
+  const verts = [];
+  const seen = new Map();
+  const add = (v) => {
+    const k = `${v.x.toFixed(4)},${v.y.toFixed(4)},${v.z.toFixed(4)}`;
+    if (!seen.has(k)) { seen.set(k, verts.length); verts.push(v); }
+    return seen.get(k);
+  };
+  const tris = [];
+  for (const [a, b, c] of faces) {
+    const id = (i, j) => add(new THREE.Vector3().addScaledVector(base[a], (n - i - j) / n).addScaledVector(base[b], i / n).addScaledVector(base[c], j / n).normalize());
+    for (let i = 0; i < n; i++) {
+      for (let j = 0; j < n - i; j++) {
+        tris.push([id(i, j), id(i + 1, j), id(i, j + 1)]);
+        if (i + j < n - 1) tris.push([id(i + 1, j), id(i + 1, j + 1), id(i, j + 1)]);
+      }
+    }
+  }
+  // the corners of each panel: middles of the triangles around its centre point
+  const around = verts.map(() => []);
+  for (const tr of tris) {
+    const c = new THREE.Vector3().add(verts[tr[0]]).add(verts[tr[1]]).add(verts[tr[2]]).normalize();
+    for (const k of tr) around[k].push(c);
+  }
+  const pos = [];
+  const col = [];
+  const hex = new THREE.Color(0xdde2e9);
+  const pent = new THREE.Color(0xa9b2be);
+  const up = new THREE.Vector3(0, 1, 0);
+  const side = new THREE.Vector3(1, 0, 0);
+  verts.forEach((v, k) => {
+    const u = new THREE.Vector3().crossVectors(v, Math.abs(v.y) < 0.9 ? up : side).normalize();
+    const w = new THREE.Vector3().crossVectors(v, u);
+    const ring = around[k]
+      .sort((p, q) => Math.atan2(p.dot(w), p.dot(u)) - Math.atan2(q.dot(w), q.dot(u)))
+      .map((c) => v.clone().lerp(c, 0.84).normalize().multiplyScalar(R * 1.003));
+    const centre = v.clone().multiplyScalar(R * 1.012);
+    const color = ring.length === 5 ? pent : hex;
+    for (let i = 0; i < ring.length; i++) {
+      const p1 = ring[i];
+      const p2 = ring[(i + 1) % ring.length];
+      pos.push(centre.x, centre.y, centre.z, p1.x, p1.y, p1.z, p2.x, p2.y, p2.z);
+      for (let r = 0; r < 3; r++) col.push(color.r, color.g, color.b);
+    }
+  });
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  // round shading: each point's normal points straight out from the middle
+  const nrm = pos.slice();
+  for (let i = 0; i < nrm.length; i += 3) {
+    const l = Math.hypot(nrm[i], nrm[i + 1], nrm[i + 2]) || 1;
+    nrm[i] /= l; nrm[i + 1] /= l; nrm[i + 2] /= l;
+  }
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));
+  const group = new THREE.Group();
+  group.add(
+    new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.15, emissive: 0x1b2028 })),
+    new THREE.Mesh(new THREE.SphereGeometry(R * 0.998, 32, 20), new THREE.MeshStandardMaterial({ color: 0x252b33, roughness: 0.7 })),
+  );
+  return group;
+}
+
 export function createScene(container, { teamColors }) {
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
@@ -117,8 +188,9 @@ export function createScene(container, { teamColors }) {
   }
 
   // ----- ball and cars -----
-  const ball = new THREE.Mesh(new THREE.SphereGeometry(BALL_R, 32, 20), new THREE.MeshLambertMaterial({ color: 0xf2f2f2 }));
+  const ball = buildBall(BALL_R);
   scene.add(ball);
+  let ballLast = null;
   const shadowMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.35, depthWrite: false });
   const ballShadow = new THREE.Mesh(new THREE.CircleGeometry(BALL_R, 24).rotateX(-Math.PI / 2), shadowMat);
   scene.add(ballShadow);
@@ -232,6 +304,7 @@ export function createScene(container, { teamColors }) {
   // ----- camera -----
   const camPos = new THREE.Vector3(0, 3000, -9000);
   const camLook = new THREE.Vector3();
+  let lastRender = performance.now();
   let width = 1;
   let height = 1;
 
@@ -253,7 +326,18 @@ export function createScene(container, { teamColors }) {
     while (cars.length < frame.cars.length) cars.push(makeCar(frame.cars[cars.length].team));
     if (frame.ball) {
       ball.visible = ballShadow.visible = true;
-      ball.position.copy(toV(frame.ball.x, frame.ball.y, frame.ball.z));
+      const bp = toV(frame.ball.x, frame.ball.y, frame.ball.z);
+      // roll: turn about the axis across the direction of travel, by distance ÷ radius
+      if (ballLast) {
+        const d = bp.clone().sub(ballLast);
+        const dist = d.length();
+        if (dist > 0.5 && dist < 600) {
+          const axis = new THREE.Vector3(0, 1, 0).cross(d).normalize();
+          if (axis.lengthSq() > 0.5) ball.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(axis, dist / BALL_R));
+        }
+      }
+      ballLast = bp;
+      ball.position.copy(bp);
       ballShadow.position.copy(toV(frame.ball.x, frame.ball.y, 2));
     } else ball.visible = ballShadow.visible = false;
 
@@ -298,15 +382,23 @@ export function createScene(container, { teamColors }) {
       const [yaw, pitch, dist] = cam.orbit || [-90, 35, 9000];
       const yr = (yaw * Math.PI) / 180;
       const pr = (pitch * Math.PI) / 180;
+      // Zoomed out it circles the middle of the field; zoomed in, the ball.
+      const near = Math.min(1, Math.max(0, (6000 - dist) / 4500));
       look.set(0, 300, 0);
-      want.set(Math.cos(pr) * Math.cos(yr) * dist, Math.sin(pr) * dist + 300, Math.cos(pr) * Math.sin(yr) * dist);
+      if (frame.ball && near > 0) look.lerp(toV(frame.ball.x, frame.ball.y, frame.ball.z), near);
+      want.set(look.x + Math.cos(pr) * Math.cos(yr) * dist, look.y + Math.sin(pr) * dist, look.z + Math.cos(pr) * Math.sin(yr) * dist);
     }
+    // Ease towards the target at the same speed whatever the frame rate, so the
+    // camera glides instead of stepping.
+    const nowMs = performance.now();
+    const dt = Math.min(0.1, Math.max(0, (nowMs - lastRender) / 1000));
+    lastRender = nowMs;
     if (snap || cam.mode === 'free') {
       camPos.copy(want);
       camLook.copy(look);
     } else {
-      camPos.lerp(want, 0.35);
-      camLook.lerp(look, 0.45);
+      camPos.lerp(want, 1 - Math.exp(-dt * 10));
+      camLook.lerp(look, 1 - Math.exp(-dt * 14));
     }
     camera.position.copy(camPos);
     camera.lookAt(camLook);
