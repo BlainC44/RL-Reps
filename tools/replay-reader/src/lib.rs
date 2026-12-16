@@ -9,8 +9,10 @@
 //   result_ptr(), result_len()   the JSON (or the error text)
 //
 // Track layout: frame-major; each frame holds the ball, then each player in
-// `players` order; each of those is 5 numbers: x, y, z (unreal units),
-// yaw (radians × 10000), boost (0–255, +256 while boosting). Missing = -32768.
+// `players` order; each of those is 8 numbers: x, y, z (unreal units), the
+// rotation as a quaternion qx, qy, qz, qw (× 4096, sign kept continuous so it
+// interpolates and compresses well; the ball's is left at 0, 0, 0, 4096), boost (0–255, +256 while boosting).
+// Missing = -32768.
 
 use boxcars::{ActorId, Attribute, HeaderProp, ParserBuilder};
 use std::cell::RefCell;
@@ -19,7 +21,7 @@ use std::fmt::Write;
 
 const RATE: f32 = 10.0;
 const MISSING: i16 = i16::MIN;
-const CH: usize = 5;
+const CH: usize = 8;
 
 thread_local! {
     static RESULT: RefCell<Vec<u8>> = RefCell::new(Vec::new());
@@ -95,15 +97,29 @@ fn json_str(out: &mut String, s: &str) {
     out.push('"');
 }
 
+// A quaternion and its negative are the same rotation: keep the one nearest the
+// last sample, so values change smoothly.
+fn continuous(q: [f32; 4], last: &mut [f32; 4]) -> [f32; 4] {
+    let len = (q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3]).sqrt().max(1e-6);
+    let mut n = [q[0] / len, q[1] / len, q[2] / len, q[3] / len];
+    if n[0] * last[0] + n[1] * last[1] + n[2] * last[2] + n[3] * last[3] < 0.0 { n = [-n[0], -n[1], -n[2], -n[3]]; }
+    *last = n;
+    n
+}
+
+fn qq(v: f32) -> i16 {
+    (v * 4096.0).round().clamp(-4096.0, 4096.0) as i16
+}
+
 fn q16(v: f32) -> i16 {
     v.round().clamp(-32767.0, 32767.0) as i16
 }
 
 // ---------- the network stream ----------
 #[derive(Default, Clone)]
-struct Body { x: f32, y: f32, z: f32, yaw: f32, known: bool }
+struct Body { x: f32, y: f32, z: f32, q: [f32; 4], known: bool }
 
-struct Player { name: String, team: i32, samples: Vec<[i16; CH]>, seen: bool }
+struct Player { name: String, team: i32, samples: Vec<[i16; CH]>, seen: bool, last_q: [f32; 4] }
 
 fn read(data: &[u8]) -> Result<String, String> {
     let replay = ParserBuilder::new(data)
@@ -153,10 +169,10 @@ fn read(data: &[u8]) -> Result<String, String> {
             if name.starts_with("Archetypes.Ball.") {
                 ball_actor = Some(na.actor_id);
                 ball = Body::default();
-                if let Some((x, y, z)) = loc { ball = Body { x, y, z, yaw: 0.0, known: true }; }
+                if let Some((x, y, z)) = loc { ball = Body { x, y, z, q: [0.0, 0.0, 0.0, 1.0], known: true }; }
             } else if name.starts_with("Archetypes.Car.Car_Default") {
                 let mut b = Body::default();
-                if let Some((x, y, z)) = loc { b = Body { x, y, z, yaw: 0.0, known: true }; }
+                if let Some((x, y, z)) = loc { b = Body { x, y, z, q: [0.0, 0.0, 0.0, 1.0], known: true }; }
                 cars.insert(na.actor_id, b);
             } else if name.starts_with("Archetypes.CarComponents.CarComponent_Boost") {
                 boost_comps.insert(na.actor_id, ());
@@ -173,8 +189,7 @@ fn read(data: &[u8]) -> Result<String, String> {
             match (&u.attribute, key) {
                 (Attribute::RigidBody(rb), "TAGame.RBActor_TA:ReplicatedRBState") => {
                     let q = &rb.rotation;
-                    let yaw = (2.0 * (q.w * q.z + q.x * q.y)).atan2(1.0 - 2.0 * (q.y * q.y + q.z * q.z));
-                    let body = Body { x: rb.location.x, y: rb.location.y, z: rb.location.z, yaw, known: true };
+                    let body = Body { x: rb.location.x, y: rb.location.y, z: rb.location.z, q: [q.x, q.y, q.z, q.w], known: true };
                     if ball_actor == Some(u.actor_id) { ball = body; } else if let Some(c) = cars.get_mut(&u.actor_id) { *c = body; }
                 }
                 (Attribute::ActiveActor(a), "Engine.Pawn:PlayerReplicationInfo") => {
@@ -207,7 +222,7 @@ fn read(data: &[u8]) -> Result<String, String> {
                     let team = pri_team.get(&u.actor_id).and_then(|t| team_actor.get(t)).copied().unwrap_or(-1);
                     let i = match players.iter().position(|p| &p.name == name) {
                         Some(i) => i,
-                        None => { players.push(Player { name: name.clone(), team, samples: Vec::new(), seen: false }); players.len() - 1 }
+                        None => { players.push(Player { name: name.clone(), team, samples: Vec::new(), seen: false, last_q: [0.0, 0.0, 0.0, 1.0] }); players.len() - 1 }
                     };
                     if team >= 0 { players[i].team = team; }
                     pri_player.insert(u.actor_id, i);
@@ -225,14 +240,17 @@ fn read(data: &[u8]) -> Result<String, String> {
         // Take samples up to this frame's time.
         while next_t <= frame.time - t0 {
             let n = ball_samples.len();
-            ball_samples.push(if ball.known { [q16(ball.x), q16(ball.y), q16(ball.z), 0, 0] } else { [MISSING; CH] });
+            ball_samples.push(if ball.known {
+                [q16(ball.x), q16(ball.y), q16(ball.z), 0, 0, 0, 4096, 0]
+            } else { [MISSING; CH] });
             for p in players.iter_mut() { p.samples.resize(n + 1, [MISSING; CH]); }
             for (car, b) in cars.iter() {
                 if !b.known { continue; }
                 let Some(pri) = car_pri.get(car) else { continue };
                 let Some(&i) = pri_player.get(pri) else { continue };
                 let (amount, on) = car_boost.get(car).copied().unwrap_or((85, false));
-                players[i].samples[n] = [q16(b.x), q16(b.y), q16(b.z), q16(b.yaw * 10000.0), amount as i16 + if on { 256 } else { 0 }];
+                let q = continuous(b.q, &mut players[i].last_q);
+                players[i].samples[n] = [q16(b.x), q16(b.y), q16(b.z), qq(q[0]), qq(q[1]), qq(q[2]), qq(q[3]), amount as i16 + if on { 256 } else { 0 }];
                 players[i].seen = true;
             }
             clock.push(match overtime_since {
@@ -250,7 +268,7 @@ fn read(data: &[u8]) -> Result<String, String> {
 
     let mut out = String::with_capacity(n * (kept.len() + 1) * CH * 6 + 4096);
     out.push('{');
-    let _ = write!(out, "\"reader\":\"boxcars\",\"netVersion\":{},\"rate\":{},\"frames\":{},\"duration\":{:.2},", replay.net_version.unwrap_or(0), RATE, n, n as f32 / RATE);
+    let _ = write!(out, "\"reader\":\"boxcars\",\"channels\":8,\"netVersion\":{},\"rate\":{},\"frames\":{},\"duration\":{:.2},", replay.net_version.unwrap_or(0), RATE, n, n as f32 / RATE);
     out.push_str("\"meta\":{\"title\":"); json_str(&mut out, &prop_str(props, "ReplayName"));
     out.push_str(",\"map\":"); json_str(&mut out, &prop_str(props, "MapName"));
     out.push_str(",\"date\":"); json_str(&mut out, &prop_str(props, "Date"));

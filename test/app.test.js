@@ -1511,21 +1511,24 @@ test('profiles: pick rank, goals and more; others see them with practice stats',
 // it packs can be checked against what the server accepts.
 function loadReplayLab() {
   const vm = require('node:vm');
-  const ctx = vm.createContext({ window: {}, Blob, Response, CompressionStream, DecompressionStream, TextDecoder, DataView, Uint8Array, Uint16Array, Int16Array, btoa, atob, String, Math });
+  const ctx = vm.createContext({ window: {}, URL, Blob, Response, CompressionStream, DecompressionStream, TextDecoder, DataView, Uint8Array, Uint16Array, Int16Array, btoa, atob, String, Math });
   vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'public', 'replay-lab.js'), 'utf8'), ctx);
   return ctx.window.ReplayLab;
 }
 
 // A small made-up game: the ball and two cars moving, one car demolished for a while.
-function fakeReplay(lab, { frames = 120, players = 2 } = {}) {
-  const W = 1 + (players + 1) * 5;
+function fakeReplay(lab, { frames = 120, players = 2, channels = 5 } = {}) {
+  const C = channels;
+  const W = 1 + (players + 1) * C;
   const data = new Int16Array(frames * W);
   for (let f = 0; f < frames; f++) {
     data[f * W] = 300 - Math.floor(f / 10);
     for (let e = 0; e <= players; e++) {
-      const o = f * W + 1 + e * 5;
-      if (e === 2 && f > 50 && f < 80) { data.fill(-32768, o, o + 5); continue; }
-      data.set([e * 1000 - 2000 + f * 7, -4000 + f * 50, 17 + (e === 0 ? 76 + (f % 40) * 20 : 0), e ? Math.round(Math.sin(f / 10) * 31415) : 0, e ? (f * 2) % 256 + (f % 3 === 0 ? 256 : 0) : 0], o);
+      const o = f * W + 1 + e * C;
+      if (e === 2 && f > 50 && f < 80) { data.fill(-32768, o, o + C); continue; }
+      const yaw = Math.sin(f / 10) * 3.1415;
+      const rot = C === 5 ? [e ? Math.round(yaw * 10000) : 0] : e ? [0, 0, Math.round(Math.sin(yaw / 2) * 4096), Math.round(Math.cos(yaw / 2) * 4096)] : [0, 0, 0, 4096];
+      data.set([e * 1000 - 2000 + f * 7, -4000 + f * 50, 17 + (e === 0 ? 76 + (f % 40) * 20 : 0), ...rot, e ? (f * 2) % 256 + (f % 3 === 0 ? 256 : 0) : 0], o);
     }
   }
   return { data, W, frames };
@@ -1624,6 +1627,38 @@ test('Replay lab: upload, share by link, notes and drawings, owner-only changes'
     res = await fetch(`${base}/replay-lab.js`);
     assert.equal(res.status, 200);
 
+    // Footage: a YouTube link lined up with the replay (owner only).
+    assert.equal((await owner('PUT', `/api/v1/replays/${id}/notes`, { notes: [{ t: 1, text: 'x', view: 'footage' }] })).status, 422, 'no footage linked yet');
+    assert.equal((await other('PATCH', `/api/v1/replays/${id}`, { footage: { youtube: 'dQw4w9WgXcQ', offset: 1 } })).status, 403);
+    for (const bad of [{ youtube: 'https://vimeo.com/123' }, { youtube: 'dQw4w9WgXcQ', offset: 99999 }, 'dQw4w9WgXcQ']) {
+      assert.equal((await owner('PATCH', `/api/v1/replays/${id}`, { footage: bad })).status, 422, JSON.stringify(bad));
+    }
+    r = await owner('PATCH', `/api/v1/replays/${id}`, { footage: { youtube: 'https://youtu.be/dQw4w9WgXcQ?t=40', offset: 31.257 } });
+    assert.equal(r.status, 200);
+    assert.deepEqual(r.body.footage, { youtube: 'dQw4w9WgXcQ', offset: 31.26 });
+    assert.deepEqual((await anon('GET', `/api/v1/replays/${id}`)).body.footage, { youtube: 'dQw4w9WgXcQ', offset: 31.26 });
+
+    // Notes in the 3D and footage views: screen positions (0–10000), 3D ones keep their camera.
+    r = await owner('PUT', `/api/v1/replays/${id}/notes`, { notes: [
+      { t: 3, text: 'Ball cam: look at the gap', view: '3d', cam: { mode: 'ball', follow: 1 }, shapes: [{ type: 'circle', color: '#ffd23f', points: [[5000, 5000], [5600, 5000]] }] },
+      { t: 4, text: 'Free cam', view: '3d', cam: { mode: 'free', follow: null, orbit: [45, 30, 7000] } },
+      { t: 5, text: 'On the real footage', view: 'footage', shapes: [{ type: 'line', color: '#ffffff', points: [[0, 0], [10000, 10000]] }] },
+      { t: 6, text: 'Old notes have no view' },
+    ] });
+    assert.equal(r.status, 200);
+    assert.deepEqual(r.body.notes.map((n) => n.view), ['3d', '3d', 'footage', 'field']);
+    assert.deepEqual(r.body.notes[0].cam, { mode: 'ball', follow: 1 });
+    assert.deepEqual(r.body.notes[1].cam, { mode: 'free', follow: null, orbit: [45, 30, 7000] });
+    assert.equal(r.body.notes[2].cam, undefined);
+    for (const bad of [
+      [{ t: 1, text: 'x', view: 'sideways' }],
+      [{ t: 1, view: 'footage', shapes: [{ type: 'line', points: [[0, 0], [10001, 5]] }] }],
+      [{ t: 1, view: '3d', shapes: [{ type: 'line', points: [[-5, 0], [100, 5]] }] }],
+      [{ t: 1, text: 'x', view: '3d', cam: { mode: 'ball', follow: 9 } }],
+    ]) assert.equal((await owner('PUT', `/api/v1/replays/${id}/notes`, { notes: bad })).status, 422, JSON.stringify(bad).slice(0, 80));
+    r = await owner('PATCH', `/api/v1/replays/${id}`, { footage: null });
+    assert.equal(r.body.footage, null);
+
     // Delete: owner only, notes go too.
     assert.equal((await other('DELETE', `/api/v1/replays/${id}`)).status, 403);
     assert.equal((await owner('DELETE', `/api/v1/replays/${id}`)).status, 204);
@@ -1634,30 +1669,78 @@ test('Replay lab: upload, share by link, notes and drawings, owner-only changes'
   }
 });
 
-test('Replay lab: a full-length 3v3 track fits the upload and DynamoDB limits', async () => {
+test('Replay lab: a full-length 3v3 track fits the upload limit and saves whole', async () => {
   const lab = loadReplayLab();
   const { LIMITS } = require('../lib/replays');
-  // 7 minutes (5 + overtime) at 10 a second, ball + 6 cars, with some noise so gzip can't cheat.
+  // 7 minutes (5 + overtime) at 10 a second, ball + 6 cars with rotations, with
+  // some noise so gzip can't cheat.
   const frames = 7 * 60 * 10;
   const players = 6;
-  const W = 1 + (players + 1) * 5;
+  const C = 8;
+  const W = 1 + (players + 1) * C;
   const data = new Int16Array(frames * W);
   let seed = 7;
   const rnd = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
-  const pos = Array.from({ length: players + 1 }, () => [0, 0, 17, 0, 85]);
+  const pos = Array.from({ length: players + 1 }, () => [0, 0, 17, 0, 0, 0, 4096, 85]);
   for (let f = 0; f < frames; f++) {
     data[f * W] = Math.max(0, 300 - Math.floor(f / 10));
     pos.forEach((p, e) => {
       p[0] = Math.max(-4000, Math.min(4000, p[0] + Math.round((rnd() - 0.5) * 300)));
       p[1] = Math.max(-5000, Math.min(5000, p[1] + Math.round((rnd() - 0.5) * 400)));
       p[2] = Math.max(17, Math.min(2000, p[2] + Math.round((rnd() - 0.45) * 80)));
-      p[3] = Math.round((rnd() - 0.5) * 62830);
-      p[4] = Math.floor(rnd() * 256);
-      data.set(p, f * W + 1 + e * 5);
+      if (e) {
+        const a = rnd() * Math.PI * 2;
+        const b = (rnd() - 0.5) * 0.6;
+        p.splice(3, 4, Math.round(Math.sin(b) * 4096), Math.round(Math.sin(b / 2) * 2048), Math.round(Math.sin(a / 2) * 3900), Math.round(Math.cos(a / 2) * 3900));
+        p[7] = Math.floor(rnd() * 256);
+      }
+      data.set(p, f * W + 1 + e * C);
     });
   }
   const track = await lab.packTrack(data, W);
   assert.ok(track.length < LIMITS.trackChars, `track is ${track.length} characters`);
+  assert.ok(track.length > 300000, 'big enough to be stored in pieces');
+
+  const { server, base } = await startServer();
+  const owner = client(base);
+  try {
+    assert.equal((await owner('POST', '/api/v1/users', { username: 'big_game', password: 'longenough1', email: 'big@example.com' })).status, 201);
+    const upload = {
+      title: '3v3', rate: 10, frames, channels: C, track,
+      meta: { map: 'Stadium_P', teamSize: 3, score: [0, 0] },
+      players: Array.from({ length: players }, (_, i) => ({ name: `p${i}`, team: i % 2 })),
+      goals: [],
+    };
+    assert.equal((await owner('POST', '/api/v1/users/me/replays', { ...upload, channels: 5 })).status, 422, 'track length must match the channels');
+    let r = await owner('POST', '/api/v1/users/me/replays', upload);
+    assert.equal(r.status, 201, JSON.stringify(r.body).slice(0, 200));
+    r = await owner('GET', `/api/v1/replays/${r.body.id}`);
+    assert.equal(r.body.channels, 8);
+    assert.equal(r.body.track, track, 'comes back whole');
+    // Saving again with a shorter track drops the extra pieces.
+    const small = fakeReplay(lab, { players, channels: C });
+    const id = r.body.id;
+    assert.equal((await owner('DELETE', `/api/v1/replays/${id}`)).status, 204);
+    r = await owner('POST', '/api/v1/users/me/replays', { ...upload, frames: small.frames, track: await lab.packTrack(small.data, small.W) });
+    assert.equal(r.status, 201);
+    assert.deepEqual(Array.from(await lab.unpackTrack((await owner('GET', `/api/v1/replays/${r.body.id}`)).body.track, small.frames, small.W)), Array.from(small.data));
+  } finally {
+    server.close();
+  }
+});
+
+test('Replay lab: YouTube links in every common shape', () => {
+  const { youtubeId } = require('../lib/replays');
+  const lab = loadReplayLab();
+  for (const ok of ['dQw4w9WgXcQ', 'https://youtu.be/dQw4w9WgXcQ', 'https://youtu.be/dQw4w9WgXcQ?t=12', 'https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=56s',
+    'https://m.youtube.com/watch?v=dQw4w9WgXcQ', 'https://www.youtube.com/shorts/dQw4w9WgXcQ', 'https://www.youtube.com/live/dQw4w9WgXcQ', 'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ']) {
+    assert.equal(youtubeId(ok), 'dQw4w9WgXcQ', ok);
+    assert.equal(lab.youtubeId(ok), 'dQw4w9WgXcQ', `browser: ${ok}`);
+  }
+  for (const bad of ['', 'https://vimeo.com/1234', 'https://youtube.com.evil.example/watch?v=dQw4w9WgXcQ', 'https://www.youtube.com/watch?v=short', 'javascript:alert(1)']) {
+    assert.equal(youtubeId(bad), null, bad);
+    assert.equal(lab.youtubeId(bad), null, `browser: ${bad}`);
+  }
 });
 
 test('Replay lab: the replay reader (WebAssembly) loads and refuses a file that isn\'t a replay', async () => {

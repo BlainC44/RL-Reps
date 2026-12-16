@@ -41,6 +41,10 @@ function startFakeDynamo() {
 
   const fail = (type, message, extra = {}) => ({ status: 400, body: { __type: `com.amazonaws.dynamodb.v20120810#${type}`, message, ...extra } });
 
+  // Real DynamoDB refuses items over 400 KB (roughly: the JSON of the item).
+  const tooBig = (item) => Buffer.byteLength(JSON.stringify(item)) > 400 * 1024;
+  const sizeFail = () => fail('ValidationException', 'Item size has exceeded the maximum allowed size');
+
   const actions = {
     GetItem({ TableName, Key }) {
       const item = tableOf(TableName).get(id(Key));
@@ -48,6 +52,7 @@ function startFakeDynamo() {
     },
     PutItem({ TableName, Item, ConditionExpression, ExpressionAttributeValues, ExpressionAttributeNames }) {
       const t = tableOf(TableName);
+      if (tooBig(Item)) return sizeFail();
       if (!conditionHolds(ConditionExpression, t.get(id(Item)), ExpressionAttributeValues, ExpressionAttributeNames)) return fail('ConditionalCheckFailedException', 'The conditional request failed');
       t.set(id(Item), Item);
       return { body: {} };
@@ -75,6 +80,8 @@ function startFakeDynamo() {
       return { body: { Items, Count: Items.length } };
     },
     TransactWriteItems({ TransactItems }) {
+      if (TransactItems.length > 100) return fail('ValidationException', 'Too many items in the transaction');
+      if (TransactItems.some((op) => op.Put && tooBig(op.Put.Item))) return sizeFail();
       // Check every condition first; write nothing unless all hold (all-or-nothing, like DynamoDB).
       const reasons = TransactItems.map((op) => {
         const [kind, p] = Object.entries(op)[0];

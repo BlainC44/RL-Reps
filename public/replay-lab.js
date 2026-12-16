@@ -1,5 +1,7 @@
-// Replay lab: open a Rocket League .replay file, watch it as a top-down field,
-// pause, step, slow down, and pin drawings and notes to moments in the game.
+// Replay lab: open a Rocket League .replay file and watch it three ways: Overhead
+// (top-down field), 3D (rebuilt from the replay, public/replay-3d.js) and Footage
+// (the player's own recording on YouTube, synced to the replay). Pause, step, slow
+// down, and pin drawings and notes to moments in any of them.
 // Loaded by app.js only on /replays pages; uses its helpers (h, api, render,
 // navigate, setPage, me).
 //
@@ -12,7 +14,6 @@
 // never uploaded, only the boiled-down game (lib/replays.js has the format).
 
 window.ReplayLab = (() => {
-  const CH = 5; // x, y, z, yaw × 10000, boost (+256 while boosting)
   const MISSING = -32768;
   const F = { x: 4096, y: 5120, goalW: 893, goalD: 880, corner: 1152 };
   const VIEW = { w: 2 * (F.y + F.goalD + 260), h: 2 * (F.x + 260) };
@@ -56,6 +57,7 @@ window.ReplayLab = (() => {
     if (code !== 0) throw new Error(`We couldn’t read this replay (${text.slice(0, 160)}). It may be damaged, or from a game update newer than our reader.`);
     const r = JSON.parse(text);
     if (!r.frames || !r.players.length) throw new Error('This replay has no game in it.');
+    const CH = r.channels || 5; // 8: x, y, z, rotation quaternion × 4096, boost (lib/replays.js)
     const srcW = (1 + r.players.length) * CH;
     if (r.players.length > 8) r.players = r.players.slice(0, 8); // never more than 4v4
     const E = 1 + r.players.length;
@@ -70,7 +72,7 @@ window.ReplayLab = (() => {
       meta: { map: r.meta.map, date: r.meta.date, matchType: r.meta.matchType, recordedBy: r.meta.recordedBy, teamSize: r.meta.teamSize, score: r.meta.score },
       players: r.players.map((p) => ({ name: p.name, team: p.team === 1 ? 1 : 0, platform: p.platform || '', score: p.score || 0, goals: p.goals || 0, assists: p.assists || 0, saves: p.saves || 0, shots: p.shots || 0, bot: Boolean(p.bot) })),
       goals: r.goals.filter((g) => g.t >= 0),
-      rate: r.rate, frames: r.frames, duration: r.frames / r.rate, data, W,
+      rate: r.rate, channels: CH, frames: r.frames, duration: r.frames / r.rate, data, W, footage: null,
     };
   }
 
@@ -154,7 +156,7 @@ window.ReplayLab = (() => {
       h('section', { class: 'rl-hero' },
         h('p', { class: 'eyebrow' }, 'Replay lab'),
         h('h1', {}, 'Break down your own replays'),
-        h('p', { class: 'lead' }, 'Open a Rocket League replay and watch it from above: the ball, every car and their boost. Pause on the moment it went wrong, slow it down, and draw what you should have done. Save it to share with a coach or teammate.'),
+        h('p', { class: 'lead' }, 'Open a Rocket League replay and watch it from above, in 3D from any player’s camera, or next to your own recording of the game. Pause on the moment it went wrong, slow it down, and draw what you should have done. Save it to share with a coach or teammate.'),
         drop, status),
       h('section', { class: 'rl-help' },
         h('h2', {}, 'Where are my replays?'),
@@ -189,6 +191,7 @@ window.ReplayLab = (() => {
     return card;
   }
 
+
   // ---------- one replay ----------
   async function replayView(id) {
     let replay;
@@ -198,8 +201,9 @@ window.ReplayLab = (() => {
       replay = pending;
     } else {
       saved = await api(`/replays/${encodeURIComponent(id)}`);
-      const W = 1 + (saved.players.length + 1) * CH;
-      replay = { ...saved, W, data: await unpackTrack(saved.track, saved.frames, W), duration: saved.frames / saved.rate };
+      const channels = saved.channels || 5;
+      const W = 1 + (saved.players.length + 1) * channels;
+      replay = { ...saved, channels, W, data: await unpackTrack(saved.track, saved.frames, W), duration: saved.frames / saved.rate };
       delete replay.track;
     }
     const editable = !saved || saved.mine;
@@ -209,7 +213,7 @@ window.ReplayLab = (() => {
     const saveStatus = h('span', { class: 'muted small', role: 'status' });
     let viewer;
 
-    // Who's who: the uploader can say which player they are (ring + their side on the left).
+    // Who's who: the uploader can say which player they are (ring, camera, their side on the left).
     const meSelect = editable ? h('select', { class: 'rl-me', 'aria-label': 'Which player are you?', onchange: () => {
       replay.me = meSelect.value === '' ? null : Number(meSelect.value);
       viewer.setMe(replay.me);
@@ -227,7 +231,7 @@ window.ReplayLab = (() => {
         const track = await packTrack(replay.data, replay.W);
         const r = await api('/users/me/replays', { method: 'POST', body: {
           title: titleInput.value.trim(), meta: replay.meta, players: replay.players, goals: replay.goals,
-          rate: replay.rate, frames: replay.frames, me: replay.me ?? null, track,
+          rate: replay.rate, channels: replay.channels, frames: replay.frames, me: replay.me ?? null, footage: replay.footage || null, track,
         } });
         const notes = viewer.notes();
         if (notes.length) await api(`/replays/${r.id}/notes`, { method: 'PUT', body: { notes } });
@@ -265,6 +269,23 @@ window.ReplayLab = (() => {
       }, 800);
     } : saved ? null : (notes) => { replay.notes = notes.slice(); };
 
+    // Footage link and sync: saved a moment after the last change.
+    let footageTimer;
+    const onFootageChange = editable ? (footage) => {
+      replay.footage = footage;
+      if (!saved) return Promise.resolve();
+      clearTimeout(footageTimer);
+      return new Promise((resolve, reject) => {
+        footageTimer = setTimeout(async () => {
+          try {
+            await api(`/replays/${saved.id}`, { method: 'PATCH', body: { footage } });
+            saveStatus.textContent = footage ? 'Footage saved' : 'Footage removed';
+            resolve();
+          } catch (err) { saveStatus.textContent = err.message; reject(err); }
+        }, footage ? 600 : 0);
+      });
+    } : null;
+
     const stage = h('div', { class: 'rl-stage' });
     render(
       h('a', { href: '/replays', class: 'back' }, '← Replay lab'),
@@ -276,28 +297,74 @@ window.ReplayLab = (() => {
         h('div', { class: 'rl-head-actions' }, meSelect, saveBtn, shareBtn, saveStatus)),
       stage,
     );
-    viewer = mountViewer(stage, replay, { editable, notes: saved ? saved.notes : replay.notes, onNotesChange });
+    viewer = mountViewer(stage, replay, { editable, notes: saved ? saved.notes : replay.notes, onNotesChange, onFootageChange });
+  }
+
+  // ---------- YouTube ----------
+  let ytLoading = null;
+  function loadYouTube() {
+    if (window.YT && window.YT.Player) return Promise.resolve();
+    ytLoading ||= new Promise((resolve, reject) => {
+      const before = window.onYouTubeIframeAPIReady;
+      window.onYouTubeIframeAPIReady = () => { if (before) before(); resolve(); };
+      const s = document.createElement('script');
+      s.src = 'https://www.youtube.com/iframe_api';
+      s.onerror = () => { ytLoading = null; reject(new Error('YouTube didn’t load. Check your connection and try again.')); };
+      document.head.append(s);
+    });
+    return ytLoading;
+  }
+  // Same rules as the server (youtubeId in lib/replays.js).
+  function youtubeId(input) {
+    const s = String(input || '').trim();
+    if (/^[A-Za-z0-9_-]{11}$/.test(s)) return s;
+    let u;
+    try { u = new URL(s); } catch { return null; }
+    const host = u.hostname.replace(/^(www\.|m\.|music\.)/, '');
+    let id = null;
+    if (host === 'youtu.be') id = u.pathname.slice(1).split('/')[0];
+    else if (host === 'youtube.com' || host === 'youtube-nocookie.com') id = u.searchParams.get('v') || (u.pathname.match(/^\/(?:embed|shorts|live|v)\/([^/]+)/) || [])[1];
+    return /^[A-Za-z0-9_-]{11}$/.test(id || '') ? id : null;
   }
 
   // ---------- the viewer ----------
-  function mountViewer(root, replay, { editable, notes: startNotes = [], onNotesChange }) {
+  const VIEWS = [['field', 'Overhead'], ['3d', '3D'], ['footage', 'Footage']];
+  const VIEW_LABEL = Object.fromEntries(VIEWS);
+  const CAM_MODES = [['ball', 'Ball cam'], ['car', 'Car cam'], ['free', 'Free']];
+
+  function mountViewer(root, replay, { editable, notes: startNotes = [], onNotesChange, onFootageChange }) {
     const { data, W, rate, frames, players, goals } = replay;
+    const CH = replay.channels || 5;
     const duration = frames / rate;
-    let notes = startNotes.map((n) => ({ ...n, shapes: n.shapes.map((s) => ({ ...s, points: s.points.map((p) => [...p]) })) }));
+    const copyShape = (s) => ({ ...s, points: s.points.map((p) => [...p]) });
+    let notes = startNotes.map((n) => ({ ...n, view: n.view || 'field', shapes: n.shapes.map(copyShape) }));
     let t = 0;
     let playing = false;
     let speed = 1;
-    let flip = replay.me != null && players[replay.me] && players[replay.me].team === 1;
     let meIdx = replay.me ?? null;
-    let opts = { trails: true, names: true, stopAtNotes: true };
+    let flip = meIdx != null && players[meIdx] && players[meIdx].team === 1;
+    const opts = { trails: true, names: true, stopAtNotes: true, minimap: true };
+    let view = 'field';
+    let cam = { mode: 'ball', follow: meIdx ?? 0, orbit: [-90, 35, 9000] };
     let tool = null;
     let color = COLORS[0];
-    let draft = null; // { t, text, shapes }
-    let drawing = null; // the shape being drawn
+    let draft = null; // { t, view, cam, text, shapes }
+    let drawing = null;
     let editingId = null;
+    let footage = replay.footage || null;
 
-    // ----- sampling -----
+    // ----- reading the track -----
     const at = (f, e, c) => data[f * W + 1 + e * CH + c];
+    const BOOST = CH - 1;
+    function quatAt(f, e) {
+      if (CH === 5) { const yaw = at(f, e, 3) / 10000; return [0, 0, Math.sin(yaw / 2), Math.cos(yaw / 2)]; }
+      return [at(f, e, 3) / 4096, at(f, e, 4) / 4096, at(f, e, 5) / 4096, at(f, e, 6) / 4096];
+    }
+    const yawOf = (q) => Math.atan2(2 * (q[3] * q[2] + q[0] * q[1]), 1 - 2 * (q[1] * q[1] + q[2] * q[2]));
+    function sample(f, e) {
+      const q = quatAt(f, e);
+      return { x: at(f, e, 0), y: at(f, e, 1), z: at(f, e, 2), q, yaw: yawOf(q), boost: at(f, e, BOOST) };
+    }
     function stateAt(time, e) {
       const ft = Math.max(0, Math.min(frames - 1, time * rate));
       const f0 = Math.floor(ft);
@@ -306,34 +373,75 @@ window.ReplayLab = (() => {
       const has0 = at(f0, e, 0) !== MISSING;
       const has1 = at(f1, e, 0) !== MISSING;
       if (!has0 && !has1) return null;
-      const f = !has0 ? f1 : f0;
-      const s = { x: at(f, e, 0), y: at(f, e, 1), z: at(f, e, 2), yaw: at(f, e, 3) / 10000, boost: at(f, e, 4) };
-      if (!has0 || !has1 || f0 === f1) return (!has0 && a < 0.5) ? null : s;
-      const x1 = at(f1, e, 0);
-      const y1 = at(f1, e, 1);
-      if (Math.hypot(x1 - s.x, y1 - s.y) > 1500) return a < 0.5 ? s : { x: x1, y: y1, z: at(f1, e, 2), yaw: at(f1, e, 3) / 10000, boost: at(f1, e, 4) };
-      let dyaw = at(f1, e, 3) / 10000 - s.yaw;
-      if (dyaw > Math.PI) dyaw -= 2 * Math.PI;
-      if (dyaw < -Math.PI) dyaw += 2 * Math.PI;
-      return { x: s.x + (x1 - s.x) * a, y: s.y + (y1 - s.y) * a, z: s.z + (at(f1, e, 2) - s.z) * a, yaw: s.yaw + dyaw * a, boost: a < 0.5 ? s.boost : at(f1, e, 4) };
+      if (!has0) return a < 0.5 ? null : sample(f1, e);
+      if (!has1 || f0 === f1) return sample(f0, e);
+      const s0 = sample(f0, e);
+      const s1 = sample(f1, e);
+      if (Math.hypot(s1.x - s0.x, s1.y - s0.y) > 1500) return a < 0.5 ? s0 : s1; // respawn / teleport
+      const dot = s0.q[0] * s1.q[0] + s0.q[1] * s1.q[1] + s0.q[2] * s1.q[2] + s0.q[3] * s1.q[3];
+      const sg = dot < 0 ? -1 : 1;
+      const q = s0.q.map((v, i) => v + (sg * s1.q[i] - v) * a);
+      const len = Math.hypot(...q) || 1;
+      const qn = q.map((v) => v / len);
+      return { x: s0.x + (s1.x - s0.x) * a, y: s0.y + (s1.y - s0.y) * a, z: s0.z + (s1.z - s0.z) * a, q: qn, yaw: yawOf(qn), boost: a < 0.5 ? s0.boost : s1.boost };
     }
     const clockAt = (time) => data[Math.max(0, Math.min(frames - 1, Math.floor(time * rate))) * W];
 
+    // Kickoffs: the clock starts counting 1 second after "GO".
+    const kickoffs = [];
+    for (let f = 1, still = 0; f < frames; f++) {
+      const c0 = data[(f - 1) * W];
+      const c1 = data[f * W];
+      if (c1 === c0) still++;
+      else {
+        if (c0 < 10000 && c1 === c0 - 1 && still >= rate * 2) kickoffs.push(Math.max(0, f / rate - 1));
+        still = 0;
+      }
+    }
+
     // ----- DOM -----
-    const canvas = h('canvas', { class: 'rl-canvas', 'aria-label': 'Top-down view of the replay' });
+    const tabs = VIEWS.map(([id, label]) => h('button', { class: 'rl-tab', type: 'button', role: 'tab', 'aria-selected': 'false', onclick: () => setView(id) }, label));
+    const fieldCanvas = h('canvas', { class: 'rl-canvas', 'aria-label': 'Top-down view of the replay' });
+    const threeBox = h('div', { class: 'rl-3d', hidden: true }, h('p', { class: 'rl-loading' }, 'Loading 3D…'));
+    const ytHolder = h('div', { class: 'rl-yt' });
+    const footEmpty = h('div', { class: 'rl-foot-empty' });
+    const footBox = h('div', { class: 'rl-foot', hidden: true }, ytHolder, footEmpty);
+    const minimap = h('canvas', { class: 'rl-minimap', hidden: true, 'aria-hidden': 'true' });
+    const ink = h('canvas', { class: 'rl-ink', 'aria-hidden': 'true' });
     const caption = h('div', { class: 'rl-caption', hidden: true });
     const clockEl = h('div', { class: 'rl-clock' });
-    const field = h('div', { class: 'rl-field' }, canvas, clockEl, caption);
+    const footMsg = h('div', { class: 'rl-foot-msg', hidden: true });
+    const field = h('div', { class: 'rl-field' }, fieldCanvas, threeBox, footBox, minimap, ink, clockEl, footMsg, caption);
     const playBtn = h('button', { class: 'rl-play', type: 'button', 'aria-label': 'Play', title: 'Play / pause (Space)', onclick: () => setPlaying(!playing) });
     const scrub = h('input', { class: 'rl-scrub', type: 'range', min: '0', max: String(Math.round(duration * 100)), step: '1', value: '0', 'aria-label': 'Time in the replay',
       oninput: () => seek(Number(scrub.value) / 100) });
     const marks = h('div', { class: 'rl-marks', 'aria-hidden': 'true' });
     const timeEl = h('span', { class: 'rl-time' });
     const stepBtn = (label, title, d, dt) => h('button', { class: 'rl-btn', type: 'button', title, 'aria-label': title, onclick: () => { setPlaying(false); seek(t + dt); } }, icon(d), label ? h('span', {}, label) : null);
-    const speedBtns = SPEEDS.map((s) => h('button', { class: `rl-chip${s === 1 ? ' on' : ''}`, type: 'button', onclick: () => { speed = s; speedBtns.forEach((b, i) => b.classList.toggle('on', SPEEDS[i] === s)); } }, `${s}×`));
-    const toggle = (key, label) => h('label', { class: 'rl-toggle' }, h('input', { type: 'checkbox', checked: opts[key], onchange: (e) => { opts[key] = e.target.checked; draw(); } }), label);
+    const speedBtns = SPEEDS.map((s) => h('button', { class: `rl-chip${s === 1 ? ' on' : ''}`, type: 'button', onclick: () => setSpeed(s) }, `${s}×`));
+    const toggle = (key, label) => h('label', { class: 'rl-toggle' }, h('input', { type: 'checkbox', checked: opts[key], onchange: (e) => { opts[key] = e.target.checked; resize(); } }), label);
     const flipBtn = h('button', { class: 'rl-chip', type: 'button', title: 'Swap which goal is on the left', onclick: () => { flip = !flip; draw(); } }, '⇄ Flip sides');
+
+    // 3D camera bar
+    const camBtns = CAM_MODES.map(([id, label]) => h('button', { class: 'rl-chip', type: 'button', onclick: () => { cam = { ...cam, mode: id }; updateCamUi(); draw({ snap: true }); } }, label));
+    const followSelect = h('select', { class: 'rl-me rl-follow', 'aria-label': 'Camera follows', onchange: () => { cam = { ...cam, follow: Number(followSelect.value) }; draw({ snap: true }); } },
+      players.map((p, i) => h('option', { value: String(i) }, `${p.name} (${TEAM_NAME[p.team]})`)));
+    const camBar = h('div', { class: 'rl-row rl-cambar', hidden: true },
+      h('span', { class: 'muted small' }, 'Camera'), camBtns, h('span', { class: 'muted small rl-follow-label' }, 'following'), followSelect,
+      h('span', { class: 'muted small rl-free-hint' }, 'Drag to turn · scroll to zoom'));
+
+    // Footage sync bar (uploader only)
+    const kickSelect = h('select', { class: 'rl-me', 'aria-label': 'Which kickoff' }, (kickoffs.length ? kickoffs : [0]).map((k, i) => h('option', { value: String(k) }, kickoffs.length ? `Kickoff ${i + 1} (${clockText(clockAt(k))})` : 'Start of the replay')));
+    const nudge = (d, label) => h('button', { class: 'rl-chip', type: 'button', title: `Move the footage ${Math.abs(d)} s ${d < 0 ? 'earlier' : 'later'} against the replay`, onclick: () => setOffset(footage.offset + d) }, label);
+    const syncBar = h('div', { class: 'rl-sync', hidden: true },
+      h('p', { class: 'small' }, h('strong', {}, 'Line up the footage: '), 'pause the video right when a kickoff starts (the moment it says GO), pick that kickoff, and press “Video is here”. Then check the mini-map and nudge if needed.'),
+      h('div', { class: 'rl-row' }, kickSelect,
+        h('button', { class: 'btn small', type: 'button', onclick: () => { if (!ytReady()) return; setOffset(yt.getCurrentTime() - Number(kickSelect.value)); } }, 'Video is here'),
+        h('span', { class: 'muted small' }, 'Nudge'), nudge(-1, '−1 s'), nudge(-0.1, '−0.1'), nudge(0.1, '+0.1'), nudge(1, '+1 s'),
+        h('button', { class: 'linkish small', type: 'button', onclick: () => { if (confirm('Remove the footage link from this replay?')) setFootage(null); } }, 'Remove footage')));
+
     const controls = h('div', { class: 'rl-controls' },
+      camBar, syncBar,
       h('div', { class: 'rl-timeline' }, marks, scrub),
       h('div', { class: 'rl-row' },
         stepBtn('5s', 'Back 5 seconds (J)', 'M11 17 6 12l5-5M18 17l-5-5 5-5', -5),
@@ -343,7 +451,7 @@ window.ReplayLab = (() => {
         stepBtn('5s', 'Forward 5 seconds (L)', 'M13 17l5-5-5-5M6 17l5-5-5-5', 5),
         timeEl,
         h('span', { class: 'rl-speeds', role: 'group', 'aria-label': 'Speed' }, speedBtns)),
-      h('div', { class: 'rl-row rl-options' }, toggle('trails', 'Trails'), toggle('names', 'Names'), toggle('stopAtNotes', 'Stop at notes'), flipBtn));
+      h('div', { class: 'rl-row rl-options' }, toggle('trails', 'Trails'), toggle('names', 'Names'), toggle('stopAtNotes', 'Stop at notes'), toggle('minimap', 'Mini-map'), flipBtn));
 
     // Scoreboard with live boost.
     const boostCells = [];
@@ -372,7 +480,7 @@ window.ReplayLab = (() => {
     const notesList = h('ol', { class: 'rl-notes' });
     const toolsPanel = editable ? h('section', { class: 'rl-panel' },
       h('h2', {}, 'Draw & take notes'),
-      h('p', { class: 'muted small' }, 'Pause, pick a tool and draw on the field. Write what you were thinking, then pin it to this moment.'),
+      h('p', { class: 'muted small' }, 'Pause, pick a tool and draw on any view. Write what you were thinking, then pin it to this moment.'),
       h('div', { class: 'rl-tools' }, toolBtns),
       h('div', { class: 'rl-swatches' }, colorBtns),
       draftLabel, draftText,
@@ -380,50 +488,62 @@ window.ReplayLab = (() => {
 
     root.replaceChildren(
       h('div', { class: 'rl-layout' },
-        h('div', { class: 'rl-main' }, field, controls),
+        h('div', { class: 'rl-main' }, h('div', { class: 'rl-tabs', role: 'tablist', 'aria-label': 'View' }, tabs), field, controls),
         h('aside', { class: 'rl-side' },
           toolsPanel,
           h('section', { class: 'rl-panel' }, h('h2', {}, 'Notes'), notesList),
           h('section', { class: 'rl-panel' }, h('h2', {}, 'Goals'), goalList),
           h('section', { class: 'rl-panel rl-board-wrap' }, h('h2', {}, 'Scoreboard'), board))),
-      h('p', { class: 'muted small rl-keys' }, 'Keys: Space play/pause · ← → step · Shift+← → 1 second · J / L 5 seconds · Esc stop drawing'),
+      h('p', { class: 'muted small rl-keys' }, 'Keys: Space play/pause · ← → step · Shift+← → 1 second · J / L 5 seconds · 1 2 3 switch view · Esc stop drawing'),
     );
 
-    // ----- coordinates -----
-    let cssW = 0;
-    let cssH = 0;
-    let scale = 1;
+    // ----- sizes -----
+    let boxW = 0;
+    let boxH = 0;
+    function sizeCanvas(c, w, hgt) {
+      const dpr = window.devicePixelRatio || 1;
+      c.width = Math.round(w * dpr);
+      c.height = Math.round(hgt * dpr);
+      c.style.width = `${w}px`;
+      c.style.height = `${hgt}px`;
+    }
     function resize() {
       const w = field.clientWidth;
       if (!w) return;
-      cssW = w;
-      cssH = Math.round((w * VIEW.h) / VIEW.w);
-      const dpr = window.devicePixelRatio || 1;
-      canvas.width = Math.round(cssW * dpr);
-      canvas.height = Math.round(cssH * dpr);
-      canvas.style.height = `${cssH}px`;
-      scale = cssW / VIEW.w;
-      draw();
+      boxW = w;
+      boxH = Math.round(view === 'field' ? (w * VIEW.h) / VIEW.w : (w * 9) / 16);
+      field.style.height = `${boxH}px`;
+      if (view === 'field') sizeCanvas(fieldCanvas, boxW, boxH);
+      sizeCanvas(ink, boxW, boxH);
+      const mw = Math.round(Math.min(260, Math.max(140, boxW * 0.26)));
+      sizeCanvas(minimap, mw, Math.round((mw * VIEW.h) / VIEW.w));
+      minimap.hidden = view === 'field' || !opts.minimap || (view === 'footage' && !footage);
+      if (scene3d) scene3d.resize(boxW, boxH);
+      draw({ snap: true });
     }
-    const sgn = () => (flip ? -1 : 1);
-    const toScreen = (x, y) => [(sgn() * y + VIEW.w / 2) * scale, (-sgn() * x + VIEW.h / 2) * scale];
-    const toField = (sx, sy) => [-sgn() * (sy / scale - VIEW.h / 2), sgn() * (sx / scale - VIEW.w / 2)];
 
-    // ----- drawing -----
-    function fieldPath(ctx) {
+    // ----- overhead drawing -----
+    // A painter maps field positions (unreal units) onto a canvas w wide.
+    function painter(w) {
+      const scale = w / VIEW.w;
+      const s = flip ? -1 : 1;
+      return {
+        scale,
+        to: (x, y) => [(s * y + VIEW.w / 2) * scale, (-s * x + VIEW.h / 2) * scale],
+        from: (sx, sy) => [-s * (sy / scale - VIEW.h / 2), s * (sx / scale - VIEW.w / 2)],
+      };
+    }
+
+    function drawPitch(ctx, P, w, hgt, small) {
+      ctx.fillStyle = '#0f1a14';
+      ctx.fillRect(0, 0, w, hgt);
       const { x: X, y: Y, corner: C, goalW: G, goalD: D } = F;
       const pts = [[-X, -Y + C], [-X + C, -Y], [-G, -Y], [-G, -Y - D], [G, -Y - D], [G, -Y], [X - C, -Y], [X, -Y + C], [X, Y - C], [X - C, Y], [G, Y], [G, Y + D], [-G, Y + D], [-G, Y], [-X + C, Y], [-X, Y - C]];
       ctx.beginPath();
-      pts.forEach(([x, y], i) => { const [sx, sy] = toScreen(x, y); if (i) ctx.lineTo(sx, sy); else ctx.moveTo(sx, sy); });
+      pts.forEach(([x, y], i) => { const [sx, sy] = P.to(x, y); if (i) ctx.lineTo(sx, sy); else ctx.moveTo(sx, sy); });
       ctx.closePath();
-    }
-
-    function drawField(ctx) {
-      ctx.fillStyle = '#0f1a14';
-      ctx.fillRect(0, 0, cssW, cssH);
-      fieldPath(ctx);
-      const [ax] = toScreen(0, -F.y);
-      const [bx] = toScreen(0, F.y);
+      const [ax] = P.to(0, -F.y);
+      const [bx] = P.to(0, F.y);
       const grad = ctx.createLinearGradient(ax, 0, bx, 0);
       grad.addColorStop(0, '#16324a');
       grad.addColorStop(0.5, '#1b3a26');
@@ -431,34 +551,31 @@ window.ReplayLab = (() => {
       ctx.fillStyle = grad;
       ctx.fill();
       ctx.strokeStyle = 'rgba(255,255,255,.55)';
-      ctx.lineWidth = 2;
+      ctx.lineWidth = small ? 1 : 2;
       ctx.stroke();
-      // goals
       for (const [team, ys] of [[0, -1], [1, 1]]) {
-        const [x1, y1] = toScreen(-F.goalW, ys * F.y);
-        const [x2, y2] = toScreen(F.goalW, ys * (F.y + F.goalD));
+        const [x1, y1] = P.to(-F.goalW, ys * F.y);
+        const [x2, y2] = P.to(F.goalW, ys * (F.y + F.goalD));
         ctx.fillStyle = team ? 'rgba(255,138,42,.35)' : 'rgba(77,163,255,.35)';
         ctx.fillRect(Math.min(x1, x2), Math.min(y1, y2), Math.abs(x2 - x1), Math.abs(y2 - y1));
       }
+      if (small) return;
       ctx.strokeStyle = 'rgba(255,255,255,.3)';
       ctx.lineWidth = 1.5;
       ctx.beginPath();
-      let [sx, sy] = toScreen(-F.x, 0);
-      ctx.moveTo(sx, sy);
-      [sx, sy] = toScreen(F.x, 0);
-      ctx.lineTo(sx, sy);
+      ctx.moveTo(...P.to(-F.x, 0));
+      ctx.lineTo(...P.to(F.x, 0));
       ctx.stroke();
-      const [cx, cy] = toScreen(0, 0);
       ctx.beginPath();
-      ctx.arc(cx, cy, 1000 * scale, 0, Math.PI * 2);
+      ctx.arc(...P.to(0, 0), 1000 * P.scale, 0, Math.PI * 2);
       ctx.stroke();
       ctx.fillStyle = 'rgba(255,210,63,.55)';
-      for (const [x, y] of SMALL_PADS) { const [px, py] = toScreen(x, y); ctx.beginPath(); ctx.arc(px, py, Math.max(1.5, 70 * scale), 0, Math.PI * 2); ctx.fill(); }
+      for (const [x, y] of SMALL_PADS) { ctx.beginPath(); ctx.arc(...P.to(x, y), Math.max(1.5, 70 * P.scale), 0, Math.PI * 2); ctx.fill(); }
       ctx.fillStyle = 'rgba(255,210,63,.85)';
-      for (const [x, y] of BIG_PADS) { const [px, py] = toScreen(x, y); ctx.beginPath(); ctx.arc(px, py, Math.max(3, 150 * scale), 0, Math.PI * 2); ctx.fill(); }
+      for (const [x, y] of BIG_PADS) { ctx.beginPath(); ctx.arc(...P.to(x, y), Math.max(3, 150 * P.scale), 0, Math.PI * 2); ctx.fill(); }
     }
 
-    function drawTrail(ctx, e, col, secs) {
+    function drawTrail(ctx, P, e, col, secs) {
       ctx.strokeStyle = col;
       ctx.lineWidth = 2;
       ctx.beginPath();
@@ -467,29 +584,28 @@ window.ReplayLab = (() => {
       const f1 = Math.floor(t * rate);
       for (let f = Math.max(0, f1 - Math.round(secs * rate)); f <= f1; f++) {
         if (at(f, e, 0) === MISSING) { started = false; continue; }
-        const [sx, sy] = toScreen(at(f, e, 0), at(f, e, 1));
-        if (started && prev && Math.hypot(sx - prev[0], sy - prev[1]) < 120 * scale * 10) ctx.lineTo(sx, sy); else ctx.moveTo(sx, sy);
+        const [sx, sy] = P.to(at(f, e, 0), at(f, e, 1));
+        if (started && prev && Math.hypot(sx - prev[0], sy - prev[1]) < 1200 * P.scale) ctx.lineTo(sx, sy); else ctx.moveTo(sx, sy);
         started = true;
         prev = [sx, sy];
       }
       const now = stateAt(t, e);
-      if (now && started) { const [sx, sy] = toScreen(now.x, now.y); ctx.lineTo(sx, sy); }
+      if (now && started) ctx.lineTo(...P.to(now.x, now.y));
       ctx.stroke();
     }
 
-    function drawCar(ctx, s, team, name, isMe) {
-      const [sx, sy] = toScreen(s.x, s.y);
-      const L = Math.max(14, 250 * scale);
-      const Wd = Math.max(9, 160 * scale);
-      // heading on screen: field direction (cos yaw, sin yaw) in (x, y)
-      const [hx, hy] = toScreen(s.x + Math.cos(s.yaw) * 100, s.y + Math.sin(s.yaw) * 100);
+    function drawCar(ctx, P, s, team, name, isMe, small, w) {
+      const [sx, sy] = P.to(s.x, s.y);
+      const L = Math.max(small ? 7 : 14, 250 * P.scale);
+      const Wd = Math.max(small ? 5 : 9, 160 * P.scale);
+      const [hx, hy] = P.to(s.x + Math.cos(s.yaw) * 100, s.y + Math.sin(s.yaw) * 100);
       const ang = Math.atan2(hy - sy, hx - sx);
       const air = s.z > 60;
       ctx.save();
       ctx.translate(sx, sy);
-      if (isMe) { ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(0, 0, L * 0.85, 0, Math.PI * 2); ctx.stroke(); }
+      if (isMe) { ctx.strokeStyle = '#ffffff'; ctx.lineWidth = small ? 1.5 : 2.5; ctx.beginPath(); ctx.arc(0, 0, L * 0.85, 0, Math.PI * 2); ctx.stroke(); }
       ctx.rotate(ang);
-      if (s.boost >= 256) { // boosting: flame out the back
+      if (s.boost >= 256 && !small) {
         ctx.fillStyle = '#ffb347';
         ctx.beginPath(); ctx.moveTo(-L / 2, -Wd / 4); ctx.lineTo(-L / 2 - L * 0.55, 0); ctx.lineTo(-L / 2, Wd / 4); ctx.fill();
       }
@@ -503,15 +619,15 @@ window.ReplayLab = (() => {
       ctx.fillStyle = 'rgba(255,255,255,.9)';
       ctx.beginPath(); ctx.moveTo(L / 2 - 2, 0); ctx.lineTo(L / 2 - L * 0.32, -Wd * 0.3); ctx.lineTo(L / 2 - L * 0.32, Wd * 0.3); ctx.fill();
       ctx.restore();
+      if (small) return;
       const boost = Math.round((s.boost % 256) / 2.55);
-      // boost bar under the car
       const bw = L * 1.1;
       ctx.fillStyle = 'rgba(0,0,0,.55)';
       ctx.fillRect(sx - bw / 2, sy + L * 0.62, bw, 4);
       ctx.fillStyle = '#ffd23f';
       ctx.fillRect(sx - bw / 2, sy + L * 0.62, (bw * boost) / 100, 4);
       if (opts.names || isMe) {
-        ctx.font = `600 ${Math.max(10, Math.min(13, cssW / 75))}px system-ui, sans-serif`;
+        ctx.font = `600 ${Math.max(10, Math.min(13, w / 75))}px system-ui, sans-serif`;
         ctx.textAlign = 'center';
         ctx.lineWidth = 3;
         ctx.strokeStyle = 'rgba(0,0,0,.75)';
@@ -522,19 +638,19 @@ window.ReplayLab = (() => {
       }
     }
 
-    function drawBall(ctx, s) {
-      const [sx, sy] = toScreen(s.x, s.y);
-      const r = Math.max(6, 150 * scale);
+    function drawBall(ctx, P, s, small, w) {
+      const [sx, sy] = P.to(s.x, s.y);
+      const r = Math.max(small ? 3.5 : 6, 150 * P.scale);
       const lift = Math.min(1, Math.max(0, (s.z - 93) / 1900));
       ctx.fillStyle = 'rgba(0,0,0,.45)';
-      ctx.beginPath(); ctx.ellipse(sx, sy, r * 0.9, r * 0.9, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(sx, sy, r * 0.9, 0, Math.PI * 2); ctx.fill();
       const rr = r * (1 + lift * 0.7);
       ctx.fillStyle = '#f4f4f4';
       ctx.strokeStyle = '#111';
       ctx.lineWidth = 1.5;
       ctx.beginPath(); ctx.arc(sx, sy, rr, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-      if (s.z > 250) {
-        ctx.font = `600 ${Math.max(10, Math.min(12, cssW / 80))}px system-ui, sans-serif`;
+      if (s.z > 250 && !small) {
+        ctx.font = `600 ${Math.max(10, Math.min(12, w / 80))}px system-ui, sans-serif`;
         ctx.textAlign = 'center';
         ctx.lineWidth = 3;
         ctx.strokeStyle = 'rgba(0,0,0,.75)';
@@ -544,8 +660,40 @@ window.ReplayLab = (() => {
       }
     }
 
-    function drawShape(ctx, s) {
-      const pts = s.points.map(([x, y]) => toScreen(x, y));
+    function drawOverhead(canvas, small) {
+      const w = parseFloat(canvas.style.width) || 0;
+      const hgt = parseFloat(canvas.style.height) || 0;
+      if (!w) return;
+      const ctx = canvas.getContext('2d');
+      ctx.setTransform(canvas.width / w, 0, 0, canvas.width / w, 0, 0);
+      const P = painter(w);
+      drawPitch(ctx, P, w, hgt, small);
+      if (opts.trails && !small) {
+        drawTrail(ctx, P, 0, 'rgba(255,255,255,.45)', 2);
+        if (meIdx != null) drawTrail(ctx, P, meIdx + 1, `${TEAM[players[meIdx].team]}aa`, 3);
+      }
+      const ball = stateAt(t, 0);
+      const items = players.map((p, i) => ({ p, i, s: stateAt(t, i + 1) })).filter((c) => c.s).sort((a, b) => a.s.z - b.s.z);
+      let ballDrawn = false;
+      for (const c of items) {
+        if (ball && !ballDrawn && ball.z < c.s.z) { drawBall(ctx, P, ball, small, w); ballDrawn = true; }
+        drawCar(ctx, P, c.s, c.p.team, c.p.name, c.i === meIdx || (small && view === '3d' && cam.mode !== 'free' && c.i === cam.follow), small, w);
+      }
+      if (ball && !ballDrawn) drawBall(ctx, P, ball, small, w);
+    }
+
+    // ----- drawings on top (any view) -----
+    // Overhead drawings are field positions; 3D and footage ones are screen positions (0–10000).
+    function toInk(v, [x, y]) {
+      if (v === 'field') return painter(boxW).to(x, y);
+      return [(x / 10000) * boxW, (y / 10000) * boxH];
+    }
+    function fromInk(sx, sy) {
+      if (view === 'field') return painter(boxW).from(sx, sy).map(Math.round);
+      return [Math.round(Math.max(0, Math.min(10000, (sx / boxW) * 10000))), Math.round(Math.max(0, Math.min(10000, (sy / boxH) * 10000)))];
+    }
+    function drawShape(ctx, s, v) {
+      const pts = s.points.map((p) => toInk(v, p));
       ctx.strokeStyle = s.color;
       ctx.fillStyle = s.color;
       ctx.lineWidth = 3.5;
@@ -577,98 +725,247 @@ window.ReplayLab = (() => {
       ctx.shadowBlur = 0;
     }
 
+    // A 3D drawing is a screen position, so it only lines up with the camera it was drawn with.
+    function sameCam(n) {
+      if (n.view !== '3d' || !n.cam) return true;
+      if (n.cam.mode !== cam.mode) return false;
+      if (cam.mode === 'free') return n.cam.orbit && n.cam.orbit.every((v, i) => Math.abs(v - cam.orbit[i]) < (i === 2 ? 50 : 0.5));
+      return n.cam.follow === cam.follow;
+    }
+    const camName = (c) => {
+      const mode = (CAM_MODES.find(([id]) => id === (c && c.mode)) || CAM_MODES[0])[1].toLowerCase();
+      return c && c.mode !== 'free' && players[c.follow] ? `${mode} on ${players[c.follow].name}` : mode;
+    };
+
     // Notes on screen now: from their moment until NOTE_HOLD seconds later.
     const showing = () => notes.filter((n) => t >= n.t - 0.02 && t <= n.t + NOTE_HOLD && n.id !== editingId);
 
-    function draw() {
-      if (!cssW) return;
-      const ctx = canvas.getContext('2d');
-      const dpr = canvas.width / cssW;
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      drawField(ctx);
-      if (opts.trails) {
-        drawTrail(ctx, 0, 'rgba(255,255,255,.45)', 2);
-        if (meIdx != null) drawTrail(ctx, meIdx + 1, `${TEAM[players[meIdx].team]}aa`, 3);
+    // ----- 3D -----
+    let scene3d = null;
+    let loading3d = null;
+    function load3d() {
+      loading3d ||= import('/replay-3d.js').then((m) => {
+        threeBox.replaceChildren();
+        scene3d = m.createScene(threeBox, { teamColors: TEAM });
+        resize();
+      }).catch((err) => {
+        loading3d = null;
+        threeBox.replaceChildren(h('p', { class: 'rl-loading' }, /webgl/i.test(err.message) ? 'The 3D view needs WebGL, which this browser has switched off. Try another browser, or turn on hardware acceleration.' : `The 3D view didn’t load (${err.message}). Reload the page to try again.`));
+      });
+      return loading3d;
+    }
+    function updateCamUi() {
+      camBtns.forEach((b, i) => b.classList.toggle('on', CAM_MODES[i][0] === cam.mode));
+      followSelect.value = String(cam.follow ?? 0);
+      camBar.classList.toggle('free', cam.mode === 'free');
+    }
+
+    // ----- footage (YouTube) -----
+    let yt = null;
+    let ytOk = false;
+    const ytReady = () => Boolean(yt && ytOk && yt.getCurrentTime);
+    function setOffset(o) {
+      if (!footage) return;
+      footage = { ...footage, offset: Math.round(o * 100) / 100 };
+      if (onFootageChange) onFootageChange(footage);
+      if (ytReady()) t = Math.max(0, Math.min(duration, yt.getCurrentTime() - footage.offset));
+      draw();
+    }
+    async function setFootage(f) {
+      footage = f;
+      if (onFootageChange) await onFootageChange(f);
+      if (yt) { try { yt.destroy(); } catch { /* already gone */ } yt = null; ytOk = false; }
+      buildFootage();
+      resize();
+    }
+    function buildFootage() {
+      footEmpty.hidden = Boolean(footage);
+      ytHolder.hidden = !footage;
+      syncBar.hidden = !(footage && editable && view === 'footage');
+      if (!footage) {
+        const input = h('input', { class: 'rl-yt-input', type: 'url', placeholder: 'https://youtu.be/…', 'aria-label': 'YouTube link of this game' });
+        const err = h('p', { class: 'small rl-err', role: 'alert' });
+        footEmpty.replaceChildren(
+          h('h3', {}, 'Watch the real game footage'),
+          h('p', { class: 'small' }, 'Link a recording of this game from YouTube and switch between the real footage, the overhead map and the 3D view, with the same pause, slow-mo and drawing tools.'),
+          editable
+            ? h('form', { class: 'rl-row', onsubmit: (e) => {
+              e.preventDefault();
+              const id = youtubeId(input.value);
+              if (!id) { err.textContent = 'That isn’t a YouTube link. Paste the video’s address, like https://youtu.be/…'; return; }
+              setFootage({ youtube: id, offset: 0 }).catch(() => {});
+            } }, input, h('button', { class: 'btn small', type: 'submit' }, 'Add footage'))
+            : h('p', { class: 'muted small' }, 'The uploader hasn’t linked footage for this replay.'),
+          err,
+          editable ? h('details', { class: 'rl-howto' }, h('summary', {}, 'How do I record it?'),
+            h('ol', { class: 'small' },
+              h('li', {}, 'In Rocket League, open ', h('strong', {}, 'Replays'), ' and play this replay (or record while you play).'),
+              h('li', {}, 'Record it: on PC with Xbox Game Bar (', h('kbd', {}, 'Win+Alt+R'), '), NVIDIA ShadowPlay or OBS; on PlayStation, Xbox or Switch with the console’s capture button.'),
+              h('li', {}, 'Upload it to YouTube. ', h('strong', {}, 'Unlisted'), ' is fine: only people with the link can see it.'),
+              h('li', {}, 'Paste the link above, then line it up with a kickoff.'))) : null);
+        return;
       }
-      const ball = stateAt(t, 0);
-      // cars low to high, ball where it fits by height
-      const items = players.map((p, i) => ({ p, i, s: stateAt(t, i + 1) })).filter((c) => c.s).sort((a, b) => a.s.z - b.s.z);
-      let ballDrawn = false;
-      for (const c of items) {
-        if (ball && !ballDrawn && ball.z < c.s.z) { drawBall(ctx, ball); ballDrawn = true; }
-        drawCar(ctx, c.s, c.p.team, c.p.name, c.i === meIdx);
+      if (yt) return;
+      const holder = h('div');
+      ytHolder.replaceChildren(holder);
+      loadYouTube().then(() => {
+        yt = new window.YT.Player(holder, {
+          host: 'https://www.youtube-nocookie.com',
+          videoId: footage.youtube,
+          width: '100%', height: '100%',
+          playerVars: { controls: 0, disablekb: 1, rel: 0, playsinline: 1, modestbranding: 1, iv_load_policy: 3, fs: 0, start: Math.max(0, Math.floor(t + footage.offset)) },
+          events: {
+            onReady: () => { ytOk = true; yt.setPlaybackRate(speed); if (view === 'footage') { yt.seekTo(Math.max(0, t + footage.offset), true); if (playing) yt.playVideo(); else yt.pauseVideo(); } },
+            onStateChange: (e) => { if (e.data === window.YT.PlayerState.ENDED && view === 'footage') setPlaying(false); },
+            onError: () => { footMsg.hidden = false; footMsg.textContent = 'This video can’t be played here. Check it’s public or unlisted, and that embedding is allowed.'; },
+          },
+        });
+      }).catch((err2) => { ytHolder.replaceChildren(h('p', { class: 'rl-loading' }, err2.message)); });
+    }
+
+    // ----- one picture -----
+    function draw({ snap = false } = {}) {
+      if (!boxW) return;
+      if (view === 'field') drawOverhead(fieldCanvas, false);
+      if (view === '3d' && scene3d) {
+        scene3d.render({
+          ball: stateAt(t, 0),
+          cars: players.map((p, i) => ({ s: stateAt(t, i + 1), team: p.team, name: opts.names ? p.name : '', isMe: i === meIdx })),
+        }, cam, { snap });
       }
-      if (ball && !ballDrawn) drawBall(ctx, ball);
+      if (!minimap.hidden) drawOverhead(minimap, true);
+      // footage outside the replay
+      if (view === 'footage' && footage) {
+        const vt = ytReady() ? yt.getCurrentTime() : t + footage.offset;
+        const off = vt - footage.offset;
+        if (!footMsg.textContent.startsWith('This video')) {
+          footMsg.hidden = off >= -0.05 && off <= duration + 0.05;
+          footMsg.textContent = off < 0 ? 'The footage is before the replay starts' : 'The footage is past the end of the replay';
+        }
+      } else if (!footMsg.textContent.startsWith('This video')) footMsg.hidden = true;
+      // ink
+      const ctx = ink.getContext('2d');
+      ctx.setTransform(ink.width / boxW, 0, 0, ink.width / boxW, 0, 0);
+      ctx.clearRect(0, 0, boxW, boxH);
       const visible = showing();
-      for (const n of visible) for (const s of n.shapes) drawShape(ctx, s);
-      if (draft) for (const s of draft.shapes) drawShape(ctx, s);
-      if (drawing) drawShape(ctx, drawing);
+      for (const n of visible) if (n.view === view && sameCam(n)) for (const s of n.shapes) drawShape(ctx, s, n.view);
+      if (draft && draft.view === view) for (const s of draft.shapes) drawShape(ctx, s, view);
+      if (drawing) drawShape(ctx, drawing, view);
       // text
-      const c = clockAt(t);
-      clockEl.textContent = clockText(c);
+      clockEl.textContent = clockText(clockAt(t));
       const n = visible[visible.length - 1];
       caption.hidden = !(n && n.text);
-      if (n && n.text) caption.replaceChildren(h('span', { class: 'rl-caption-time' }, clockText(clockAt(n.t))), n.text);
+      const elsewhere = n && n.shapes.length && (n.view !== view || !sameCam(n));
+      if (n && n.text) caption.replaceChildren(h('span', { class: 'rl-caption-time' }, `${clockText(clockAt(n.t))}${elsewhere ? ` · drawing is in ${VIEW_LABEL[n.view]}${n.view === '3d' ? `, ${camName(n.cam)}` : ''}` : ''}`), n.text);
       timeEl.textContent = `${mmss(t)} / ${mmss(duration)}`;
       if (document.activeElement !== scrub) scrub.value = String(Math.round(t * 100));
-      const f = Math.floor(t * rate);
+      const f = Math.min(frames - 1, Math.floor(t * rate));
       players.forEach((p, i) => {
-        const v = data[Math.min(frames - 1, f) * W + 1 + (i + 1) * CH + 4];
+        const v = data[f * W + 1 + (i + 1) * CH + BOOST];
         const txt = v === MISSING ? '–' : String(Math.round((v % 256) / 2.55));
         if (boostCells[i].textContent !== txt) boostCells[i].textContent = txt;
       });
     }
 
+    // ----- switching views -----
+    function setView(v) {
+      if (v === view) return;
+      if (draft) commitDraft();
+      const wasPlaying = playing;
+      if (view === 'footage' && ytReady()) yt.pauseVideo();
+      view = v;
+      tabs.forEach((b, i) => { const on = VIEWS[i][0] === v; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); });
+      fieldCanvas.hidden = v !== 'field';
+      threeBox.hidden = v !== '3d';
+      footBox.hidden = v !== 'footage';
+      camBar.hidden = v !== '3d';
+      flipBtn.hidden = v !== 'field';
+      if (v === '3d') load3d();
+      if (v === 'footage') {
+        buildFootage();
+        if (ytReady() && footage) { yt.setPlaybackRate(speed); yt.seekTo(Math.max(0, t + footage.offset), true); if (wasPlaying) yt.playVideo(); }
+      }
+      syncBar.hidden = !(footage && editable && v === 'footage');
+      updateDraftUi();
+      resize();
+    }
+
     // ----- playback -----
     let last = 0;
     let raf = 0;
+    const footageDriving = () => view === 'footage' && footage && ytReady();
     function frame(now) {
       raf = 0;
       if (!root.isConnected) return destroy();
       if (!playing) return;
-      const dt = Math.min(0.1, (now - last) / 1000) * speed;
+      let next;
+      if (footageDriving()) next = yt.getCurrentTime() - footage.offset;
+      else next = t + Math.min(0.1, (now - last) / 1000) * speed;
       last = now;
-      const next = t + dt;
       if (opts.stopAtNotes) {
         const hit = notes.find((n) => n.pause !== false && n.t > t + 1e-6 && n.t <= next);
-        if (hit) { t = hit.t; setPlaying(false); draw(); return; }
+        if (hit) { setPlaying(false); seek(hit.t); showNote(hit); return; }
       }
-      t = Math.min(duration, next);
-      if (t >= duration) setPlaying(false);
+      t = Math.max(0, Math.min(duration, next));
+      if (t >= duration && !footageDriving()) setPlaying(false);
       draw();
       if (playing) raf = requestAnimationFrame(frame);
     }
     function setPlaying(on) {
       if (on && draft) commitDraft();
-      if (on && t >= duration - 0.01) t = 0;
+      if (on && t >= duration - 0.01) seek(0);
       playing = on;
       playBtn.replaceChildren(icon(on ? 'M8 5v14M16 5v14' : 'M7 5l12 7-12 7Z'));
       playBtn.setAttribute('aria-label', on ? 'Pause' : 'Play');
+      if (footageDriving()) {
+        if (on) yt.playVideo(); else yt.pauseVideo();
+      }
       if (on && !raf) { last = performance.now(); raf = requestAnimationFrame(frame); }
     }
-    function seek(to) {
+    function setSpeed(s) {
+      speed = s;
+      speedBtns.forEach((b, i) => b.classList.toggle('on', SPEEDS[i] === s));
+      if (ytReady()) yt.setPlaybackRate(s);
+    }
+    function seek(to, { snap = true } = {}) {
       if (draft && Math.abs(to - draft.t) > 0.05) commitDraft();
       t = Math.max(0, Math.min(duration, to));
-      draw();
+      if (footageDriving()) yt.seekTo(Math.max(0, t + footage.offset), true);
+      draw({ snap });
+    }
+    // Shows a note the way it was made: its view, and its camera in 3D.
+    function showNote(n) {
+      if (n.view === 'footage' && !footage) return;
+      if (n.view !== view) setView(n.view);
+      if (n.view === '3d' && n.cam) { cam = { ...cam, ...n.cam }; updateCamUi(); }
+      draw({ snap: true });
     }
 
     // ----- notes and drawing -----
     function ensureDraft() {
-      draft ||= { t, text: draftText.value, shapes: [] };
+      draft ||= { t, view, cam: view === '3d' ? { ...cam } : null, text: draftText.value, shapes: [] };
       updateDraftUi();
       return draft;
     }
     function updateDraftUi() {
       if (!editable) return;
-      draftLabel.textContent = draft ? `${editingId ? 'Editing the note' : 'New note'} at ${clockText(clockAt(draft.t))} (${mmss(draft.t)} in)` : `Note at ${clockText(clockAt(t))}: draw or type to start one.`;
+      const where = VIEW_LABEL[draft ? draft.view : view];
+      draftLabel.textContent = draft
+        ? `${editingId ? 'Editing the note' : 'New note'} at ${clockText(clockAt(draft.t))} (${mmss(draft.t)} in) · ${VIEW_LABEL[draft.view]}`
+        : `Note at ${clockText(clockAt(t))} on ${where}: draw or type to start one.`;
       pinBtn.disabled = undoBtn.disabled = discardBtn.disabled = !draft;
+      const noFootage = view === 'footage' && !footage;
+      toolBtns.forEach((b) => { b.disabled = noFootage; });
+      if (noFootage && tool) setTool(null);
     }
     function commitDraft() {
       if (!draft) return;
       const text = draftText.value.trim();
       if (text || draft.shapes.length) {
         notes = notes.filter((n) => n.id !== editingId);
-        notes.push({ id: editingId || noteId(), t: Math.round(draft.t * 100) / 100, text, shapes: draft.shapes, pause: true });
+        const note = { id: editingId || noteId(), t: Math.round(draft.t * 100) / 100, text, shapes: draft.shapes, pause: true, view: draft.view };
+        if (draft.view === '3d') note.cam = { mode: draft.cam.mode, follow: draft.cam.follow, ...(draft.cam.mode === 'free' ? { orbit: draft.cam.orbit.map((v) => Math.round(v * 100) / 100) } : {}) };
+        notes.push(note);
         notes.sort((a, b) => a.t - b.t);
         changed();
       }
@@ -688,25 +985,26 @@ window.ReplayLab = (() => {
     }
     function drawNotesList() {
       notesList.replaceChildren(...(notes.length ? notes.map((n) => h('li', {},
-        h('button', { class: 'rl-note-time', type: 'button', title: 'Go to this moment', onclick: () => { setPlaying(false); seek(n.t); } }, clockText(clockAt(n.t))),
-        h('span', { class: 'rl-note-body' }, n.text || h('em', { class: 'muted' }, `${n.shapes.length} drawing${n.shapes.length === 1 ? '' : 's'}`)),
+        h('button', { class: 'rl-note-time', type: 'button', title: 'Go to this moment', onclick: () => { setPlaying(false); seek(n.t); showNote(n); } }, clockText(clockAt(n.t))),
+        h('span', { class: 'rl-note-body' }, h('span', { class: 'rl-note-view' }, VIEW_LABEL[n.view]), ' ', n.text || h('em', { class: 'muted' }, `${n.shapes.length} drawing${n.shapes.length === 1 ? '' : 's'}`)),
         editable ? h('span', { class: 'rl-note-actions' },
           h('button', { class: 'linkish small', type: 'button', onclick: () => {
             commitDraft();
             setPlaying(false);
-            t = n.t;
+            seek(n.t);
+            showNote(n);
             editingId = n.id;
-            draft = { t: n.t, text: n.text, shapes: n.shapes.map((s) => ({ ...s, points: s.points.map((p) => [...p]) })) };
+            draft = { t: n.t, view: n.view, cam: n.cam ? { ...cam, ...n.cam } : null, text: n.text, shapes: n.shapes.map(copyShape) };
             draftText.value = n.text;
             updateDraftUi();
             draw();
             draftText.focus();
           } }, 'Edit'),
           h('button', { class: 'linkish small', type: 'button', onclick: () => { notes = notes.filter((x) => x !== n); changed(); draw(); } }, 'Delete')) : null))
-      : [h('li', { class: 'muted small rl-empty' }, editable ? 'No notes yet. Pause and draw on the field to add one.' : 'No notes on this replay.')]));
+      : [h('li', { class: 'muted small rl-empty' }, editable ? 'No notes yet. Pause and draw on any view to add one.' : 'No notes on this replay.')]));
     }
     function drawMarks() {
-      const pct = (s) => `${(100 * s) / duration}%`;
+      const pct = (s) => `${(100 * Math.max(0, Math.min(duration, s))) / duration}%`;
       marks.replaceChildren(
         ...goals.map((g) => h('span', { class: 'rl-mark goal', style: `left:${pct(g.t)};background:${TEAM[g.team]}`, title: `Goal: ${g.player}` })),
         ...notes.map((n) => h('span', { class: 'rl-mark note', style: `left:${pct(n.t)}`, title: n.text || 'Drawing' })));
@@ -714,47 +1012,72 @@ window.ReplayLab = (() => {
     function setTool(id) {
       tool = id;
       toolBtns.forEach((b, i) => { b.classList.toggle('on', TOOLS[i][0] === id); b.setAttribute('aria-pressed', String(TOOLS[i][0] === id)); });
-      canvas.classList.toggle('drawing', Boolean(id));
+      ink.classList.toggle('drawing', Boolean(id));
       if (id) setPlaying(false);
       updateDraftUi();
     }
 
-    function pointerPos(e) {
-      const r = canvas.getBoundingClientRect();
-      return toField(e.clientX - r.left, e.clientY - r.top).map(Math.round);
-    }
-    canvas.addEventListener('pointerdown', (e) => {
-      if (!editable || !tool) return;
-      e.preventDefault();
-      canvas.setPointerCapture(e.pointerId);
-      setPlaying(false);
-      if (draft && Math.abs(draft.t - t) > 0.05) commitDraft();
-      ensureDraft();
-      const p = pointerPos(e);
-      drawing = { type: tool, color, points: [p, p] };
-      draw();
-    });
-    canvas.addEventListener('pointermove', (e) => {
-      if (!drawing) return;
-      const p = pointerPos(e);
-      if (drawing.type === 'pen') {
-        const lastP = drawing.points[drawing.points.length - 1];
-        if (Math.hypot(p[0] - lastP[0], p[1] - lastP[1]) > 40 && drawing.points.length < 300) drawing.points.push(p);
-      } else {
-        drawing.points[1] = p;
+    // Pointer on the picture: draw with a tool; otherwise drag turns the free 3D
+    // camera, and a click plays/pauses.
+    let press = null;
+    const inkPos = (e) => { const r = ink.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+    ink.addEventListener('pointerdown', (e) => {
+      try { ink.setPointerCapture(e.pointerId); } catch { /* pointer already gone */ }
+      const [sx, sy] = inkPos(e);
+      if (editable && tool) {
+        e.preventDefault();
+        setPlaying(false);
+        if (draft && (Math.abs(draft.t - t) > 0.05 || draft.view !== view)) commitDraft();
+        ensureDraft();
+        const p = fromInk(sx, sy);
+        drawing = { type: tool, color, points: [p, p] };
+        draw();
+        return;
       }
-      draw();
+      press = { x: sx, y: sy, moved: false, orbit: [...cam.orbit] };
     });
-    const endDraw = () => {
-      if (!drawing) return;
-      const [a, b] = [drawing.points[0], drawing.points[drawing.points.length - 1]];
-      const long = drawing.type === 'pen' ? drawing.points.length > 2 : Math.hypot(b[0] - a[0], b[1] - a[1]) > 80;
-      if (long && draft.shapes.length < 40) draft.shapes.push(drawing);
-      drawing = null;
-      draw();
+    ink.addEventListener('pointermove', (e) => {
+      const [sx, sy] = inkPos(e);
+      if (drawing) {
+        const p = fromInk(sx, sy);
+        if (drawing.type === 'pen') {
+          const lastP = drawing.points[drawing.points.length - 1];
+          const minStep = view === 'field' ? 40 : 25;
+          if (Math.hypot(p[0] - lastP[0], p[1] - lastP[1]) > minStep && drawing.points.length < 300) drawing.points.push(p);
+        } else drawing.points[1] = p;
+        draw();
+        return;
+      }
+      if (!press) return;
+      if (Math.hypot(sx - press.x, sy - press.y) > 4) press.moved = true;
+      if (press.moved && view === '3d' && cam.mode === 'free') {
+        cam = { ...cam, orbit: [press.orbit[0] + (sx - press.x) * 0.3, Math.max(5, Math.min(85, press.orbit[1] + (sy - press.y) * 0.25)), press.orbit[2]] };
+        if (draft && draft.view === '3d') draft.cam = { ...cam };
+        draw();
+      }
+    });
+    const endPointer = () => {
+      if (drawing) {
+        const a = drawing.points[0];
+        const b = drawing.points[drawing.points.length - 1];
+        const min = view === 'field' ? 80 : 60;
+        const long = drawing.type === 'pen' ? drawing.points.length > 2 : Math.hypot(b[0] - a[0], b[1] - a[1]) > min;
+        if (long && draft.shapes.length < 40) draft.shapes.push(drawing);
+        drawing = null;
+        draw();
+        return;
+      }
+      if (press && !press.moved && !(view === 'footage' && !footage)) setPlaying(!playing);
+      press = null;
     };
-    canvas.addEventListener('pointerup', endDraw);
-    canvas.addEventListener('pointercancel', endDraw);
+    ink.addEventListener('pointerup', endPointer);
+    ink.addEventListener('pointercancel', () => { drawing = null; press = null; draw(); });
+    ink.addEventListener('wheel', (e) => {
+      if (view !== '3d' || cam.mode !== 'free') return;
+      e.preventDefault();
+      cam = { ...cam, orbit: [cam.orbit[0], cam.orbit[1], Math.max(1500, Math.min(16000, cam.orbit[2] * (e.deltaY > 0 ? 1.1 : 0.9)))] };
+      draw();
+    }, { passive: false });
 
     function onKey(e) {
       if (!root.isConnected) return destroy();
@@ -766,19 +1089,26 @@ window.ReplayLab = (() => {
         seek(t + (k === 'ArrowLeft' ? -1 : 1) * (e.shiftKey ? 1 : 1 / rate));
       } else if (k === 'j' || k === 'J') seek(t - 5);
       else if (k === 'l' || k === 'L') seek(t + 5);
+      else if (k === '1' || k === '2' || k === '3') setView(VIEWS[Number(k) - 1][0]);
       else if (k === 'Escape') setTool(null);
       else if ((e.ctrlKey || e.metaKey) && (k === 'z' || k === 'Z')) { if (draft) { e.preventDefault(); undo(); } }
     }
-    const ro = new ResizeObserver(resize);
+    const ro = new ResizeObserver(() => resize());
     function destroy() {
       playing = false;
       if (raf) cancelAnimationFrame(raf);
       document.removeEventListener('keydown', onKey);
       ro.disconnect();
+      if (scene3d) scene3d.dispose();
+      if (yt) { try { yt.destroy(); } catch { /* gone */ } }
     }
     document.addEventListener('keydown', onKey);
     ro.observe(field);
 
+    tabs[0].classList.add('on');
+    tabs[0].setAttribute('aria-selected', 'true');
+    camBar.hidden = true;
+    updateCamUi();
     setPlaying(false);
     drawNotesList();
     drawMarks();
@@ -788,11 +1118,11 @@ window.ReplayLab = (() => {
       notes: () => (commitDraft(), notes),
       setMe(i) {
         meIdx = i;
-        if (i != null && players[i]) flip = players[i].team === 1;
-        draw();
+        if (i != null && players[i]) { flip = players[i].team === 1; cam = { ...cam, follow: i }; updateCamUi(); }
+        draw({ snap: true });
       },
     };
   }
 
-  return { listView, replayView, readFile, packTrack, unpackTrack };
+  return { listView, replayView, readFile, packTrack, unpackTrack, youtubeId };
 })();
