@@ -497,6 +497,23 @@ window.ReplayLab = (() => {
 
     // ----- reading the track -----
     const at = (f, e, c) => data[f * W + 1 + e * CH + c];
+    // Positions with the replay's small network jitter taken out: one pass that pulls
+    // each sample a quarter of the way towards the line through its neighbours, but
+    // only where the bend is small; real hits, bounces and landings stay sharp.
+    // Moves any point by ~40 units at most; halves the shake behind a chase camera.
+    const ENTS = 1 + players.length;
+    const smoothPos = new Float32Array(frames * ENTS * 3);
+    for (let e = 0; e < ENTS; e++) {
+      for (let f = 0; f < frames; f++) {
+        for (let c = 0; c < 3; c++) smoothPos[(f * ENTS + e) * 3 + c] = at(f, e, c);
+        if (f === 0 || f === frames - 1 || at(f - 1, e, 0) === MISSING || at(f, e, 0) === MISSING || at(f + 1, e, 0) === MISSING) continue;
+        const d = [0, 1, 2].map((c) => at(f - 1, e, c) - 2 * at(f, e, c) + at(f + 1, e, c));
+        const m = Math.hypot(d[0], d[1], d[2]);
+        const w = m < 150 ? 1 : m > 300 ? 0 : 2 - m / 150;
+        for (let c = 0; c < 3; c++) smoothPos[(f * ENTS + e) * 3 + c] += (w * d[c]) / 4;
+      }
+    }
+    const pos = (f, e, c) => smoothPos[(f * ENTS + e) * 3 + c];
     const BOOST = CH - 1;
     function quatAt(f, e) {
       if (CH === 5) { const yaw = at(f, e, 3) / 10000; return [0, 0, Math.sin(yaw / 2), Math.cos(yaw / 2)]; }
@@ -505,7 +522,7 @@ window.ReplayLab = (() => {
     const yawOf = (q) => Math.atan2(2 * (q[3] * q[2] + q[0] * q[1]), 1 - 2 * (q[1] * q[1] + q[2] * q[2]));
     function sample(f, e) {
       const q = quatAt(f, e);
-      return { x: at(f, e, 0), y: at(f, e, 1), z: at(f, e, 2), q, yaw: yawOf(q), boost: at(f, e, BOOST) };
+      return { x: pos(f, e, 0), y: pos(f, e, 1), z: pos(f, e, 2), q, yaw: yawOf(q), boost: at(f, e, BOOST) };
     }
     function stateAt(time, e) {
       const ft = Math.max(0, Math.min(frames - 1, time * rate));

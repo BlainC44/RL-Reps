@@ -116,16 +116,39 @@ fn q16(v: f32) -> i16 {
 }
 
 // ---------- the network stream ----------
-#[derive(Default, Clone)]
+const ROT_SIGN: f32 = 1.0;
+
 // A body's last update: where it was, how fast it was going (unreal units/s) and
 // when. Updates arrive every 0.03–0.1 s at uneven times, so each sample is moved
 // on by its velocity to the exact sample moment; without that, motion stutters.
-struct Body { x: f32, y: f32, z: f32, q: [f32; 4], known: bool, v: [f32; 3], t: f32 }
+#[derive(Default, Clone)]
+struct Body { x: f32, y: f32, z: f32, q: [f32; 4], known: bool, v: [f32; 3], w: [f32; 3], t: f32 }
 
 impl Body {
     fn at(&self, t: f32) -> (f32, f32, f32) {
         let dt = (t - self.t).clamp(-0.1, 0.15);
         (self.x + self.v[0] * dt, self.y + self.v[1] * dt, (self.z + self.v[2] * dt).max(0.0))
+    }
+    // The rotation at time t: turned on by the replicated angular velocity
+    // (radians/s × 100, world axes) for the time since the update.
+    fn rot_at(&self, t: f32) -> [f32; 4] {
+        let dt = (t - self.t).clamp(-0.1, 0.15) * ROT_SIGN;
+        let (wx, wy, wz) = (self.w[0] / 100.0, self.w[1] / 100.0, self.w[2] / 100.0);
+        let sp = (wx * wx + wy * wy + wz * wz).sqrt();
+        if sp < 1e-4 { return self.q; }
+        let half = sp * dt / 2.0;
+        let k = half.sin() / sp;
+        let d = [wx * k, wy * k, wz * k, half.cos()];
+        let q = self.q;
+        // d ⊗ q
+        let r = [
+            d[3] * q[0] + d[0] * q[3] + d[1] * q[2] - d[2] * q[1],
+            d[3] * q[1] - d[0] * q[2] + d[1] * q[3] + d[2] * q[0],
+            d[3] * q[2] + d[0] * q[1] - d[1] * q[0] + d[2] * q[3],
+            d[3] * q[3] - d[0] * q[0] - d[1] * q[1] - d[2] * q[2],
+        ];
+        let l = (r[0] * r[0] + r[1] * r[1] + r[2] * r[2] + r[3] * r[3]).sqrt().max(1e-6);
+        [r[0] / l, r[1] / l, r[2] / l, r[3] / l]
     }
 }
 
@@ -179,10 +202,10 @@ fn read(data: &[u8]) -> Result<String, String> {
             if name.starts_with("Archetypes.Ball.") {
                 ball_actor = Some(na.actor_id);
                 ball = Body::default();
-                if let Some((x, y, z)) = loc { ball = Body { x, y, z, q: [0.0, 0.0, 0.0, 1.0], known: true, v: [0.0; 3], t: frame.time }; }
+                if let Some((x, y, z)) = loc { ball = Body { x, y, z, q: [0.0, 0.0, 0.0, 1.0], known: true, v: [0.0; 3], w: [0.0; 3], t: frame.time }; }
             } else if name.starts_with("Archetypes.Car.Car_Default") {
                 let mut b = Body::default();
-                if let Some((x, y, z)) = loc { b = Body { x, y, z, q: [0.0, 0.0, 0.0, 1.0], known: true, v: [0.0; 3], t: frame.time }; }
+                if let Some((x, y, z)) = loc { b = Body { x, y, z, q: [0.0, 0.0, 0.0, 1.0], known: true, v: [0.0; 3], w: [0.0; 3], t: frame.time }; }
                 cars.insert(na.actor_id, b);
             } else if name.starts_with("Archetypes.CarComponents.CarComponent_Boost") {
                 boost_comps.insert(na.actor_id, ());
@@ -200,7 +223,8 @@ fn read(data: &[u8]) -> Result<String, String> {
                 (Attribute::RigidBody(rb), "TAGame.RBActor_TA:ReplicatedRBState") => {
                     let q = &rb.rotation;
                     let v = if rb.sleeping { [0.0; 3] } else { rb.linear_velocity.map_or([0.0; 3], |v| [v.x, v.y, v.z]) };
-                    let body = Body { x: rb.location.x, y: rb.location.y, z: rb.location.z, q: [q.x, q.y, q.z, q.w], known: true, v, t: frame.time };
+                    let w = if rb.sleeping { [0.0; 3] } else { rb.angular_velocity.map_or([0.0; 3], |w| [w.x, w.y, w.z]) };
+                    let body = Body { x: rb.location.x, y: rb.location.y, z: rb.location.z, q: [q.x, q.y, q.z, q.w], known: true, v, w, t: frame.time };
                     if ball_actor == Some(u.actor_id) { ball = body; } else if let Some(c) = cars.get_mut(&u.actor_id) { *c = body; }
                 }
                 (Attribute::ActiveActor(a), "Engine.Pawn:PlayerReplicationInfo") => {
@@ -262,7 +286,7 @@ fn read(data: &[u8]) -> Result<String, String> {
                 let Some(pri) = car_pri.get(car) else { continue };
                 let Some(&i) = pri_player.get(pri) else { continue };
                 let (amount, on) = car_boost.get(car).copied().unwrap_or((85, false));
-                let q = continuous(b.q, &mut players[i].last_q);
+                let q = continuous(b.rot_at(at_t), &mut players[i].last_q);
                 let (x, y, z) = b.at(at_t);
                 players[i].samples[n] = [q16(x), q16(y), q16(z), qq(q[0]), qq(q[1]), qq(q[2]), qq(q[3]), amount as i16 + if on { 256 } else { 0 }];
                 players[i].seen = true;
