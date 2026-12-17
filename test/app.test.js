@@ -1124,6 +1124,11 @@ test('friends: requests, search by username or Discord, friends chat straight aw
     assert.equal((await ben('POST', `/api/v1/users/me/groups/${gid}/messages`, { text: 'in' })).status, 201);
     r = await cal('GET', `/api/v1/users/me/groups/${gid}`);
     assert.deepEqual(r.body.messages.map((m) => m.system ? `* ${m.text}` : `${m.from}: ${m.text}`), ['* amy_fr started the group', 'amy_fr: Scrims at 8?', 'ben_fr: in']);
+    // Each message is strictly later than the one before (the note and first message are
+    // made in the same instant; DynamoDB orders by time, and ?after= relies on it).
+    const stamps = r.body.messages.map((m) => m.createdAt);
+    stamps.slice(1).forEach((s2, i) => assert.ok(s2 > stamps[i], `message ${i + 1} is after message ${i}`));
+    assert.deepEqual((await cal('GET', `/api/v1/users/me/groups/${gid}?after=${encodeURIComponent(stamps[0])}`)).body.messages.map((m) => m.text), ['Scrims at 8?', 'in'], 'nothing missed after the note');
     assert.equal(r.body.members.length, 3);
     assert.equal((await eve('GET', `/api/v1/users/me/groups/${gid}`)).status, 404, 'not a member');
     assert.equal((await eve('POST', `/api/v1/users/me/groups/${gid}/messages`, { text: 'x' })).status, 404);
